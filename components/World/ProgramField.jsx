@@ -44,6 +44,7 @@ const F = journey.field;
 const HALF_FOV = THREE.MathUtils.degToRad(hero.camera.fov / 2);
 const SQUARE_DOTS = ["Gaming"]; // pixel-like dots for this squad's detail
 const RED = new THREE.Color(colors.red);
+const TMP = new THREE.Vector3();
 
 /** World units per screen pixel on a plane journey.viewDistance in front of the camera. */
 const localPerPx = () => (2 * journey.viewDistance * Math.tan(HALF_FOV)) / window.innerHeight;
@@ -58,39 +59,83 @@ const loadLogo = () =>
     img.src = brand.sample;
   }));
 
-/** Finale targets: scattered across the view, and the logo in the DOM ".finale-logo" box. */
+/**
+ * Finale target: the logo in the DOM ".finale-logo" box, on the plane in front of the
+ * camera (the same plane the index shapes use). No scattered start buffer: the finale
+ * starts from wherever the dots already are (finaleFrom), never from a sheet of points.
+ */
 function sampleFinale(count, logoImg) {
   const logoEl = document.querySelector(".finale-logo");
   if (!logoEl || !logoImg) return null;
   const wpp = localPerPx();
-  const halfW = (window.innerWidth / 2) * wpp * FIN.scatter;
-  const halfH = (window.innerHeight / 2) * wpp * FIN.scatter;
-  const rand = seededRandom(4242);
-  const scatter = new Float32Array(count * 3);
-  for (let i = 0; i < count; i++) {
-    scatter[i * 3] = (rand() * 2 - 1) * halfW;
-    scatter[i * 3 + 1] = (rand() * 2 - 1) * halfH;
-    scatter[i * 3 + 2] = (rand() - 0.5) * 1.5;
-  }
   const logo = new Float32Array(count * 3);
   const ls = sampleImage(logoImg, logoEl.getBoundingClientRect(), 0);
   if (!ls) return null;
   fillTargets(logo, ls, wpp, seededRandom(2027), () => false);
   for (let i = 0; i < count; i++) logo[i * 3 + 2] *= 0.5;
-  return { scatter, logo };
+  const b = logoEl.getBoundingClientRect();
+  const [cx, cy] = screenToLocal(b.left + b.width / 2, b.top + b.height / 2, hero.camera.fov);
+  return { logo, cx, cy, r: (Math.max(b.width, b.height) / 2) * wpp };
+}
+
+/**
+ * Where the finale's dots start: the `n` dots of the shape on screen (`shape`, plane
+ * coordinates), shared out over all `count` dots (each extra dot starts on a shape dot,
+ * a hair apart), so nothing appears anywhere else. Without a shape (a reload or a
+ * jump straight into the finale): a soft round cloud around the logo, never a rectangle.
+ */
+function finaleFrom(count, shape, n, fin) {
+  const out = new Float32Array(count * 3);
+  const rand = seededRandom(909);
+  if (shape && n > 0) {
+    for (let i = 0; i < count; i++) {
+      const k = (i % n) * 3;
+      const j = i < n ? 0 : 0.035;
+      out[i * 3] = shape[k] + (rand() - 0.5) * j;
+      out[i * 3 + 1] = shape[k + 1] + (rand() - 0.5) * j;
+      out[i * 3 + 2] = shape[k + 2] + (rand() - 0.5) * j;
+    }
+    return out;
+  }
+  const g = () => (rand() + rand() + rand() - 1.5) / 1.5;
+  for (let i = 0; i < count; i++) {
+    out[i * 3] = fin.cx + g() * fin.r * 1.2;
+    out[i * 3 + 1] = fin.cy + g() * fin.r * 1.2;
+    out[i * 3 + 2] = g() * 0.4;
+  }
+  return out;
 }
 
 /**
  * Detail targets for one program inside `rect` (screen px), plus the frame info the
  * signatures need. Only the first `n` dots (the ones a detail draws) are filled.
  */
-function sampleDetail(count, program, rect, n = count) {
+function sampleDetail(count, program, rect, n = count, fit = false) {
   const wpp = localPerPx();
   const out = new Float32Array(count * 3);
   const sample = sampleShape(SHAPES[shapeFor(program)], rect, F.framePadding, HALFTONE.bold);
   if (sample) fillTargets(out.subarray(0, n * 3), sample, wpp, seededRandom(31 + programs.indexOf(program)), () => false);
   for (let i = 0; i < n; i++) out[i * 3 + 2] *= 0.6; // nearly flat, a hint of depth
   const [cx, cy] = screenToLocal(rect.left + rect.width / 2, rect.top + rect.height / 2, hero.camera.fov);
+  if (fit && sample) {
+    // Mission index: every shape gets the SAME box (its larger side = the box side), centred,
+    // whatever share of its own drawing square the shape happens to fill.
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (let i = 0; i < n; i++) {
+      const x = out[i * 3], y = out[i * 3 + 1];
+      if (x < x0) x0 = x;
+      if (x > x1) x1 = x;
+      if (y < y0) y0 = y;
+      if (y > y1) y1 = y;
+    }
+    const side = Math.min(rect.width, rect.height) * (1 - 2 * F.framePadding) * wpp;
+    const k = side / Math.max(1e-6, x1 - x0, y1 - y0);
+    const mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+    for (let i = 0; i < n; i++) {
+      out[i * 3] = cx + (out[i * 3] - mx) * k;
+      out[i * 3 + 1] = cy + (out[i * 3 + 1] - my) * k;
+    }
+  }
   const halfW = (rect.width / 2) * wpp;
   const bottom = screenToLocal(0, rect.bottom - rect.height * F.framePadding, hero.camera.fov)[1];
   return { points: out, frame: { cx, cy, halfW, bottom } };
@@ -102,13 +147,13 @@ function sampleDetail(count, program, rect, n = count) {
  * phone, so it is done ahead (detailState.warm) and reused on every later open.
  */
 const sampleCache = new Map();
-function sampleDetailCached(count, program, rect, n) {
+function sampleDetailCached(count, program, rect, n, fit = false) {
   const r = (v) => Math.round(v);
-  const key = `${program.id}|${count}|${n}|${r(rect.left)},${r(rect.top)},${r(rect.width)},${r(rect.height)}|${window.innerWidth}x${window.innerHeight}`;
+  const key = `${program.id}|${count}|${n}|${fit}|${r(rect.left)},${r(rect.top)},${r(rect.width)},${r(rect.height)}|${window.innerWidth}x${window.innerHeight}`;
   let hit = sampleCache.get(key);
   if (!hit) {
-    if (sampleCache.size > 40) sampleCache.clear();
-    hit = sampleDetail(count, program, rect, n);
+    if (sampleCache.size > 64) sampleCache.clear();
+    hit = sampleDetail(count, program, rect, n, fit);
     sampleCache.set(key, hit);
   }
   return hit;
@@ -343,13 +388,15 @@ export default function ProgramField({ count, detailCount = count }) {
   );
   useEffect(() => () => glowMaterial.dispose(), [glowMaterial]);
   const ref = useRef();
-  const finale = useRef(null); // { scatter, logo } once sampled
+  const finale = useRef(null); // { logo, cx, cy, r } once sampled
+  // The finale's morph: from (where the dots were when it began) / to (the logo), and how visible.
+  const Fs = useRef({ from: null, to: null, alpha: 0, t: null, accent: new THREE.Color() });
   const mode = useRef(null); // "finale" | "detail" | null: which targets are in the buffers
   // The detail's morph: from / to buffers, timing, and how it fades.
   const det = useRef({ version: -1, active: false, phase: null, from: null, to: null, start: 0, duration: 1, stagger: F.stagger, alpha: 0, t: null, turb: 0 });
   const nDetail = Math.min(count, detailCount);
   // The index's morph: which program, from / to buffers, timing, how visible, where the plane sits.
-  const ix = useRef({ id: null, from: null, to: null, start: 0, alpha: 0, t: null, base: new THREE.Vector3(), up: new THREE.Vector3(), warm: [], warmKey: "", formedAt: -1, frame: 0 });
+  const ix = useRef({ id: null, from: null, to: null, start: 0, alpha: 0, t: null, warm: [], warmKey: "", formedAt: -1, frame: 0 });
 
   const data = useMemo(() => {
     const from = new Float32Array(count * 3);
@@ -589,38 +636,45 @@ export default function ProgramField({ count, detailCount = count }) {
       const r = indexState.rect;
       const key = `${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.width)},${Math.round(r.height)}|${window.innerWidth}x${window.innerHeight}`;
       if (key !== I.warmKey) {
+        if (I.warmKey && I.id) I.id = null; // the box changed: the shape on screen re-forms at the new size
         I.warmKey = key;
         I.warm = programs.map((p) => p.id);
       }
       I.frame += 1;
       if (I.warm.length && I.frame % 3 === 0) {
         const p = programs.find((q) => q.id === I.warm.shift());
-        if (p) sampleDetailCached(count, p, r, nDetail);
+        if (p) sampleDetailCached(count, p, r, nDetail, true);
       }
     }
     const want = indexState.on && indexState.rect ? indexState.id : null;
-    if (want || I.alpha > 0) {
+    const fin = finaleAt(toVh(scrollState.smooth));
+    // Into the finale, the index shape does not fade: the finale takes its dots over as they are.
+    if (want || (I.alpha > 0 && !fin)) {
+      let fromFinale = null;
       if (mode.current !== "index") {
+        // Back from the finale: start from where its dots are now (no cloud, no pop).
+        if (mode.current === "finale" && Fs.current.to) {
+          const f = Fs.current;
+          fromFinale = currentPoints({ from: f.from, to: f.to, stagger: FIN.stagger }, data.seed, nDetail, u.uMorph.value);
+          I.alpha = Math.max(I.alpha, f.alpha);
+          f.from = f.to = null;
+          f.alpha = 0;
+        }
         I.id = null; // the buffers hold something else: start fresh
         I.from = I.to = null;
       }
       if (want && want !== I.id) {
         // A new active row: fresh buffers, from wherever the dots are now (or a tight cloud).
         const program = programs.find((p) => p.id === want);
-        const next = sampleDetailCached(count, program, indexState.rect, nDetail);
+        const next = sampleDetailCached(count, program, indexState.rect, nDetail, true);
         const m = Math.min(1, (now - I.start) / MI.form);
         const moving = mode.current === "index" && !!I.to && I.alpha > 0.05;
         const from = moving
           ? currentPoints({ from: I.from, to: I.to, stagger: F.stagger }, data.seed, nDetail, m)
-          : cloudPoints(count, next.frame.cx, next.frame.cy);
+          : fromFinale ?? cloudPoints(count, next.frame.cx, next.frame.cy);
         const to = next.points;
         fill(pts, from, to);
         Object.assign(I, { id: want, from, to, start: now });
-        // The plane faces the camera (holding still in the programs) at journey.viewDistance.
-        const cam = state.camera;
-        pts.quaternion.copy(cam.quaternion);
-        I.base.copy(cam.position).add(new THREE.Vector3(0, 0, -journey.viewDistance).applyQuaternion(cam.quaternion));
-        I.up.set(0, 1, 0).applyQuaternion(cam.quaternion);
         const sq = program.squad;
         u.uCenter.value.set(next.frame.cx, next.frame.cy);
         u.uSigParams.value.fromArray(signatureParams(sq, next.frame));
@@ -658,8 +712,14 @@ export default function ProgramField({ count, detailCount = count }) {
           mode.current = null; // the finale refills its buffers when it is next needed
         }
       } else if (mode.current === "index") {
-        // Follow the stage box while it slides in / out (the camera holds still).
-        pts.position.copy(I.base).addScaledVector(I.up, -indexState.offsetY * localPerPx());
+        // The plane rides in front of the camera EVERY frame (it may still be settling into
+        // the hold when the first row appears: a plane placed once would sit too close, too
+        // big and off-centre), and follows the stage box while it slides in / out.
+        const cam = state.camera;
+        pts.quaternion.copy(cam.quaternion);
+        pts.position
+          .copy(cam.position)
+          .add(TMP.set(0, -indexState.offsetY * localPerPx(), -journey.viewDistance).applyQuaternion(cam.quaternion));
         const morph = Math.min(1, (now - I.start) / MI.form);
         u.uMorph.value = morph;
         u.uAlpha.value = I.alpha;
@@ -677,36 +737,91 @@ export default function ProgramField({ count, detailCount = count }) {
       }
     }
 
-    /* ---- finale: scroll-driven, scattered dots gather into the logo ---- */
-
-    const fin = finaleAt(toVh(scrollState.smooth));
+    /* ---- finale: the dots already on screen gather into the logo (scroll-driven, paced) ---- */
+    const Fz = Fs.current;
     if (!fin || !finale.current) {
+      if (mode.current === "finale") mode.current = null;
+      Fz.from = Fz.to = null;
+      Fz.alpha = 0;
+      Fz.t = null;
       u.uAlpha.value = 0;
       pts.visible = false;
       return;
     }
-    if (mode.current !== "finale") {
-      fill(pts, finale.current.scatter, finale.current.logo);
+    const wpp = localPerPx();
+    if (mode.current !== "finale" || !Fz.to) {
+      // Start from wherever the dots are: the last index shape (as it is, mid-morph or not),
+      // or a soft round cloud when there is nothing on screen (a reload / jump into the finale).
+      let shape = null;
+      let alpha0 = 0;
+      Fz.accent.copy(RED);
+      if (mode.current === "index" && I.to && I.alpha > 0.01) {
+        shape = currentPoints({ from: I.from, to: I.to, stagger: F.stagger }, data.seed, nDetail, Math.min(1, (now - I.start) / MI.form));
+        const dy = -indexState.offsetY * wpp; // the index plane followed its box; bake that in
+        for (let i = 0; i < nDetail; i++) shape[i * 3 + 1] += dy;
+        alpha0 = I.alpha;
+        Fz.accent.copy(u.uAccent.value); // the squad colour, easing to red as the logo forms
+        I.alpha = 0;
+        I.id = null;
+        I.t = null;
+      }
+      Fz.from = finaleFrom(count, shape, nDetail, finale.current);
+      Fz.to = finale.current.logo;
+      Fz.alpha = alpha0;
+      Fz.fromShape = !!shape;
+      Fz.t = null;
+      fill(pts, Fz.from, Fz.to);
       pts.geometry.setDrawRange(0, Infinity);
-      u.uBurst.value = 0;
+      // Dissolve outward from the shape's own centre, then curl into the logo.
+      let mx = finale.current.cx;
+      let my = finale.current.cy;
+      if (shape) {
+        mx = 0;
+        my = 0;
+        for (let i = 0; i < nDetail; i++) {
+          mx += shape[i * 3];
+          my += shape[i * 3 + 1];
+        }
+        mx /= nDetail;
+        my /= nDetail;
+      }
+      u.uCenter.value.set(mx, my);
+      u.uBurst.value = FIN.dissolve;
       u.uTurb.value = 0;
       u.uTurbStart.value = 0;
-      pts.position.set(...FIN.center);
-      pts.quaternion.identity(); // the finale camera looks straight down -z at the logo
       u.uSig.value = 0; // the curling path, with the finale's own settings
       u.uSigParams.value.set(FIN.mergePath[0], FIN.mergePath[1], 0, 0);
       u.uSquare.value = 0;
-      u.uGlow.value = 0;
-      pts.material.blending = THREE.NormalBlending;
-      u.uAccent.value.copy(RED);
-      u.uAccentShare.value = FIN.redShare;
-      u.uSize.value = FIN.size;
       u.uStagger.value = FIN.stagger;
+      pts.material.blending = THREE.AdditiveBlending; // black world: the same look as the shapes
       mode.current = "finale";
     }
-    u.uAlpha.value = fin.presence;
-    u.uMorph.value = fin.t;
-    pts.visible = fin.presence > 0.001;
+    // The plane rides in front of the camera through its glide (at the end the camera faces
+    // the logo square-on, exactly where the logo was always drawn).
+    const cam = state.camera;
+    pts.quaternion.copy(cam.quaternion);
+    pts.position.copy(cam.position).add(TMP.set(0, 0, -journey.viewDistance).applyQuaternion(cam.quaternion));
+    const fdt = Math.min(0.1, now - (Fz.t ?? now));
+    Fz.t = now;
+    Fz.alpha += (fin.presence - Fz.alpha) * (1 - Math.exp(-6 * fdt)); // eases in, never pops
+    const t = fin.t;
+    const e = t * t * (3 - 2 * t);
+    u.uMorph.value = t;
+    // From the shape's look to the logo's: size, halo and accent colour ease across the gather.
+    u.uSize.value = F.size + (FIN.size - F.size) * e;
+    u.uGlow.value = DET.halo * (1 - e) * (Fz.fromShape ? 1 : 0);
+    u.uAccentShare.value = Fz.fromShape ? DET.accentShare + (FIN.redShare - DET.accentShare) * e : FIN.redShare;
+    u.uAccent.value.copy(Fz.accent).lerp(RED, e);
+    // Formed: a very slow, faint breathing.
+    const breath = t >= 1 ? 0.93 + 0.07 * Math.sin(now * 1.6) : 1;
+    u.uAlpha.value = Fz.alpha * breath;
+    pts.visible = Fz.alpha > 0.001;
+    if (glow.current) {
+      // The last shape's soft glow fades out as it dissolves.
+      const gu = glow.current.material.uniforms;
+      gu.uAlpha.value = Fz.fromShape ? MI.glow * Fz.alpha * Math.pow(Math.max(0, 1 - t * 2), 2) : 0;
+      glow.current.visible = pts.visible && gu.uAlpha.value > 0.002;
+    }
   });
 
   return (

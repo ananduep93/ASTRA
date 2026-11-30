@@ -4,23 +4,23 @@
  * The finale, after the programs section (a fixed overlay, not pinned, driven
  * by the shared scroll value; the programs section scrolls away above it).
  *
- * Live: the dots (ProgramField, behind) appear scattered across the view and
- * gather into the ASTRA logo in the ".finale-logo" area (sampled from this
- * layout, so it fits every screen). A comet streak sweeps through, then the line and the call to
- * action rise. The sweep follows scroll; the text reveals are state-based
- * (lib/reveal.js), so they never rest half-clipped. Transform and opacity only.
+ * Live: the dots already on screen (the last mission's shape, ProgramField behind)
+ * dissolve and gather into the ASTRA logo in the ".finale-logo" area (sampled from
+ * this layout, so it fits every screen). A comet streak sweeps through, then the
+ * disabled "Registration opens soon" button fades up beneath it, and the page ends.
+ * The sweep follows scroll; the button's reveal is state-based (lib/reveal.js).
+ * Transform and opacity only. The heading is for screen readers (the logo is the visual).
  *
- * Static (low tier, reduced motion, no JS): the logo image, the line and the
- * button as a plain black section (lib/staticCss.js).
+ * Static (low tier, reduced motion, no JS): the logo image fades in, then the
+ * button, as a plain black section (lib/staticCss.js).
  */
 import { useRef } from "react";
 import Image from "next/image";
 import gsap from "gsap";
-import { SplitText } from "gsap/SplitText";
 import { useGSAP } from "@gsap/react";
 import { finale as copy } from "@/data/story";
 import { brand } from "@/lib/theme";
-import { ease, stagger, duration } from "@/lib/motion";
+import { ease, duration } from "@/lib/motion";
 import { scrollState } from "@/lib/scrollStore";
 import { toVh, finaleTextAt } from "@/lib/journey";
 import { stateReveal, isJump } from "@/lib/reveal";
@@ -36,43 +36,31 @@ export default function Finale() {
       const sweep = el.querySelector(".finale-sweep");
       const cta = el.querySelector(".finale-cta");
 
-      let lineTl = null;
-      const lineR = stateReveal(() => lineTl);
-      const split = SplitText.create(el.querySelector(".finale-line"), {
-        type: "words,chars",
-        mask: "chars",
-        autoSplit: true,
-        onSplit(self) {
-          const tl = gsap.timeline({ paused: true, defaults: { ease: ease.out } });
-          tl.from(self.chars, { yPercent: 110, duration: duration.base, stagger: stagger.tight });
-          tl.progress(lineR.target);
-          lineTl = tl;
-          return tl;
-        },
-      });
       const ctaTl = gsap.timeline({ paused: true }).from(cta, { opacity: 0, yPercent: 40, duration: duration.base, ease: ease.out });
       const ctaR = stateReveal(() => ctaTl);
 
+      // Static mode: the logo image simply fades in (then the button) as it comes on screen.
+      const logoImg = el.querySelector(".finale-static-logo");
+      const logoTl = gsap.timeline({ paused: true }).from(logoImg, { opacity: 0, duration: duration.slow, ease: ease.out });
+      const logoR = stateReveal(() => logoTl);
+
       let last = {};
-      let snapped = false; // static mode: jumped to the final state once
       let prevS = 0;
       const tick = () => {
         const live = !isStatic();
         const s = toVh(scrollState.smooth);
         const jumped = isJump(prevS, s);
         prevS = s;
-        const t = live ? finaleTextAt(s) : { visible: true, line: 1, cta: 1, sweep: 0 };
+        const t = live ? finaleTextAt(s) : { visible: true, cta: 1, sweep: 0 };
         if (t.visible !== last.visible) el.style.visibility = t.visible ? "visible" : "hidden";
         // Text: shown / hidden by state (never rests half-clipped); the sweep stays tied to scroll.
         if (live) {
-          lineR.set(t.line > 0.5, jumped);
           ctaR.set(t.cta > 0.5, jumped);
-        } else if (!snapped) {
-          lineR.snap(true);
-          ctaR.snap(true);
-          snapped = true;
+        } else {
+          const shown = logoImg.getBoundingClientRect().top < window.innerHeight * 0.85;
+          logoR.set(shown);
+          ctaR.set(shown);
         }
-        if (live) snapped = false;
         if (t.sweep !== last.sweep) {
           // Streak travels along the logo's own comet angle; bright in the middle of its run.
           sweep.style.transform = `translate3d(${-60 + t.sweep * 220}%, 0, 0)`;
@@ -83,7 +71,6 @@ export default function Finale() {
       gsap.ticker.add(tick);
       return () => {
         gsap.ticker.remove(tick);
-        split.revert();
       };
     },
     { scope: root }
@@ -109,8 +96,8 @@ export default function Finale() {
         unoptimized
       />
       <div className="finale-copy">
-        <h2 id="finale-title" className="finale-line">
-          {copy.line}
+        <h2 id="finale-title" className="sr-only">
+          ASTRA 2027
         </h2>
         <button type="button" className="finale-cta" disabled aria-disabled="true">
           {copy.cta}

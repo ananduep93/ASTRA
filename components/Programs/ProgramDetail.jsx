@@ -47,7 +47,7 @@ import { DETAIL_EVENT, detailUi, detailState, showDetailShape, collapseDetailSha
 import { dotsOnScreen, contentSquare } from "@/lib/halftone";
 import { numberOf, squadIdsOf } from "@/lib/programOrder";
 import { toProgress, programsScrollY, HERO_END } from "@/lib/journey";
-import { overlayUi, CARDS_HASH } from "@/lib/missionIndex";
+import { overlayUi, indexState, CARDS_HASH } from "@/lib/missionIndex";
 import Emblem from "@/components/Story/Emblem";
 import ShapeArt from "./ShapeArt";
 
@@ -133,9 +133,10 @@ function jumpToPrograms(card) {
   const live = document.documentElement.dataset.world === "live";
   let y = live ? programsScrollY() : section.getBoundingClientRect().top + window.scrollY;
   if (card?.classList.contains("index-row")) {
-    // The program's row in the centre (so the index shows its shape when the detail closes).
+    // The program's row on the index's focus line (so the index shows its shape when the detail closes).
+    const at = live ? indexState.scrollFor?.(card.dataset.id) : null;
     const r = card.getBoundingClientRect();
-    y = Math.max(y, r.top + window.scrollY + r.height / 2 - window.innerHeight / 2);
+    y = at ?? Math.max(y, r.top + window.scrollY + r.height / 2 - window.innerHeight / 2);
   }
   const lenis = getLenis();
   if (lenis) lenis.scrollTo(y, { immediate: true, force: true });

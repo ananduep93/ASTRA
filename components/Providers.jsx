@@ -14,7 +14,7 @@ import { SplitText } from "gsap/SplitText";
 import { useGSAP } from "@gsap/react";
 import Lenis from "lenis";
 import { scrollConfig, scrollSmoothing, touchScroll, REDUCED_MOTION_QUERY, TOUCH_QUERY } from "@/lib/motion";
-import { sceneGoal, maxScrollNow } from "@/lib/journey";
+import { sceneGoal, maxScrollNow, minScrollNow } from "@/lib/journey";
 import { setLenis, writeScroll, stepSmooth, tripActive } from "@/lib/scrollStore";
 
 // Register once per page load. Guarded so it never runs on the server.
@@ -47,16 +47,18 @@ export default function Providers({ children }) {
       // paced scene is stopped (Lenis stop also halts native touch momentum) and held at
       // the limit, never pushed forward; scrolling is released once the scene has caught
       // up. Menu trips move page and scene together and are not leashed.
+      // The mission index adds a floor too (minScrollNow): a fast flick back up is held the same way.
       let leashed = false;
       const leash = () => {
         if (tripActive()) return;
         const max = maxScrollNow();
+        const min = minScrollNow();
         const y = lenis.animatedScroll;
-        if (!leashed && y > max + 2 && !lenis.isStopped) {
+        if (!leashed && (y > max + 2 || y < min - 2) && !lenis.isStopped) {
           leashed = true;
           lenis.stop();
-          lenis.scrollTo(max, { immediate: true, force: true });
-        } else if (leashed && y <= max - 2) {
+          lenis.scrollTo(y > max ? max : min, { immediate: true, force: true });
+        } else if (leashed && y <= max - 2 && y >= min + 2) {
           leashed = false;
           lenis.start();
         }

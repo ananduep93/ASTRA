@@ -18,6 +18,7 @@ import { waitForFont, sampleWords, fillTargets, seededRandom } from "@/lib/textT
 import { worldUniforms, bgMaskGLSL, heroStatus } from "./worldUniforms";
 import { heroProgress, toVh } from "@/lib/journey";
 import { storyStatus } from "@/lib/storyStatus";
+import { detailUi } from "@/lib/detail";
 
 const WHITE = new THREE.Color(colors.white);
 const BLACK = new THREE.Color(colors.black);
@@ -259,6 +260,10 @@ export default function HeroParticles({ count }) {
   useFrame((state) => {
     const field = points.current;
     if (!field) return;
+    // A program detail raises the canvas above the page: only its own shape may draw then,
+    // never the hero headline (it would show through the mission file, e.g. when the detail
+    // is opened from the cards overlay near the top of the page).
+    field.visible = !detailUi.lifted;
     const u = field.material.uniforms;
     const p = heroProgress(toVh(scrollState.smooth)); // 0..1 over the hero flight
     const tl = hero.timeline;

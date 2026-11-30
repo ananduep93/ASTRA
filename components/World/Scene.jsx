@@ -34,6 +34,7 @@ import {
   scrollAtStory,
   programsScrollY,
   finaleProgress,
+  indexLeash,
 } from "@/lib/journey";
 import { finale as FIN } from "@/lib/motion";
 import { storyStatus } from "@/lib/storyStatus";
@@ -194,6 +195,7 @@ function DebugStats({ tier, count }) {
       storyVh: STORY_VH,
       // Tests only: scroll there AND set the scene there at once (skips the guided pace).
       jump: (p) => {
+        indexLeash.on = false; // a test jump is not a scroll: the mission index re-centres its leash next frame
         const y = p * (document.documentElement.scrollHeight - window.innerHeight);
         const lenis = getLenis();
         if (lenis) lenis.scrollTo(y, { immediate: true, force: true });
