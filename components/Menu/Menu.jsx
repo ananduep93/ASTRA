@@ -4,7 +4,7 @@
  * The menu: a fixed button top right (two lines that turn into an X) and a
  * full-screen overlay that opens as a circle growing out of the button.
  *
- * - Items are real links (#top, #programs, #finale-title), so they work
+ * - Items are real links (#top, #programs/rails, #finale-title), so they work
  *   without JavaScript and in static mode. With the live story, a tap closes
  *   the menu and travels there with Lenis: shared ease, duration from the
  *   distance (capped), passing through the journey. Targets come from the
@@ -29,10 +29,10 @@ import {
   whitenessAt,
   partAt,
   scrollAtStory,
-  programsScrollY,
   HERO_END,
 } from "@/lib/journey";
 import { finale as FIN } from "@/lib/motion";
+import { overlayUi, setCards, CARDS_HASH } from "@/lib/missionIndex";
 
 const pad = (n) => String(n).padStart(2, "0");
 
@@ -43,13 +43,8 @@ const pad = (n) => String(n).padStart(2, "0");
 const FINALE_AT = HERO_END + 0.9 * FIN.vh; // the logo formed, the call to action up
 const ITEMS = [
   { id: "home", label: copy.home, href: "#top", go: () => ({ y: 0, scene: 0 }), el: () => document.getElementById("top") },
-  {
-    id: "programs",
-    label: copy.programs,
-    href: "#programs",
-    go: () => ({ y: programsScrollY(), scene: toProgress(HERO_END) }), // the section filling the screen, the scene at the hold
-    el: () => document.getElementById("programs"),
-  },
+  // Programs: the cards overlay (the rails view), not a place in the scroll.
+  { id: "programs", label: copy.programs, href: CARDS_HASH, cards: true },
   {
     id: "finale",
     label: copy.finale,
@@ -61,8 +56,8 @@ const ITEMS = [
 
 /** Which item is "where you are" right now. */
 function currentItem() {
-  const part = partAt(toVh(scrollState.smooth));
-  return part === "hero" ? "home" : part;
+  if (overlayUi.open) return "programs";
+  return partAt(toVh(scrollState.smooth)) === "finale" ? "finale" : "home";
 }
 
 /** Scroll to an item: through the story (live) or to its section (static). */
@@ -126,9 +121,10 @@ export default function Menu() {
     const html = document.documentElement;
     const main = document.querySelector("main");
     const lenis = getLenis();
-    if (main) main.inert = on; // page behind: not clickable, not focusable
-    html.style.overflow = on ? "hidden" : "";
-    if (lenis) on ? lenis.stop() : lenis.start();
+    const keep = overlayUi.open; // the cards overlay keeps the page locked under it
+    if (main) main.inert = on || keep; // page behind: not clickable, not focusable
+    html.style.overflow = on || (keep && !lenis) ? "hidden" : "";
+    if (lenis) on || keep ? lenis.stop() : lenis.start();
   }, []);
 
   // Open / close animation.
@@ -175,6 +171,12 @@ export default function Menu() {
         onComplete: () => {
           el.style.visibility = "hidden";
           if (home) return;
+          if (trip?.cards) {
+            lock(false);
+            setCards(true);
+            return;
+          }
+          if (trip && overlayUi.open) setCards(false); // leaving the cards for a place in the story
           lock(false);
           if (trip) travelTo(trip);
         },
@@ -183,6 +185,7 @@ export default function Menu() {
         // Clean Home: items out, jump behind the black menu, then fade it away as the stars form.
         tl.to(items, { opacity: 0, duration: M.close, ease: ease.out });
         tl.call(() => {
+          if (overlayUi.open) setCards(false);
           lock(false);
           jumpHome();
         });

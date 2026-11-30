@@ -26,6 +26,7 @@ import {
   toneAt,
   cameraAt,
   partAt,
+  whitenessAt,
   CAMERA_POINTS,
   totalVh,
   HERO_END,
@@ -37,6 +38,7 @@ import {
 import { finale as FIN } from "@/lib/motion";
 import { storyStatus } from "@/lib/storyStatus";
 import { detailState, detailUi } from "@/lib/detail";
+import { indexState } from "@/lib/missionIndex";
 import { perfStats } from "@/lib/perf";
 import HeroParticles from "./HeroParticles";
 import ProgramField from "./ProgramField";
@@ -220,7 +222,9 @@ function DebugStats({ tier, count }) {
       scroll: scrollState.progress, // real scroll position
       vh: s,
       part: partAt(s),
+      white: whitenessAt(s),
       detail: detailState.open ? detailState.programId : null,
+      index: { on: indexState.on, id: indexState.id, version: indexState.version, formed: indexState.formed },
       intro: heroStatus.intro,
       alpha: heroStatus.alpha,
       introSkipped: heroStatus.skipped,

@@ -1,11 +1,12 @@
 // One continuous scroll: stars form ASTRA 2027, a transmission goes out, the
 // camera flies through the letters, the star-iris turns the world white, the
-// programs section (a normal page section) follows while the scene holds, then
+// mission index (a normal page section) follows while the scene holds, then
 // the finale, where the dots gather into the logo. The 3D canvas behind is fixed; this page provides the
 // real text, the buttons and the scroll length.
 import HeroTitle from "@/components/Hero/HeroTitle";
 import Transmission from "@/components/Story/Transmission";
-import Programs from "@/components/Programs/Programs";
+import MissionIndex from "@/components/Programs/MissionIndex";
+import CardsOverlay from "@/components/Programs/CardsOverlay";
 import ProgramDetail from "@/components/Programs/ProgramDetail";
 import Finale from "@/components/Story/Finale";
 import Hud from "@/components/HUD/Hud";
@@ -33,14 +34,15 @@ export default function Home() {
         <HeroTitle />
         <Transmission />
         <Spacer vh={PROGRAMS_AT} />
-        <Programs />
+        <MissionIndex />
         <Spacer vh={FIN.vh} />
         <Finale />
         <Hud />
         <ScrollReadout />
       </main>
-      {/* Outside <main>: the menu and the detail make <main> inert while open, never themselves. */}
+      {/* Outside <main>: the menu, the cards overlay and the detail make <main> inert while open, never themselves. */}
       <Menu />
+      <CardsOverlay />
       <ProgramDetail />
       <PerfOverlay />
     </>

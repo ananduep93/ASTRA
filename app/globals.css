@@ -496,6 +496,238 @@ html[data-world="live"] .hero-title-wrap {
   display: none;
 }
 
+/* --------------------------------------------------------- mission index */
+/* The home flow's programs part: one stacked list of all 15 programs and a sticky
+   "stage" box where the live dot shape forms (the canvas is behind the page, so the
+   section itself stays see-through). Phones: the stage on top, the list below.
+   Desktop: the list on the left, the stage on the right half. */
+.mindex {
+  position: relative;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding: calc(var(--hud-clear) + var(--astra-space-md)) calc(var(--astra-space-gutter) + 18px) 0 var(--astra-space-gutter);
+  color: var(--astra-white);
+}
+.mindex-head {
+  padding-bottom: var(--astra-space-lg);
+}
+.mindex-label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.mindex-title {
+  margin-top: var(--astra-space-sm);
+  font-family: var(--astra-font-display);
+  font-size: min(var(--astra-text-h1), 13.5vw);
+  font-weight: 800;
+  line-height: var(--astra-lh-display);
+  text-transform: uppercase;
+}
+.mindex-sub {
+  max-width: 34ch;
+  margin-top: var(--astra-space-sm);
+  font-size: max(1rem, var(--astra-text-small));
+  line-height: 1.45;
+}
+/* The shape's box. Phones: stuck under the HUD bar, 40% of the screen tall. */
+.mindex-stage {
+  position: sticky;
+  top: var(--hud-clear);
+  z-index: 0;
+  height: 40svh;
+  margin: 0 calc(-1 * var(--astra-space-gutter));
+  pointer-events: none;
+}
+.mindex-list {
+  position: relative;
+  z-index: 1;
+  list-style: none;
+  /* room so the first and last rows can reach the centre of the list area */
+  padding: 6svh 0 22svh;
+}
+.index-row {
+  display: grid;
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.35rem 1rem;
+  padding: 0.9rem 0;
+  border: 0;
+  background: none;
+  color: var(--astra-white);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: opacity var(--astra-dur-fast) var(--astra-ease-out);
+}
+:root[data-world="live"] .index-row {
+  opacity: var(--mi-dim);
+}
+:root[data-world="live"] .index-row[data-under] {
+  opacity: var(--mi-under);
+}
+:root[data-world="live"] .index-row[data-active] {
+  opacity: 1;
+}
+.index-row:focus-visible {
+  opacity: 1;
+  outline: 2px solid var(--astra-red);
+  outline-offset: 4px;
+}
+.index-meta {
+  display: flex;
+  grid-column: 1;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+}
+.index-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.15rem 0.5rem;
+  border: 1px solid rgb(250 250 250 / 0.35);
+  border-radius: 2px;
+}
+.index-tag-dot {
+  width: 7px;
+  height: 7px;
+  background: var(--squad);
+}
+.index-name {
+  display: block;
+  grid-column: 1;
+  overflow: clip;
+  overflow-clip-margin: 0.1em;
+}
+.index-name-in {
+  display: block;
+  font-family: var(--astra-font-display);
+  font-size: clamp(2.5rem, 11.5vw, 7rem);
+  font-weight: 800;
+  line-height: 0.92;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+.index-art {
+  display: none;
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  width: clamp(64px, 20vw, 120px);
+  height: auto;
+}
+.mindex-tail {
+  position: relative;
+  z-index: 1;
+  padding-bottom: var(--astra-space-2xl);
+}
+.mindex-cards {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: max(1rem, var(--astra-text-small));
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+}
+.mindex-cards:focus-visible {
+  outline: 2px solid var(--astra-red);
+  outline-offset: 4px;
+}
+/* Until the star-iris has faded to black the section shows nothing (the flash plays behind it). */
+:root[data-world="live"] .mindex[data-ready="false"] .mindex-list,
+:root[data-world="live"] .mindex[data-ready="false"] .mindex-tail {
+  visibility: hidden;
+}
+@media (min-width: 900px) {
+  .mindex {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.95fr);
+    column-gap: var(--astra-space-lg);
+  }
+  .mindex-head,
+  .mindex-list,
+  .mindex-tail {
+    grid-column: 1;
+  }
+  .mindex-stage {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+    align-self: start;
+    top: 5svh;
+    height: 90svh;
+    margin: 0;
+  }
+  .mindex-list {
+    padding: 20svh 0 40svh;
+  }
+  .index-name-in {
+    font-size: clamp(3rem, 6vw, 6.5rem);
+  }
+}
+
+/* ---------------------------------------------------------- cards overlay */
+/* Menu > Programs / "Browse as cards": the rails view over the page, scrolling on its own. */
+.cards-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50; /* above the page and HUD, under the menu (55) and the detail (64+) */
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--astra-black);
+  color: var(--astra-white);
+}
+.cards-overlay[hidden] {
+  display: none;
+}
+.cards-bar {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  height: var(--hud-clear);
+  padding: var(--hud-edge-t) var(--astra-space-gutter) 0;
+  background: linear-gradient(var(--astra-black) 70%, transparent);
+}
+.cards-back {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0 0.25rem;
+  border: 0;
+  background: none;
+  color: var(--astra-white);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.cards-back:focus-visible {
+  outline: 2px solid var(--astra-red);
+  outline-offset: 2px;
+}
+.cards-overlay .programs {
+  padding-top: var(--astra-space-md);
+}
+
 /* -------------------------------------------------------------- programs */
 /* A normal page section right after the star-iris flash. Black (the same tone the
    canvas holds behind it), white type; the rail cards are white paper posters.

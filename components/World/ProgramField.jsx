@@ -16,6 +16,10 @@
  *    (from wherever the dots are, so rapid presses never jump). Close: the
  *    dots fall back onto the card's printed dots. Only `detailCount` dots
  *    are drawn for a detail (tier). One shape at a time, never one canvas per card.
+ *  - MISSION INDEX (time-driven, lib/missionIndex.js): the active row's shape in
+ *    the sticky stage box, with the squad's signature. Every change of row starts
+ *    a fresh morph (new buffers) from wherever the dots are, fully formed in
+ *    missionIndex.form seconds, so a fast flick always lands on the right shape.
  *
  * Shapes are drawn on a hidden canvas and sampled into target points; the
  * vertex shader moves every dot between two targets.
@@ -25,13 +29,14 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import gsap from "gsap";
 import { colors, brand, squadAccent } from "@/lib/theme";
-import { hero, journey, finale as FIN, detail as DET } from "@/lib/motion";
+import { hero, journey, finale as FIN, detail as DET, missionIndex as MI } from "@/lib/motion";
 import { scrollState } from "@/lib/scrollStore";
 import { programs, SQUADS } from "@/data/programs";
 import { SHAPES, shapeFor } from "@/data/shapes";
 import { sampleShape, sampleImage, fillTargets, seededRandom } from "@/lib/textTargets";
 import { toVh, screenToLocal, finaleAt } from "@/lib/journey";
 import { detailState } from "@/lib/detail";
+import { indexState } from "@/lib/missionIndex";
 import { HALFTONE } from "@/lib/halftone";
 import { worldUniforms, bgMaskGLSL } from "./worldUniforms";
 
@@ -343,6 +348,8 @@ export default function ProgramField({ count, detailCount = count }) {
   // The detail's morph: from / to buffers, timing, and how it fades.
   const det = useRef({ version: -1, active: false, phase: null, from: null, to: null, start: 0, duration: 1, stagger: F.stagger, alpha: 0, t: null, turb: 0 });
   const nDetail = Math.min(count, detailCount);
+  // The index's morph: which program, from / to buffers, timing, how visible, where the plane sits.
+  const ix = useRef({ id: null, from: null, to: null, start: 0, alpha: 0, t: null, base: new THREE.Vector3(), up: new THREE.Vector3(), warm: [], warmKey: "", formedAt: -1, frame: 0 });
 
   const data = useMemo(() => {
     const from = new Float32Array(count * 3);
@@ -466,7 +473,12 @@ export default function ProgramField({ count, detailCount = count }) {
           const wpp = localPerPx();
           const m = Math.min(1, (now - d.start) / d.duration);
           // Where the dots are right now (if a detail morph is on screen): interrupted moves start there.
-          const current = d.active && mode.current === "detail" && d.to ? currentPoints(d, data.seed, n, m) : null;
+          let current = d.active && mode.current === "detail" && d.to ? currentPoints(d, data.seed, n, m) : null;
+          // Opened from the mission index: the dots leave the index shape (no cloud, no jump).
+          const I0 = ix.current;
+          const fromIndex = !current && phase === "cloud" && mode.current === "index" && !!I0.to && I0.alpha > 0.05;
+          if (fromIndex) current = currentPoints({ from: I0.from, to: I0.to, stagger: F.stagger }, data.seed, n, Math.min(1, (now - I0.start) / MI.form));
+          I0.id = null; // the index re-forms fresh after the detail
           const turbNow = current && d.phase === "switch" ? Math.max(turbCurve(m), d.turb * (1 - Math.min(1, m / 0.45))) : 0;
           if (phase === "open" || phase === "cloud" || !current) {
             // The plane sits journey.viewDistance in front of the camera, facing it square-on.
@@ -513,6 +525,10 @@ export default function ProgramField({ count, detailCount = count }) {
               u.uTurbStart.value = turbNow;
               d.turb = turbNow;
               d.duration = DET.switchForm;
+            } else if (fromIndex) {
+              from = current;
+              u.uTurb.value = MI.turbulence;
+              d.duration = DET.form;
             } else {
               from = cloudPoints(count, next.frame.cx, next.frame.cy);
               d.duration = DET.form * 2;
@@ -521,7 +537,7 @@ export default function ProgramField({ count, detailCount = count }) {
           fill(pts, from, to);
           Object.assign(d, { active: true, phase, from, to, start: now });
           detailState.fresh = d.version; // every buffer now belongs to this change
-          if (phase !== "cloud") d.alpha = 1; // the dots replace the printed dots in the same frame
+          if (phase !== "cloud" || fromIndex) d.alpha = 1; // the dots replace the printed dots in the same frame
           mode.current = "detail";
           pts.geometry.setDrawRange(0, n);
           const plain = phase === "close"; // the fall back onto the print has no signature
@@ -566,7 +582,103 @@ export default function ProgramField({ count, detailCount = count }) {
       glow.current.visible = false; // its shader has compiled by now (drawn at zero strength)
     }
 
+    /* ---- mission index: the active row's shape, time-driven ---- */
+    const I = ix.current;
+    if (indexState.near && indexState.rect && !detailState.open) {
+      // Pre-sample the 15 shapes for the stage box, one every third frame (cached: later visits are free).
+      const r = indexState.rect;
+      const key = `${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.width)},${Math.round(r.height)}|${window.innerWidth}x${window.innerHeight}`;
+      if (key !== I.warmKey) {
+        I.warmKey = key;
+        I.warm = programs.map((p) => p.id);
+      }
+      I.frame += 1;
+      if (I.warm.length && I.frame % 3 === 0) {
+        const p = programs.find((q) => q.id === I.warm.shift());
+        if (p) sampleDetailCached(count, p, r, nDetail);
+      }
+    }
+    const want = indexState.on && indexState.rect ? indexState.id : null;
+    if (want || I.alpha > 0) {
+      if (mode.current !== "index") {
+        I.id = null; // the buffers hold something else: start fresh
+        I.from = I.to = null;
+      }
+      if (want && want !== I.id) {
+        // A new active row: fresh buffers, from wherever the dots are now (or a tight cloud).
+        const program = programs.find((p) => p.id === want);
+        const next = sampleDetailCached(count, program, indexState.rect, nDetail);
+        const m = Math.min(1, (now - I.start) / MI.form);
+        const moving = mode.current === "index" && !!I.to && I.alpha > 0.05;
+        const from = moving
+          ? currentPoints({ from: I.from, to: I.to, stagger: F.stagger }, data.seed, nDetail, m)
+          : cloudPoints(count, next.frame.cx, next.frame.cy);
+        const to = next.points;
+        fill(pts, from, to);
+        Object.assign(I, { id: want, from, to, start: now });
+        // The plane faces the camera (holding still in the programs) at journey.viewDistance.
+        const cam = state.camera;
+        pts.quaternion.copy(cam.quaternion);
+        I.base.copy(cam.position).add(new THREE.Vector3(0, 0, -journey.viewDistance).applyQuaternion(cam.quaternion));
+        I.up.set(0, 1, 0).applyQuaternion(cam.quaternion);
+        const sq = program.squad;
+        u.uCenter.value.set(next.frame.cx, next.frame.cy);
+        u.uSigParams.value.fromArray(signatureParams(sq, next.frame));
+        u.uSig.value = SQUADS.indexOf(sq);
+        u.uSquare.value = SQUARE_DOTS.includes(sq) ? 1 : 0;
+        u.uAccent.value.set(squadAccent(sq));
+        u.uAccentShare.value = DET.accentShare;
+        u.uStagger.value = F.stagger;
+        u.uBurst.value = 0;
+        u.uTurb.value = moving ? MI.turbulence : 0;
+        u.uTurbStart.value = 0;
+        u.uGlow.value = DET.halo;
+        u.uSize.value = F.size;
+        pts.material.blending = THREE.AdditiveBlending;
+        pts.geometry.setDrawRange(0, nDetail);
+        if (glow.current) {
+          glow.current.position.set(next.frame.cx, next.frame.cy, -0.2);
+          glow.current.scale.setScalar(next.frame.halfW * 3.2);
+          glow.current.material.uniforms.uColor.value.set(squadAccent(sq));
+        }
+        mode.current = "index";
+      }
+      // Visibility: eases in while wanted, out when not (time-based).
+      const dt = Math.min(0.1, now - (I.t ?? now));
+      I.t = now;
+      I.alpha += ((want ? 1 : 0) - I.alpha) * (1 - Math.exp(-MI.fadeIn * dt));
+      if (want && I.alpha > 0.995) I.alpha = 1;
+      if (!want && I.alpha < 0.01) {
+        I.alpha = 0;
+        I.id = null;
+        I.t = null;
+        if (glow.current) glow.current.visible = false;
+        if (mode.current === "index") {
+          pts.geometry.setDrawRange(0, Infinity);
+          mode.current = null; // the finale refills its buffers when it is next needed
+        }
+      } else if (mode.current === "index") {
+        // Follow the stage box while it slides in / out (the camera holds still).
+        pts.position.copy(I.base).addScaledVector(I.up, -indexState.offsetY * localPerPx());
+        const morph = Math.min(1, (now - I.start) / MI.form);
+        u.uMorph.value = morph;
+        u.uAlpha.value = I.alpha;
+        if (morph >= 1 && want === I.id && I.formedAt !== indexState.version) {
+          I.formedAt = indexState.version;
+          indexState.formed = indexState.version; // tests: this row's shape is complete
+        }
+        pts.visible = I.alpha > 0.001;
+        if (glow.current) {
+          const gu = glow.current.material.uniforms;
+          gu.uAlpha.value = MI.glow * I.alpha * Math.min(1, morph * 1.5);
+          glow.current.visible = pts.visible && gu.uAlpha.value > 0.002;
+        }
+        return;
+      }
+    }
+
     /* ---- finale: scroll-driven, scattered dots gather into the logo ---- */
+
     const fin = finaleAt(toVh(scrollState.smooth));
     if (!fin || !finale.current) {
       u.uAlpha.value = 0;

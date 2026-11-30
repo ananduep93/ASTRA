@@ -26,6 +26,21 @@ export const programsCopy = {
   open: "Open mission file", // screen-reader hint on each card
 };
 
+/* The mission index (home flow): all 15 programs in one list. */
+export const indexCopy = {
+  label: "Mission index", // EDITABLE
+  subline: "Scroll the roster. Tap a mission for its file.", // EDITABLE
+  listLabel: "All 15 missions",
+  browse: "Browse as cards", // opens the cards overlay
+};
+
+/* The cards overlay (Menu > Programs, or "Browse as cards"). */
+export const cardsCopy = {
+  label: "Mission files, as cards",
+  back: "Back",
+  close: "Close the cards",
+};
+
 /* The program detail (a card expanded to full screen). Details stay TBA in data/programs.js. */
 export const detailCopy = {
   label: "Mission file",

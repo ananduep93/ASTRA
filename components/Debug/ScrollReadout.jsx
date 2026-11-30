@@ -2,14 +2,14 @@
 
 /**
  * Debug aid: shows the shared scroll progress in the corner, ONLY when the URL
- * has ?debug=1. Updates the text directly from gsap.ticker (no re-renders).
+ * has ?perf=1 (next to the fps readout). Updates the text directly from gsap.ticker (no re-renders).
  */
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import gsap from "gsap";
 import { scrollState } from "@/lib/scrollStore";
 
 const subscribe = () => () => {}; // the URL query does not change while viewing
-const isDebug = () => new URLSearchParams(window.location.search).get("debug") === "1";
+const isDebug = () => new URLSearchParams(window.location.search).get("perf") === "1";
 const notDebugOnServer = () => false; // server HTML never includes it: no hydration mismatch
 
 export default function ScrollReadout() {

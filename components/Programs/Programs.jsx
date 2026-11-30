@@ -1,8 +1,9 @@
 "use client";
 
 /**
- * PROGRAMS: right after the star-iris flash, a normal black page section (it
- * scrolls like any page; the canvas holds black behind it, see lib/journey.js).
+ * PROGRAMS AS CARDS: the rails view, shown inside the cards overlay
+ * (components/Programs/CardsOverlay.jsx: Menu > Programs, or "Browse as cards"
+ * at the end of the mission index). It scrolls inside the overlay.
  *  - a kinetic header (SplitText lines, state-based reveal) and one short line
  *  - five rows, one per squad (Arts, Tech, Gaming, Business, Fun): a row header
  *    (emblem, squad, "6 programs", arrow buttons) and a horizontal RAIL of
@@ -20,21 +21,19 @@
  * the others sit smaller and dimmer.
  * Shapes drift with the rail; cards tilt slightly with the swipe speed.
  *
- * Every reveal is state-based (never resting half-clipped) and waits for the
- * star-iris flash to fade half way (programsRevealed), then follows real screen positions.
+ * Every reveal is state-based (never resting half-clipped) and follows real screen
+ * positions while the overlay is open.
  * Each card is a real button: it opens the program detail (prev / next stay
- * within its squad). The section also publishes its scroll boundaries
- * (a ScrollTrigger on this element) for the scroll map.
+ * within its squad).
  */
 import { useEffect, useRef } from "react";
 import gsap from "gsap";
 import { SplitText } from "gsap/SplitText";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
 import { programs, SQUADS, programsBySquad } from "@/data/programs";
 import { programsCopy as COPY } from "@/data/story";
 import { ease, duration, stagger, programs as PGM, prefersReducedMotion } from "@/lib/motion";
-import { setLayout, transitionDone, programsRevealed } from "@/lib/journey";
+import { overlayUi } from "@/lib/missionIndex";
 import { stateReveal } from "@/lib/reveal";
 import { openDetail, detailUi } from "@/lib/detail";
 import { numberOf, TOTAL } from "@/lib/programOrder";
@@ -258,46 +257,22 @@ function wireRail(row) {
 export default function Programs() {
   const root = useRef(null);
 
-  /*
-   * The section's boundaries for the scroll map (lib/journey.js), from a
-   * ScrollTrigger bound to this element: it starts when the top reaches the
-   * bottom of the screen (the star-iris ends there) and ends when the bottom
-   * reaches the bottom of the screen (the finale starts there). Refreshed on
-   * resize and whenever the section changes height.
-   */
-  useEffect(() => {
-    const el = root.current;
-    const publish = (st) =>
-      setLayout({ a: st.start, b: st.end, limit: Math.max(1, ScrollTrigger.maxScroll(window)), vh: window.innerHeight });
-    const st = ScrollTrigger.create({ trigger: el, start: "top bottom", end: "bottom bottom", onRefresh: publish });
-    publish(st);
-    let lastH = el.offsetHeight;
-    const ro = new ResizeObserver(() => {
-      if (el.offsetHeight === lastH) return;
-      lastH = el.offsetHeight;
-      ScrollTrigger.refresh();
-    });
-    ro.observe(el);
-    return () => {
-      ro.disconnect();
-      st.kill();
-    };
-  }, []);
-
   /* Rails: centre scale, parallax, dots, arrows, drag, keys. */
   useEffect(() => {
     const offs = [...root.current.querySelectorAll(".rail-row")].map(wireRail);
     return () => offs.forEach((off) => off());
   }, []);
 
-  /* Header + row reveals: state-based, after the star-iris, from real screen positions. */
+  /* Header + row reveals: state-based, from real screen positions inside the overlay. */
   useGSAP(
     () => {
       const el = root.current;
       const reduced = prefersReducedMotion();
       let headTl = null;
       const headR = stateReveal(() => headTl);
-      const split = SplitText.create(el.querySelector(".programs-title"), {
+      // Split only once the overlay is on screen (lines measured while hidden would be wrong).
+      let split = null;
+      const makeSplit = () => SplitText.create(el.querySelector(".programs-title"), {
         type: "lines",
         mask: "lines",
         autoSplit: true,
@@ -334,36 +309,44 @@ export default function Programs() {
         return { row, r: stateReveal(() => tl) };
       });
 
+      el.dataset.ready = "true";
+      let wasOpen = false;
       const tick = () => {
-        if (detailUi.open) return; // the page is locked under the detail: nothing to reveal, no layout reads
-        if (isStatic()) {
-          el.dataset.ready = "true";
+        // Closed: everything goes back to hidden, so the next open reveals again.
+        if (!overlayUi.open) {
+          if (wasOpen) {
+            wasOpen = false;
+            headR.snap(false);
+            rows.forEach(({ r }) => r.snap(false));
+          }
+          return;
+        }
+        wasOpen = true;
+        if (!split) {
+          if (!el.offsetWidth) return;
+          split = makeSplit();
+        }
+        if (detailUi.open) return; // a detail covers the overlay: nothing to reveal, no layout reads
+        if (isStatic() || reduced) {
           headR.snap(true);
           rows.forEach(({ r }) => r.snap(true));
           return;
         }
         const vh = window.innerHeight;
-        // The section is see-through until the flash has faded to black (the fade shows
-        // behind it), and nothing in it reveals before the fade is half way (white type
-        // on a dark enough background); then real screen positions decide.
-        const black = transitionDone();
-        if (el.dataset.ready !== String(black)) el.dataset.ready = String(black);
-        const ready = programsRevealed();
-        headR.set(ready && el.querySelector(".programs-head").getBoundingClientRect().top < vh * PGM.headAt);
-        rows.forEach(({ row, r }) => r.set(ready && row.getBoundingClientRect().top < vh * PGM.revealAt));
+        headR.set(true);
+        rows.forEach(({ row, r }) => r.set(row.getBoundingClientRect().top < vh * PGM.revealAt));
       };
       gsap.ticker.add(tick);
       return () => {
         gsap.ticker.remove(tick);
-        split.revert();
+        split?.revert();
       };
     },
     { scope: root }
   );
 
   return (
-    <section id="programs" ref={root} className="programs" aria-labelledby="programs-title">
-      <div className="programs-cover" aria-hidden="true" />
+    <section id="programs-cards" ref={root} className="programs" aria-labelledby="programs-title">
       <header className="programs-head">
         <p className="programs-label">
           <span className="programs-dot" aria-hidden="true" />

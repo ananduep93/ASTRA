@@ -29,7 +29,9 @@
  *
  * While open: Lenis locked (no page scroll), the page behind aria-hidden, Tab
  * stays inside. Hash routing: #programs/photography opens it (also on reload),
- * #programs scrolls to the section; Back closes.
+ * #programs scrolls to the mission index; Back closes. It opens from a card in the
+ * cards overlay (#programs/rails) or from a mission index row (the dots leave the
+ * index shape and form the detail's).
  * No canvas (low tier) or reduced motion: the static halftone shape; reduced
  * motion gets simple fades only.
  */
@@ -45,6 +47,7 @@ import { DETAIL_EVENT, detailUi, detailState, showDetailShape, collapseDetailSha
 import { dotsOnScreen, contentSquare } from "@/lib/halftone";
 import { numberOf, squadIdsOf } from "@/lib/programOrder";
 import { toProgress, programsScrollY, HERO_END } from "@/lib/journey";
+import { overlayUi, CARDS_HASH } from "@/lib/missionIndex";
 import Emblem from "@/components/Story/Emblem";
 import ShapeArt from "./ShapeArt";
 
@@ -56,7 +59,9 @@ const noSubscribe = () => () => {};
 const pad = (n) => String(n).padStart(2, "0");
 const liveCanvas = () => document.documentElement.dataset.world === "live" && !prefersReducedMotion();
 const canvasEl = () => document.querySelector('[data-world="canvas"]');
-const cardFor = (id) => document.querySelector(`.card[data-id="${id}"]`);
+/** What a program opens from / returns to: its card in the cards overlay (when open), else its mission index row. */
+const cardFor = (id) =>
+  document.querySelector(overlayUi.open ? `.cards-overlay .card[data-id="${id}"]` : `.index-row[data-id="${id}"]`);
 const hashId = () => {
   const m = window.location.hash.match(/^#programs\/([\w-]+)$/);
   return m && ALL.includes(m[1]) ? m[1] : null;
@@ -115,18 +120,23 @@ function whenShown(version, fn) {
 
 /** True when the programs section fills the screen (so the rails stay exactly where they are). */
 function sectionOnScreen() {
+  if (overlayUi.open) return true; // the cards overlay is the "section" now
   const r = document.getElementById("programs")?.getBoundingClientRect();
   return !!r && r.top <= 1 && r.bottom >= window.innerHeight - 1;
 }
 
 /** Scroll (instantly) to the programs section (or to a card's row): hash links and reloads. */
 function jumpToPrograms(card) {
+  if (overlayUi.open) return; // the cards overlay scrolls on its own
   const section = document.getElementById("programs");
   if (!section) return;
   const live = document.documentElement.dataset.world === "live";
-  const row = card?.closest(".rail-row");
   let y = live ? programsScrollY() : section.getBoundingClientRect().top + window.scrollY;
-  if (row) y = Math.max(y, row.getBoundingClientRect().top + window.scrollY - window.innerHeight * 0.12);
+  if (card?.classList.contains("index-row")) {
+    // The program's row in the centre (so the index shows its shape when the detail closes).
+    const r = card.getBoundingClientRect();
+    y = Math.max(y, r.top + window.scrollY + r.height / 2 - window.innerHeight / 2);
+  }
   const lenis = getLenis();
   if (lenis) lenis.scrollTo(y, { immediate: true, force: true });
   else window.scrollTo(0, y);
@@ -182,14 +192,15 @@ export default function ProgramDetail() {
   const lock = useCallback((on) => {
     const main = document.querySelector("main");
     const menuButton = document.querySelector(".menu-button");
-    for (const el of [main, menuButton]) {
+    const cards = document.querySelector(".cards-overlay");
+    for (const el of [main, menuButton, cards]) {
       if (!el) continue;
       if (on) el.setAttribute("aria-hidden", "true");
-      else el.removeAttribute("aria-hidden");
+      else if (el !== main || !overlayUi.open) el.removeAttribute("aria-hidden"); // the overlay keeps the page hidden
     }
     const lenis = getLenis();
     if (lenis) lenis.isLocked = on;
-    else document.documentElement.style.overflow = on ? "hidden" : ""; // reduced motion: no Lenis, native scroll
+    else document.documentElement.style.overflow = on || overlayUi.open ? "hidden" : ""; // reduced motion: no Lenis, native scroll
   }, []);
 
   const lift = (on) => {
@@ -395,7 +406,7 @@ export default function ProgramDetail() {
     if (own) own.style.opacity = ""; // the card closed on is in its slot, under the surface
     const tl = gsap.timeline({ onComplete: () => finish(card) });
     tl.to(inner, { opacity: 0, duration: 0.12, ease: ease.out }, 0);
-    tl.to(rest, { opacity: 1, duration: DET.collapse, ease: ease.out }, 0); // the rail is back from frame one
+    if (rest.length) tl.to(rest, { opacity: 1, duration: DET.collapse, ease: ease.out }, 0); // the rail is back from frame one
 
     if (toCard) {
       // The surface (full screen) shrinks back into this card's slot; it hands over to the
@@ -424,7 +435,7 @@ export default function ProgramDetail() {
       pushed.current = false;
       history.back();
     } else {
-      history.replaceState(null, "", "#programs");
+      history.replaceState(null, "", overlayUi.open ? CARDS_HASH : "#programs");
       closeNow();
     }
   }, [closeNow]);
@@ -524,7 +535,7 @@ export default function ProgramDetail() {
 
   // Reload / shared link (#programs or #programs/<id>): once, when the page has laid out.
   useEffect(() => {
-    if (!window.location.hash.startsWith("#programs")) return;
+    if (!window.location.hash.startsWith("#programs") || window.location.hash === CARDS_HASH) return;
     const timer = setTimeout(() => {
       const id = hashId();
       if (id) openFromLink(id);
@@ -615,7 +626,7 @@ export default function ProgramDetail() {
           </div>
           {/* The shape forms from dots here (canvas); the static halftone shape without a canvas. */}
           <div className="detail-art" aria-hidden="true">
-            <ShapeArt shownId={shown.id} className="detail-static-art" />
+            <ShapeArt programId={shown.id} className="detail-static-art" />
           </div>
           <div className="detail-info">
             <h2 id="detail-name" className="detail-name" key={shown.id}>
