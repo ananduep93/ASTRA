@@ -17,3 +17,5 @@ next-env.d.ts
 # local test output
 /test-results/
 /.playwright-mcp/
+# local screenshots (kept on disk, not in git)
+/test-shots/
