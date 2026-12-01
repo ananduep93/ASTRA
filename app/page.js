@@ -22,7 +22,7 @@ function Spacer({ vh }) {
     <div
       aria-hidden="true"
       className="journey-spacer"
-      style={{ "--journey-spacer": `${vh}vh`, "--touch-length": touchScroll.lengthMultiplier }}
+      style={{ "--journey-spacer": `${vh}svh`, "--touch-length": touchScroll.lengthMultiplier }}
     />
   );
 }

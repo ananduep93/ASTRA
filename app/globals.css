@@ -540,6 +540,28 @@ html[data-world="live"] .hero-title-wrap {
 .mindex-track {
   position: relative;
 }
+/* The finale start marker (placed by MissionIndex measure()), the tail under the list and a
+   100svh probe: layout helpers, never visible. */
+.mindex-mark {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  width: 1px;
+  height: 0;
+  pointer-events: none;
+}
+.mindex-tail {
+  height: 0;
+}
+.mindex-svh {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 100svh;
+  visibility: hidden;
+  pointer-events: none;
+}
 .mindex-deck {
   padding: 0 calc(var(--astra-space-gutter) + 18px) var(--astra-space-2xl) var(--astra-space-gutter);
 }
@@ -599,8 +621,9 @@ html[data-world="live"] .hero-title-wrap {
 .index-name {
   display: block;
   grid-column: 1;
-  overflow: clip;
-  overflow-clip-margin: 0.1em;
+  /* Clips the name's rise-in from below; open to the right so the active name's extra
+     character spacing (x offsets) is never cut. */
+  clip-path: inset(-0.1em -2em -0.1em -0.1em);
 }
 .index-name-in {
   display: block;
@@ -622,6 +645,9 @@ html[data-world="live"] .hero-title-wrap {
 /* Live: the deck. */
 :root[data-world="live"] .mindex-track {
   height: calc(100svh + var(--mi-travel));
+}
+:root[data-world="live"] .mindex-tail {
+  height: var(--mi-tail);
 }
 :root[data-world="live"] .mindex-deck {
   position: sticky;
@@ -650,11 +676,13 @@ html[data-world="live"] .hero-title-wrap {
 :root[data-world="live"] .mindex-list {
   will-change: transform;
 }
+/* Live: each row's state (past / active / next / later) is driven by GSAP (transform +
+   opacity, lib/motion.js missionIndex.text); no CSS transition may fight it. */
 :root[data-world="live"] .index-row {
-  opacity: var(--mi-dim);
-}
-:root[data-world="live"] .index-row[data-active] {
-  opacity: 1;
+  transform-origin: 0% 50%;
+  transition: none;
+  /* The active name's char reveal repaints only its own row (measured: fewer long frames under 4x CPU throttling). */
+  contain: layout paint;
 }
 /* Until the star-iris has faded to black the deck shows nothing (the flash plays behind it). */
 :root[data-world="live"] .mindex[data-ready="false"] .mindex-window {
@@ -707,7 +735,7 @@ html[data-world="live"] .hero-title-wrap {
   align-items: center;
   height: var(--hud-clear);
   padding: var(--hud-edge-t) var(--astra-space-gutter) 0;
-  background: linear-gradient(var(--astra-black) 70%, transparent);
+  background: linear-gradient(var(--astra-black) 85%, rgb(10 10 10 / 0));
 }
 .cards-back {
   display: inline-flex;

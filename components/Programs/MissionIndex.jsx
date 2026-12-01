@@ -26,7 +26,7 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
 import { programsCopy as COPY, indexCopy as ICOPY } from "@/data/story";
 import { ease, duration, stagger, missionIndex as MI, prefersReducedMotion } from "@/lib/motion";
-import { setLayout, transitionDone, programsRevealed, partAt, toVh, indexLeash } from "@/lib/journey";
+import { setLayout, transitionDone, programsRevealed, partAt, toVh, indexLeash, finaleGate } from "@/lib/journey";
 import { scrollState, getLenis } from "@/lib/scrollStore";
 import { stateReveal } from "@/lib/reveal";
 import { openDetail, detailUi } from "@/lib/detail";
@@ -58,13 +58,32 @@ export default function MissionIndex() {
   const root = useRef(null);
   const staticWorld = useStaticWorld();
 
-  /* Scroll map boundaries: top at the bottom of the screen -> bottom at the bottom (= the last row). */
+  /*
+   * Scroll map boundaries, all from the DOM:
+   *  a  the section's top reaches the bottom of the screen
+   *  b  the FINALE starts: the bottom of the last row (where it rests once the deck has let go,
+   *     marked by .mindex-mark) has passed missionIndex.exitAt of the screen height, and at
+   *     least the tail (.mindex-tail, missionIndex.tailSvh) after the last row reached the focus line.
+   *     Static page (no deck): the section's bottom reaching the bottom of the screen, as before.
+   */
   useEffect(() => {
     const el = root.current;
-    const publish = (st) =>
-      setLayout({ a: st.start, b: st.end, limit: Math.max(1, ScrollTrigger.maxScroll(window)), vh: window.innerHeight });
-    const st = ScrollTrigger.create({ trigger: el, start: "top bottom", end: "bottom bottom", onRefresh: publish });
-    publish(st);
+    const mark = el.querySelector(".mindex-mark");
+    const tail = el.querySelector(".mindex-tail");
+    const probe = el.querySelector(".mindex-svh");
+    let st = null;
+    let markSt = null;
+    let endSt = null;
+    const publish = () => {
+      if (!st || !markSt || !endSt) return;
+      const b = isLive() ? Math.max(markSt.start, endSt.start + tail.offsetHeight) : st.end;
+      el.dataset.exitY = String(Math.round(b)); // read by the deck's tick and by tests
+      setLayout({ a: st.start, b, limit: Math.max(1, ScrollTrigger.maxScroll(window)), vh: probe.offsetHeight || window.innerHeight });
+    };
+    st = ScrollTrigger.create({ trigger: el, start: "top bottom", end: "bottom bottom", onRefresh: publish });
+    markSt = ScrollTrigger.create({ trigger: mark, start: `top ${MI.exitAt * 100}%`, onRefresh: publish });
+    endSt = ScrollTrigger.create({ trigger: el.querySelector(".mindex-track"), start: "bottom bottom", onRefresh: publish });
+    publish();
     let lastH = el.offsetHeight;
     const ro = new ResizeObserver(() => {
       if (el.offsetHeight === lastH) return;
@@ -75,6 +94,8 @@ export default function MissionIndex() {
     return () => {
       ro.disconnect();
       st.kill();
+      markSt.kill();
+      endSt.kill();
     };
   }, []);
 
@@ -120,7 +141,7 @@ export default function MissionIndex() {
       const listR = stateReveal(() => listTl);
 
       /* Layout, measured on resize only. */
-      const M = { trackTop: 0, rowPx: 1, centres: [], focus: 0, stuck: null, ok: false };
+      const M = { trackTop: 0, rowPx: 1, centres: [], focus: 0, stuck: null, ok: false, mark: -1 };
       const measure = () => {
         if (!isLive()) {
           M.ok = false;
@@ -139,6 +160,16 @@ export default function MissionIndex() {
         M.stuck = s.width > 0 ? { left: s.left, top, width: s.width, height: s.height, right: s.left + s.width, bottom: top + s.height } : null;
         M.ok = true;
         indexState.rect = M.stuck;
+        // Where the last row's bottom rests once the deck lets go (px from the track's top):
+        // the deck's final offset + the window's top in the deck + the focus line + half the row.
+        const last = rows[N - 1];
+        const winTop = win.getBoundingClientRect().top - d.top;
+        const mk = Math.round(travel + winTop + M.focus + (last.offsetTop + last.offsetHeight - M.centres[N - 1]));
+        if (mk !== M.mark) {
+          M.mark = mk;
+          el.querySelector(".mindex-mark").style.top = `${mk}px`;
+          ScrollTrigger.refresh(); // the finale start (lib/journey.js layout.b) follows the mark
+        }
       };
       /** Page scroll (px) where row k sits on the focus line. */
       const rowY = (k) => M.trackTop + k * M.rowPx;
@@ -168,6 +199,82 @@ export default function MissionIndex() {
       };
       list.addEventListener("focusin", onFocus);
 
+      /* Row text states (missionIndex.text): past / active / next / later. State-based tweens
+         (transform + opacity only), so a row never rests half-way. The active name reveals
+         char by char (SplitText chars); its squad tag and counter fade in beside it.
+         Reduced motion never gets here as a deck (static list): no char reveal. */
+      const T = MI.text;
+      const charSplits = reduced ? [] : names.map((n) => SplitText.create(n, { type: "words,chars" }));
+      const charsOf = (k) => charSplits[k]?.chars ?? [];
+      const metaBits = rows.map((r) => [r.querySelector(".index-num"), r.querySelector(".index-tag")]);
+      const look = { past: T.past, next: T.next, later: T.later, active: { y: 0, scale: 1, opacity: 1 } };
+      const rowState = rows.map(() => null);
+      let styled = false;
+      const stateFor = (k, act) => (k === act ? "active" : k < act ? "past" : k === act + 1 ? "next" : "later");
+      /** Extra spacing as x offsets (transform only): grows along each line of the name. */
+      const spreadX = (chars) => {
+        let line = 0;
+        let top = null;
+        return chars.map((c) => {
+          if (c.offsetTop !== top) {
+            top = c.offsetTop;
+            line = 0;
+          } else line += 1;
+          return line * T.spread;
+        });
+      };
+      const applyStates = (act, instant) => {
+        styled = true;
+        for (let k = 0; k < N; k++) {
+          const st = stateFor(k, act);
+          if (st === rowState[k]) continue;
+          const was = rowState[k];
+          rowState[k] = st;
+          const dur = instant ? 0 : T.move;
+          gsap.to(rows[k], { ...look[st], duration: dur, ease: ease.out, overwrite: "auto" });
+          const chars = charsOf(k);
+          if (st === "active") {
+            gsap.fromTo(metaBits[k], { opacity: 0, x: T.meta.x }, { opacity: 1, x: 0, duration: instant ? 0 : T.meta.duration, ease: ease.out, overwrite: true });
+            if (chars.length) {
+              const xs = spreadX(chars);
+              if (instant) gsap.set(chars, { opacity: 1, yPercent: 0, x: (i) => xs[i], overwrite: true });
+              else
+                gsap.fromTo(chars, { ...T.chars.from }, {
+                  opacity: 1,
+                  yPercent: 0,
+                  x: (i) => xs[i],
+                  duration: T.chars.duration,
+                  stagger: T.chars.stagger,
+                  ease: ease.out,
+                  overwrite: true,
+                });
+            }
+          } else if (was === "active" || was === null) {
+            gsap.to(metaBits[k], { opacity: 0, x: 0, duration: dur * 0.6, ease: ease.out, overwrite: true });
+            if (chars.length) gsap.to(chars, { opacity: 1, yPercent: 0, x: 0, duration: dur, ease: ease.out, overwrite: true });
+          }
+        }
+      };
+      const clearStates = () => {
+        if (!styled) return;
+        styled = false;
+        rowState.fill(null);
+        const all = [...rows, ...metaBits.flat(), ...charSplits.flatMap((x) => x.chars)];
+        gsap.killTweensOf(all);
+        gsap.set(all, { clearProps: "transform,opacity" });
+      };
+
+      /* The list fades out (missionIndex.listFade) as the page reaches the finale start; the
+         scene may not enter the finale until it has (lib/journey.js finaleGate). */
+      let listOut = false;
+      let listFadeTw = null;
+      const setListOut = (out, instant) => {
+        if (out === listOut) return;
+        listOut = out;
+        listFadeTw?.kill();
+        listFadeTw = gsap.to(win, { opacity: out ? 0 : 1, duration: instant ? 0 : MI.listFade, ease: ease.out });
+      };
+
       let shown = 0; // the row the shape shows (changes at most once per MI.minStep)
       let lastStep = 0;
       let lastY = -1;
@@ -182,13 +289,23 @@ export default function MissionIndex() {
         indexState.on = false;
         indexState.near = false;
         indexLeash.on = false;
+        finaleGate.hold = false;
         wasOn = false;
       };
 
       const tick = (time) => {
-        if (detailUi.open || overlayUi.open) return off(); // the page is covered: nothing to do
+        // The cards overlay covers the page: freeze everything as it is (the shape stays formed,
+        // hidden by the canvas while the overlay is open), so closing it shows no empty frame.
+        if (overlayUi.open) return;
+        if (detailUi.open) return off(); // the detail takes the dots over
         if (!isLive() || !M.ok) {
           off();
+          clearStates();
+          if (listOut || win.style.opacity) {
+            listOut = false;
+            listFadeTw?.kill();
+            win.style.opacity = "";
+          }
           if (!Number.isNaN(lastTy)) {
             list.style.transform = "";
             lastTy = NaN;
@@ -236,6 +353,13 @@ export default function MissionIndex() {
           if (on) rows[k].setAttribute("data-active", "");
           else rows[k].removeAttribute("data-active");
         }
+        applyStates(shown, !styled || !ready);
+
+        // Exit into the finale: out once the page is at the finale start (or the scene is
+        // already in the finale); back in once both are before it again.
+        const exitY = Number(el.dataset.exitY) || Infinity;
+        setListOut(y >= exitY - 1 || partAt(toVh(scrollState.smooth)) === "finale", !ready);
+        finaleGate.hold = Number(gsap.getProperty(win, "opacity")) > 0.001;
 
         setIndexActive(IDS[shown]);
         indexState.offsetY = deckTop; // the deck is stuck at the top: 0
@@ -272,6 +396,9 @@ export default function MissionIndex() {
         window.removeEventListener("touchend", onTouchEnd);
         window.removeEventListener("touchcancel", onTouchEnd);
         list.removeEventListener("focusin", onFocus);
+        clearStates();
+        charSplits.forEach((x) => x.revert());
+        listFadeTw?.kill();
         split.revert();
         off();
         indexState.scrollFor = null;
@@ -286,7 +413,7 @@ export default function MissionIndex() {
       ref={root}
       className="mindex"
       aria-labelledby="mindex-title"
-      style={{ "--mi-dim": MI.dim, "--mi-travel": `${(N - 1) * MI.rowVh}vh` }}
+      style={{ "--mi-dim": MI.dim, "--mi-travel": `${(N - 1) * MI.rowVh}svh`, "--mi-tail": `${MI.tailSvh}svh` }}
     >
       <header className="mindex-head">
         <p className="mindex-label">
@@ -339,7 +466,13 @@ export default function MissionIndex() {
             </ol>
           </div>
         </div>
+        {/* Where the last row's bottom rests once the deck lets go (placed by measure()): the finale start. */}
+        <div className="mindex-mark" aria-hidden="true" />
       </div>
+      {/* Empty scroll after the last row before the finale (live only). */}
+      <div className="mindex-tail" aria-hidden="true" />
+      {/* 100svh in px (the layout's screen height, stable while the mobile address bar moves). */}
+      <div className="mindex-svh" aria-hidden="true" />
     </section>
   );
 }

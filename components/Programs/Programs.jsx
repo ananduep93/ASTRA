@@ -298,10 +298,12 @@ export default function Programs() {
           tl.from([head, ...cells, dots], { opacity: 0, duration: duration.base, ease: ease.out });
         } else {
           tl.from(head, { opacity: 0, yPercent: 30, duration: duration.base, ease: ease.out });
+          // Cards rise and fade in whole (no clip wipe): a card is never shown cropped at the top,
+          // even when the overlay is scrolled or jumped mid-reveal.
           tl.fromTo(
             cells,
-            { clipPath: "inset(100% -20% -10% -20%)", yPercent: 8 },
-            { clipPath: "inset(-30% -20% -10% -20%)", yPercent: 0, duration: duration.slow, ease: ease.expo, stagger: PGM.cardStagger },
+            { opacity: 0, yPercent: 8 },
+            { opacity: 1, yPercent: 0, duration: duration.slow, ease: ease.expo, stagger: PGM.cardStagger },
             duration.fast
           );
           tl.from(dots, { opacity: 0, duration: duration.base, ease: ease.out }, "<0.2");

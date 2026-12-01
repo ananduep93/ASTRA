@@ -36,7 +36,7 @@ import { SHAPES, shapeFor } from "@/data/shapes";
 import { sampleShape, sampleImage, fillTargets, seededRandom } from "@/lib/textTargets";
 import { toVh, screenToLocal, finaleAt } from "@/lib/journey";
 import { detailState } from "@/lib/detail";
-import { indexState } from "@/lib/missionIndex";
+import { indexState, overlayUi } from "@/lib/missionIndex";
 import { HALFTONE } from "@/lib/halftone";
 import { worldUniforms, bgMaskGLSL } from "./worldUniforms";
 
@@ -646,6 +646,14 @@ export default function ProgramField({ count, detailCount = count }) {
         if (p) sampleDetailCached(count, p, r, nDetail, true);
       }
     }
+    // The cards overlay covers the page: keep the index shape exactly as it is (only hidden),
+    // so it is there, fully formed, the moment the overlay closes (no empty frame, no re-form).
+    if (overlayUi.open && !detailState.open && mode.current === "index") {
+      pts.visible = false;
+      if (glow.current) glow.current.visible = false;
+      I.t = null;
+      return;
+    }
     const want = indexState.on && indexState.rect ? indexState.id : null;
     const fin = finaleAt(toVh(scrollState.smooth));
     // Into the finale, the index shape does not fade: the finale takes its dots over as they are.
@@ -803,7 +811,10 @@ export default function ProgramField({ count, detailCount = count }) {
     pts.position.copy(cam.position).add(TMP.set(0, 0, -journey.viewDistance).applyQuaternion(cam.quaternion));
     const fdt = Math.min(0.1, now - (Fz.t ?? now));
     Fz.t = now;
-    Fz.alpha += (fin.presence - Fz.alpha) * (1 - Math.exp(-6 * fdt)); // eases in, never pops
+    // Eases in, never pops. Dots taken over from the last shape are already on screen: they stay
+    // at full presence (easing toward the field's fade-in would dim them for a moment first).
+    const presence = Fz.fromShape ? 1 : fin.presence;
+    Fz.alpha += (presence - Fz.alpha) * (1 - Math.exp(-6 * fdt));
     const t = fin.t;
     const e = t * t * (3 - 2 * t);
     u.uMorph.value = t;

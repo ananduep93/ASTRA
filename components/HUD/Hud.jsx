@@ -43,7 +43,9 @@ function coords(p) {
 
 function statusAt(s) {
   const part = partAt(s);
-  if (part === "finale") return finaleProgress(s) >= FIN.merge[1] ? hudStatus.online : hudStatus.inbound;
+  // The finale status switches on the very frame the finale starts (finale progress > 0),
+  // the same trigger as the dots (lib/journey.js finaleAt), never earlier or later.
+  if (finaleProgress(s) > 0) return finaleProgress(s) >= FIN.merge[1] ? hudStatus.online : hudStatus.inbound;
   if (part === "programs") return hudStatus.programs;
   const t = storyStatus.transmission;
   return t === "waiting" || t === "typing" ? hudStatus.searching : hudStatus.detected;
