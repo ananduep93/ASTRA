@@ -1,7 +1,7 @@
 // One continuous scroll: stars form ASTRA 2027, a transmission goes out, the
 // camera flies through the letters, the star-iris turns the world white, the
 // mission index (a normal page section) follows while the scene holds, then
-// the finale, where the dots gather into the logo. The 3D canvas behind is fixed; this page provides the
+// the finale, where the dots gather into the logo, then the off-white footer. The 3D canvas behind is fixed; this page provides the
 // real text, the buttons and the scroll length.
 import HeroTitle from "@/components/Hero/HeroTitle";
 import Transmission from "@/components/Story/Transmission";
@@ -13,6 +13,8 @@ import Hud from "@/components/HUD/Hud";
 import ScrollReadout from "@/components/Debug/ScrollReadout";
 import PerfOverlay from "@/components/Debug/PerfOverlay";
 import Menu from "@/components/Menu/Menu";
+import Footer from "@/components/Footer/Footer";
+import SkipIntro from "@/components/Story/SkipIntro";
 import { PROGRAMS_AT } from "@/lib/journey";
 import { finale as FIN, touchScroll } from "@/lib/motion";
 
@@ -30,6 +32,9 @@ function Spacer({ vh }) {
 export default function Home() {
   return (
     <>
+      {/* First in the tab order: Skip intro, then the nav (Register, Menu). Outside <main>, which goes inert under the menu. */}
+      <SkipIntro />
+      <Menu />
       <main>
         <HeroTitle />
         <Transmission />
@@ -37,11 +42,12 @@ export default function Home() {
         <MissionIndex />
         <Spacer vh={FIN.vh} />
         <Finale />
+        {/* After the finale: off-white, scrolls up over the fixed finale (the wipe). */}
+        <Footer />
         <Hud />
         <ScrollReadout />
       </main>
-      {/* Outside <main>: the menu, the cards overlay and the detail make <main> inert while open, never themselves. */}
-      <Menu />
+      {/* Outside <main>: the cards overlay and the detail make <main> inert while open, never themselves. */}
       <CardsOverlay />
       <ProgramDetail />
       <PerfOverlay />

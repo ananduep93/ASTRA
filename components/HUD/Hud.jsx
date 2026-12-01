@@ -22,7 +22,8 @@ import { brand } from "@/lib/theme";
 import { ease, duration, finale as FIN, pacing } from "@/lib/motion";
 import { scrollState } from "@/lib/scrollStore";
 import { storyStatus } from "@/lib/storyStatus";
-import { toVh, whitenessAt, finaleProgress, partAt, onLayout, pageStarts } from "@/lib/journey";
+import { toVh, finaleProgress, partAt, onLayout, pageStarts } from "@/lib/journey";
+import { chromeTone, footerUi } from "@/lib/siteUi";
 
 /** The parts of the page marked on the progress line, and where each starts (share of the page). */
 const PARTS = [
@@ -77,6 +78,7 @@ export default function Hud() {
     let lastActive = -2;
     let lastCoords = "";
     let lastFill = -1;
+    let inFooter = false;
 
     const tick = () => {
       const t = storyStatus.transmission;
@@ -89,6 +91,13 @@ export default function Hud() {
         gsap.to(mark, { opacity: 1, duration: t === "done" ? 0.01 : duration.base, ease: ease.out });
       }
 
+      // The footer is past the story: the HUD frame fades away while it covers the top bar.
+      const footer = footerUi.top < 60;
+      if (shown && footer !== inFooter) {
+        inFooter = footer;
+        gsap.to(el, { opacity: footer ? 0 : 1, duration: duration.fast, ease: ease.out, overwrite: true });
+      }
+
       const s = toVh(scrollState.smooth);
       const text = statusAt(s);
       if (text !== lastStatus) {
@@ -97,7 +106,7 @@ export default function Hud() {
         gsap.fromTo(status, { opacity: 0, yPercent: 40 }, { opacity: 1, yPercent: 0, duration: duration.fast, ease: ease.out, overwrite: true });
       }
 
-      const tone = whitenessAt(s) > 0.5 ? "light" : "dark";
+      const tone = chromeTone(); // white flash or the off-white footer under the bar: dark ink
       if (tone !== lastTone) el.dataset.tone = lastTone = tone;
 
       const part = partAt(s);

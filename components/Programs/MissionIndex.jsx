@@ -420,7 +420,7 @@ export default function MissionIndex() {
           <span className="programs-dot" aria-hidden="true" />
           {ICOPY.label}
         </p>
-        <h2 id="mindex-title" className="mindex-title">
+        <h2 id="mindex-title" className="mindex-title" tabIndex={-1}>
           {COPY.headline(TOTAL).map((line) => (
             <span key={line} className="programs-line">
               {line}

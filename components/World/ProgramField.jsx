@@ -29,7 +29,7 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import gsap from "gsap";
 import { colors, brand, squadAccent } from "@/lib/theme";
-import { hero, journey, finale as FIN, detail as DET, missionIndex as MI } from "@/lib/motion";
+import { hero, journey, finale as FIN, detail as DET, missionIndex as MI, ambientGlow as AG } from "@/lib/motion";
 import { scrollState } from "@/lib/scrollStore";
 import { programs, SQUADS } from "@/data/programs";
 import { SHAPES, shapeFor } from "@/data/shapes";
@@ -45,6 +45,7 @@ const HALF_FOV = THREE.MathUtils.degToRad(hero.camera.fov / 2);
 const SQUARE_DOTS = ["Gaming"]; // pixel-like dots for this squad's detail
 const RED = new THREE.Color(colors.red);
 const TMP = new THREE.Vector3();
+const AMBIENT_TO = new THREE.Color(); // the ambient glow's target colour this frame
 
 /** World units per screen pixel on a plane journey.viewDistance in front of the camera. */
 const localPerPx = () => (2 * journey.viewDistance * Math.tan(HALF_FOV)) / window.innerHeight;
@@ -371,7 +372,47 @@ const glowFragment = /* glsl */ `
   }
 `;
 
+/**
+ * The AMBIENT glow behind the mission index shape: much bigger and fainter than the
+ * detail glow, a very soft falloff, and a tiny ordered-noise dither so the low-alpha
+ * gradient never shows 8-bit bands on black. One additive quad.
+ */
+const ambientFragment = /* glsl */ `
+  uniform vec3 uColor;
+  uniform float uAlpha;
+  varying vec2 vUv;
+  float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+  void main() {
+    float d = length(vUv - 0.5) * 2.0;
+    float f = 1.0 - smoothstep(0.0, 1.0, d);
+    float a = f * f * uAlpha;
+    gl_FragColor = vec4(uColor, 1.0);
+    #include <colorspace_fragment>
+    // Added in display (sRGB) space: uAlpha reads like a plain layer opacity on black.
+    gl_FragColor = vec4(max(gl_FragColor.rgb * a + (hash(gl_FragCoord.xy) - 0.5) / 255.0, 0.0), 1.0);
+  }
+`;
+
 export default function ProgramField({ count, detailCount = count }) {
+  const ambient = useRef();
+  const ambientMaterial = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        vertexShader: glowVertex,
+        fragmentShader: ambientFragment,
+        uniforms: { uColor: { value: new THREE.Color(colors.red) }, uAlpha: { value: 0 } },
+        transparent: true,
+        depthWrite: false,
+        depthTest: false,
+        // Plain add (one + one): the shader already scaled the colour, and the dither survives.
+        blending: THREE.CustomBlending,
+        blendEquation: THREE.AddEquation,
+        blendSrc: THREE.OneFactor,
+        blendDst: THREE.OneFactor,
+      }),
+    []
+  );
+  useEffect(() => () => ambientMaterial.dispose(), [ambientMaterial]);
   const glow = useRef();
   const glowMaterial = useMemo(
     () =>
@@ -491,6 +532,9 @@ export default function ProgramField({ count, detailCount = count }) {
     u.uTime.value = now;
     u.uScale.value = (state.size.height * state.viewport.dpr * 0.5) / Math.tan(HALF_FOV);
     u.uMaxPx.value = 24 * state.viewport.dpr;
+    // The ambient glow belongs to the mission index only: off unless that branch (or the finale's fade) turns it on.
+    const amb = ambient.current;
+    if (amb) amb.visible = false;
 
     /* ---- program detail: time-driven, in front of wherever the camera is ---- */
     if (detailState.warm) {
@@ -703,6 +747,13 @@ export default function ProgramField({ count, detailCount = count }) {
           glow.current.scale.setScalar(next.frame.halfW * 3.2);
           glow.current.material.uniforms.uColor.value.set(squadAccent(sq));
         }
+        if (amb) {
+          amb.position.set(next.frame.cx, next.frame.cy, -0.3);
+          amb.scale.setScalar(next.frame.halfW * AG.scale);
+          I.squad = sq; // the ambient colour eases toward this squad (below)
+          if (!I.ambientLit) amb.material.uniforms.uColor.value.set(squadAccent(sq)); // first row: no fade from red
+          I.ambientLit = true;
+        }
         mode.current = "index";
       }
       // Visibility: eases in while wanted, out when not (time-based).
@@ -740,6 +791,13 @@ export default function ProgramField({ count, detailCount = count }) {
           const gu = glow.current.material.uniforms;
           gu.uAlpha.value = MI.glow * I.alpha * Math.min(1, morph * 1.5);
           glow.current.visible = pts.visible && gu.uAlpha.value > 0.002;
+        }
+        if (amb && I.squad) {
+          // Eased crossfade between squad colours (about AG.crossfade seconds to settle), time-based.
+          const au = amb.material.uniforms;
+          au.uColor.value.lerp(AMBIENT_TO.set(squadAccent(I.squad)), 1 - Math.exp((-4 / AG.crossfade) * dt));
+          au.uAlpha.value = AG.alpha * I.alpha;
+          amb.visible = pts.visible && au.uAlpha.value > 0.002;
         }
         return;
       }
@@ -833,6 +891,12 @@ export default function ProgramField({ count, detailCount = count }) {
       gu.uAlpha.value = Fz.fromShape ? MI.glow * Fz.alpha * Math.pow(Math.max(0, 1 - t * 2), 2) : 0;
       glow.current.visible = pts.visible && gu.uAlpha.value > 0.002;
     }
+    if (amb) {
+      // The ambient light fades out with the last shape as the logo gathers.
+      const au = amb.material.uniforms;
+      au.uAlpha.value = Fz.fromShape ? AG.alpha * Fz.alpha * Math.pow(Math.max(0, 1 - t * 2), 2) : 0;
+      amb.visible = pts.visible && au.uAlpha.value > 0.002;
+    }
   });
 
   return (
@@ -840,6 +904,10 @@ export default function ProgramField({ count, detailCount = count }) {
       {/* Behind the shape (drawn first): the soft squad-colour glow of a program detail. */}
       {/* Visible (at zero strength) for the first frames only, so its shader compiles at load, not on the first open. */}
       <mesh ref={glow} material={glowMaterial} visible renderOrder={-1} frustumCulled={false}>
+        <planeGeometry args={[1, 1]} />
+      </mesh>
+      {/* Mission index: the big, faint ambient squad light behind everything (drawn first). */}
+      <mesh ref={ambient} material={ambientMaterial} visible renderOrder={-2} frustumCulled={false}>
         <planeGeometry args={[1, 1]} />
       </mesh>
       <bufferGeometry>

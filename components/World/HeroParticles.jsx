@@ -18,6 +18,8 @@ import { waitForFont, sampleWords, fillTargets, seededRandom } from "@/lib/textT
 import { worldUniforms, bgMaskGLSL, heroStatus } from "./worldUniforms";
 import { heroProgress, toVh } from "@/lib/journey";
 import { storyStatus } from "@/lib/storyStatus";
+import { introSeen } from "@/lib/siteUi";
+import { skipIntro } from "@/lib/motion";
 import { detailUi } from "@/lib/detail";
 
 const WHITE = new THREE.Color(colors.white);
@@ -287,7 +289,8 @@ export default function HeroParticles({ count }) {
     }
     const running = it.phase === "running";
     const elapsed = running ? now - it.start : 0;
-    const introDuration = it.replay ? hero.intro.replayDuration : hero.intro.duration;
+    // Already seen in this tab session: the same assemble, compressed (lib/motion.js skipIntro.seenIntro).
+    const introDuration = it.replay ? hero.intro.replayDuration : introSeen() ? skipIntro.seenIntro : hero.intro.duration;
     const timeIntro = it.skip ? 1 : Math.min(1, elapsed / introDuration);
     // Scrolling through the hold also finishes the assemble, so it is never left half-built.
     const form = running ? Math.max(timeIntro, rangeLinear(p, tl.hold)) : 0;

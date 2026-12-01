@@ -225,8 +225,8 @@ html[data-world="live"] .hero-title-wrap {
 .hud-status {
   position: absolute;
   top: calc(var(--hud-edge-t) + 12px);
-  right: calc(var(--hud-edge-r) + 50px); /* left of the menu button */
-  max-width: calc(100vw - var(--hud-edge-l) - var(--hud-edge-r) - 106px); /* between the logo mark and the button */
+  left: calc(var(--hud-edge-l) + 52px); /* right of the logo mark; the Register pill and menu sit on the right */
+  max-width: calc(100vw - var(--hud-edge-l) - var(--hud-edge-r) - 52px - var(--menu-w) - 230px);
   overflow: hidden;
   font-size: 0.875rem; /* 14px: meaningful */
   font-weight: 600;
@@ -240,19 +240,31 @@ html[data-world="live"] .hero-title-wrap {
 .hud-sync {
   position: absolute;
   top: calc(var(--hud-edge-t) + 36px);
-  right: calc(var(--hud-edge-r) + 50px);
+  left: calc(var(--hud-edge-l) + 52px);
   width: 96px;
   height: 1px;
   background: var(--astra-red);
   opacity: 0;
   transform: scaleX(0.001);
-  transform-origin: right;
+  transform-origin: left;
   transition: opacity var(--astra-dur-fast) var(--astra-ease-out);
 }
 /* Slim progress line on the right edge, one tick per squad. */
-@media (max-width: 420px) {
+/* Phones: the bar is full (mark, Register, menu): the status goes on a second line under the mark. */
+@media (max-width: 639px) {
   .hud-status {
-    letter-spacing: 0.03em; /* the longest status fits a 360px phone at 14px */
+    top: calc(var(--hud-edge-t) + 50px);
+    left: calc(var(--hud-edge-l) + 8px);
+    max-width: calc(100vw - var(--hud-edge-l) - var(--hud-edge-r) - 40px);
+    letter-spacing: 0.03em;
+  }
+  .hud-sync {
+    top: calc(var(--hud-edge-t) + 72px);
+    left: calc(var(--hud-edge-l) + 8px);
+  }
+  /* In the mission index the shape sits at the top: no second-row status over it (the index has its own label). */
+  .hud[data-cards="true"] .hud-status {
+    visibility: hidden;
   }
 }
 .hud-rail {
@@ -323,128 +335,648 @@ html[data-world="live"] .hero-title-wrap {
   }
 }
 
-/* ------------------------------------------------------------------ menu */
-/* Button: 44px tap target top right, two lines that turn into an X. */
+/* ------------------------------------------------------------------ nav */
+/* The top-right bar: [Register pill] [Menu button]. Separate fixed elements: the pill sits
+   UNDER the menu panel (54), the button above it (60). --menu-w keeps them side by side. */
+:root {
+  --menu-w: 44px; /* phones: icon only */
+}
+@media (min-width: 640px) {
+  :root {
+    --menu-w: 112px; /* "MENU" + icon */
+  }
+}
+
+/* Menu button: an off-white pill, black icon (dark page) / black pill, white icon (white behind it). */
 .menu-button {
   position: fixed;
   top: calc(var(--hud-edge-t) - 2px);
   right: calc(var(--hud-edge-r) - 2px);
   z-index: 60;
-  display: grid;
-  width: 44px;
+  display: flex;
+  width: var(--menu-w);
   height: 44px;
-  place-items: center;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
   padding: 0;
   border: 0;
-  background: none;
+  border-radius: 999px;
+  background: var(--menu-bg);
   color: var(--menu-fg);
+  font-family: var(--astra-font-body);
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  line-height: 1;
+  text-transform: uppercase;
   cursor: pointer;
+  transition: transform var(--astra-dur-fast) var(--astra-ease-out);
   -webkit-tap-highlight-color: transparent;
 }
-.menu-button[data-tone="dark"],
+.menu-button[data-tone="dark"]:not([aria-expanded="true"]) {
+  --menu-bg: var(--astra-white);
+  --menu-fg: var(--astra-black);
+}
+.menu-button[data-tone="light"],
 .menu-button[aria-expanded="true"] {
+  --menu-bg: var(--astra-black);
   --menu-fg: var(--astra-white);
 }
-.menu-button[data-tone="light"]:not([aria-expanded="true"]) {
-  --menu-fg: var(--astra-black);
+/* Small red dot (a shape, never text): hover and while open. */
+.menu-dot {
+  position: absolute;
+  top: 5px;
+  right: 7px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--astra-red);
+  transform: scale(0);
+  transition: transform var(--astra-dur-fast) var(--astra-ease-out);
+}
+.menu-button[aria-expanded="true"] .menu-dot {
+  transform: scale(1);
+}
+@media (hover: hover) {
+  .menu-button:hover .menu-dot {
+    transform: scale(1);
+  }
+}
+.menu-button:active {
+  transform: scale(0.96);
+}
+.menu-word {
+  display: none;
+  min-width: 3.4em; /* "Menu" and "Close" take the same room: the icon never shifts */
+  text-align: right;
+}
+@media (min-width: 640px) {
+  .menu-word {
+    display: inline;
+  }
+}
+.menu-icon {
+  display: grid;
+  width: 18px;
+  height: 18px;
+  place-items: center;
 }
 .menu-line {
   grid-area: 1 / 1;
-  width: 22px;
+  width: 18px;
   height: 2px;
+  border-radius: 1px;
   background: currentColor;
   transition: transform var(--astra-dur-fast) var(--astra-ease-inOut);
 }
 .menu-line:first-child {
-  transform: translateY(-4px);
+  transform: translateY(-3.5px);
 }
 .menu-line:last-child {
-  transform: translateY(4px);
+  transform: translateY(3.5px) scaleX(0.66);
+  transform-origin: right;
+}
+@media (hover: hover) {
+  .menu-button:not([aria-expanded="true"]):hover .menu-line:last-child {
+    transform: translateY(3.5px) scaleX(1);
+  }
 }
 .menu-button[aria-expanded="true"] .menu-line:first-child {
   transform: rotate(45deg);
 }
 .menu-button[aria-expanded="true"] .menu-line:last-child {
-  transform: rotate(-45deg);
+  transform: rotate(-45deg) scaleX(1);
+  transform-origin: center;
 }
 .menu-button:focus-visible {
   outline: 2px solid var(--astra-red);
-  outline-offset: -2px;
+  outline-offset: 3px;
 }
 
-/* Overlay: full screen, black, opens as a circle from the button (clip-path, GSAP). */
+/* Register pill in the bar (components/Nav/RegisterPill.jsx). */
+.nav-register {
+  position: fixed;
+  top: calc(var(--hud-edge-t) - 2px);
+  right: calc(var(--hud-edge-r) - 2px + var(--menu-w) + 8px);
+  z-index: 54;
+  color: var(--nav-fg);
+}
+.nav-register[data-tone="dark"] {
+  --nav-fg: var(--astra-white);
+  --nav-bg: var(--astra-black);
+}
+.nav-register[data-tone="light"] {
+  --nav-fg: var(--astra-black);
+  --nav-bg: var(--astra-white);
+}
+.reg-pill {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0 1rem;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  font-family: var(--astra-font-body);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+}
+/* Not open yet: a dashed edge and a not-allowed cursor; the text itself stays readable (AA). */
+/* In the bar: a solid fill, so the pill stays readable over anything that scrolls under it (the footer wordmark). */
+.nav-register .reg-pill {
+  background: var(--nav-bg);
+}
+.reg-pill[aria-disabled="true"] {
+  border-style: dashed;
+  cursor: not-allowed;
+}
+.reg-k {
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.reg-pill[aria-disabled="true"] .reg-k::after {
+  margin-left: 0.5rem;
+  content: "\00B7";
+}
+.reg-v {
+  font-weight: 500;
+}
+/* Phones: only "Opens soon" (the screen-reader label still says Register). */
+@media (max-width: 639px) {
+  .reg-pill--nav[aria-disabled="true"] .reg-k {
+    display: none;
+  }
+}
+.reg-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--astra-red);
+}
+.reg-pill[data-live="true"] {
+  border-color: transparent;
+  background: var(--nav-fg, var(--astra-black));
+  color: var(--nav-bg, var(--astra-white));
+}
+.reg-pill:focus-visible {
+  outline: 2px solid var(--astra-red);
+  outline-offset: 3px;
+}
+.reg-pill--block {
+  min-height: 52px;
+  padding: 0 1.4rem;
+  font-size: 1rem;
+}
+
+/* ---------------------------------------------------------------- menu panel */
+/* Off-white panel, black text, the one red. Opens as a circle from the button (clip-path, GSAP). */
 .menu-overlay {
   position: fixed;
   inset: 0;
   z-index: 55;
-  display: flex;
-  align-items: center;
-  padding: calc(var(--hud-clear) + 0.5rem) var(--astra-space-gutter) var(--astra-space-md);
   overflow-y: auto;
-  background: var(--astra-black);
-  color: var(--astra-white);
+  overscroll-behavior: contain;
+  background: var(--astra-white);
+  color: var(--astra-black);
+  color-scheme: light;
   visibility: hidden;
+}
+.menu-inner {
+  display: flex;
+  min-height: 100%;
+  max-width: 72rem;
+  flex-direction: column;
+  justify-content: center;
+  gap: min(var(--astra-space-lg), 5svh);
+  margin: 0 auto;
+  padding: calc(var(--hud-clear) + 0.75rem) var(--astra-space-gutter) calc(var(--hud-edge-b) + var(--astra-space-md));
 }
 .menu-list {
   display: flex;
-  width: 100%;
-  max-width: 44rem;
   flex-direction: column;
-  gap: min(1.2svh, 0.75rem);
-  margin: 0 auto;
+  gap: min(0.4rem, 1svh);
   list-style: none;
 }
 .menu-item {
-  position: relative;
+  display: block;
+  color: inherit;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+}
+/* The mask each item rises out of (open) and slides into (close). */
+.menu-mask {
+  display: block;
+  overflow: hidden;
+  padding-block: 0.08em;
+  transition: transform var(--astra-dur-fast) var(--astra-ease-out);
+}
+.menu-item-in {
   display: flex;
   min-height: 44px;
   align-items: center;
-  gap: 0.85rem;
-  padding-left: 1rem;
-  color: inherit;
-  text-decoration: none;
-}
-/* The current place: a red bar on the left (the one accent). */
-.menu-item::before {
-  position: absolute;
-  top: 50%;
-  left: 0;
-  width: 4px;
-  height: 60%;
-  background: var(--astra-red);
-  content: "";
-  transform: translateY(-50%) scaleY(0);
-}
-.menu-item[aria-current="true"]::before {
-  transform: translateY(-50%) scaleY(1);
+  gap: 1rem;
 }
 .menu-num {
+  position: relative;
   width: 1.6rem;
   flex: none;
   font-size: 0.875rem;
   font-variant-numeric: tabular-nums;
+  font-weight: 600;
   letter-spacing: 0.08em;
-  opacity: 0.6;
 }
-.menu-emblem {
-  width: min(32px, 4.6svh);
-  height: min(32px, 4.6svh);
-  flex: none;
-}
-.menu-mark {
-  height: auto;
-  object-fit: contain;
+/* Where you are now: a small red square next to the number (a shape, not text colour). */
+.menu-item[aria-current="true"] .menu-num::after {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  width: 6px;
+  height: 6px;
+  background: var(--astra-red);
+  content: "";
+  transform: translateY(-50%);
 }
 .menu-label {
+  position: relative;
   font-family: var(--astra-font-display);
-  font-size: min(var(--astra-text-h2), 8.4svh, 11vw);
+  font-size: min(var(--astra-text-h1), 14vw, 11svh);
+  font-weight: 800;
+  line-height: 0.95;
+  text-transform: uppercase;
+  transition: transform var(--astra-dur-fast) var(--astra-ease-out);
+}
+/* Red underline that draws in on hover / focus. */
+.menu-label::after {
+  position: absolute;
+  right: 0;
+  bottom: 0.02em;
+  left: 0;
+  height: max(3px, 0.05em);
+  background: var(--astra-red);
+  content: "";
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform var(--astra-dur-base) var(--astra-ease-expo);
+}
+@media (hover: hover) {
+  .menu-item:hover .menu-label {
+    transform: translateX(0.5rem);
+  }
+  .menu-item:hover .menu-label::after {
+    transform: scaleX(1);
+  }
+}
+.menu-item:focus-visible {
+  outline: none;
+}
+.menu-item:focus-visible .menu-label::after {
+  transform: scaleX(1);
+}
+.menu-item:focus-visible .menu-mask {
+  outline: 2px solid var(--astra-black);
+  outline-offset: -2px;
+}
+/* Touch: press feedback. */
+@media (hover: none) {
+  .menu-item:active .menu-mask {
+    transform: scale(0.97);
+  }
+}
+
+.menu-kicker {
+  margin-bottom: 0.75rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.menu-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  list-style: none;
+}
+.menu-chip {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0 1rem;
+  border: 1px solid color-mix(in srgb, var(--astra-black) 22%, transparent);
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  font-family: var(--astra-font-body);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform var(--astra-dur-fast) var(--astra-ease-out);
+  -webkit-tap-highlight-color: transparent;
+}
+.menu-chip-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--chip);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--astra-black) 25%, transparent);
+  transition: transform var(--astra-dur-fast) var(--astra-ease-out);
+}
+@media (hover: hover) {
+  .menu-chip:hover {
+    border-color: var(--astra-black);
+  }
+  .menu-chip:hover .menu-chip-dot {
+    transform: scale(1.4);
+  }
+}
+.menu-chip:active {
+  transform: scale(0.96);
+}
+.menu-chip:focus-visible {
+  outline: 2px solid var(--astra-red);
+  outline-offset: 2px;
+}
+.menu-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.5rem;
+  padding-top: var(--astra-space-sm);
+  border-top: 1px solid color-mix(in srgb, var(--astra-black) 15%, transparent);
+  font-size: 0.875rem;
+}
+.menu-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 600;
+}
+.menu-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--astra-red);
+}
+.menu-socials {
+  display: flex;
+  gap: 1rem;
+  list-style: none;
+}
+.menu-socials a {
+  color: inherit;
+}
+
+/* ------------------------------------------------------------ skip intro */
+.skip-intro {
+  position: fixed;
+  bottom: calc(var(--hud-edge-b) + 18px);
+  left: 50%;
+  z-index: 5;
+  min-height: 44px;
+  padding: 0 1.1rem;
+  border: 1px solid color-mix(in srgb, var(--astra-white) 45%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--astra-black) 55%, transparent);
+  color: var(--astra-white);
+  font-family: var(--astra-font-body);
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  cursor: pointer;
+  opacity: 0;
+  transform: translateX(-50%);
+}
+.skip-intro[hidden] {
+  display: none;
+}
+@media (hover: hover) {
+  .skip-intro:hover {
+    border-color: var(--astra-white);
+  }
+}
+.skip-intro:focus-visible {
+  outline: 2px solid var(--astra-red);
+  outline-offset: 3px;
+}
+/* The jump's short black veil (above the page and HUD, under the menu). */
+.skip-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 58;
+  background: var(--astra-black);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* ---------------------------------------------------------------- footer */
+/* Off-white, after the finale. Its top edge rising over the fixed finale is the wipe. */
+.site-footer {
+  position: relative;
+  z-index: 3; /* over the fixed finale (2), under the HUD (4) */
+  background: var(--astra-white);
+  color: var(--astra-black);
+  color-scheme: light;
+}
+.footer-inner {
+  display: flex;
+  min-height: 100svh;
+  max-width: 90rem;
+  flex-direction: column;
+  gap: var(--astra-space-md);
+  margin: 0 auto;
+  padding: calc(var(--hud-clear) + var(--astra-space-md)) var(--astra-space-gutter) calc(var(--hud-edge-b) + var(--astra-space-md));
+}
+.footer-kicker,
+.footer-h {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-family: var(--astra-font-body);
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  line-height: 1.3;
+  text-transform: uppercase;
+}
+.footer-kicker::before {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--astra-red);
+  content: "";
+}
+.footer-word {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.22em;
+  font-size: min(19.5vw, 36svh);
+  font-weight: 800;
+  line-height: 0.84;
+  text-transform: uppercase;
+}
+@media (orientation: portrait) {
+  .footer-word {
+    font-size: min(36vw, 22svh);
+  }
+}
+.footer-word-mask {
+  display: block;
+  overflow: hidden;
+  padding-bottom: 0.04em;
+}
+.footer-word-in {
+  display: block;
+}
+.footer-tagline {
+  max-width: 34ch;
+  font-size: var(--astra-text-lead);
+  line-height: 1.35;
+}
+.footer-grid {
+  display: grid;
+  gap: var(--astra-space-md) var(--astra-space-lg);
+  margin-top: auto;
+  padding-top: var(--astra-space-md);
+  border-top: 1px solid color-mix(in srgb, var(--astra-black) 15%, transparent);
+}
+@media (min-width: 768px) {
+  .footer-grid {
+    grid-template-columns: 1.2fr 1fr 1fr;
+  }
+}
+.footer-col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+.footer-squads {
+  list-style: none;
+}
+.footer-squads li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.45rem 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--astra-black) 10%, transparent);
+}
+.footer-squad-dot {
+  width: 11px;
+  height: 11px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--squad);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--astra-black) 25%, transparent);
+}
+.footer-squad-name {
+  font-family: var(--astra-font-display);
+  font-size: 1.5rem;
   font-weight: 800;
   line-height: 1;
   text-transform: uppercase;
 }
-.menu-item:focus-visible {
-  outline: 2px solid var(--astra-white);
-  outline-offset: 2px;
+.footer-squad-count {
+  margin-left: auto;
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+}
+.footer-facts div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.45rem 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--astra-black) 10%, transparent);
+}
+.footer-facts dt {
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.footer-facts dd {
+  font-family: var(--astra-font-display);
+  font-size: 1.5rem;
+  font-weight: 800;
+  line-height: 1;
+}
+.footer-sponsors,
+.footer-status {
+  font-size: 1rem;
+}
+.footer-status {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 600;
+}
+.footer-status::before {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--astra-red);
+  content: "";
+}
+.footer-col--cta {
+  align-items: flex-start;
+}
+.footer-links {
+  list-style: none;
+}
+.footer-links a {
+  color: inherit;
+}
+.footer-bottom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  padding-top: var(--astra-space-sm);
+  border-top: 1px solid color-mix(in srgb, var(--astra-black) 15%, transparent);
+  font-size: 0.875rem;
+}
+.footer-top {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0 1rem;
+  border: 1px solid var(--astra-black);
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  font-family: var(--astra-font-body);
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.footer-top span {
+  transition: transform var(--astra-dur-fast) var(--astra-ease-out);
+}
+@media (hover: hover) {
+  .footer-top:hover span {
+    transform: translateY(-3px);
+  }
+}
+.footer-top:active {
+  transform: scale(0.96);
+}
+.footer-top:focus-visible,
+.site-footer a:focus-visible {
+  outline: 2px solid var(--astra-red);
+  outline-offset: 3px;
 }
 
 /* --------------------------------------------------------- transmission */
@@ -1394,5 +1926,12 @@ html[data-world="live"] .hero-title-wrap {
     transition-duration: var(--astra-dur-fast) !important;
     transition-property: opacity !important;
     scroll-behavior: auto !important;
+  }
+  /* Faded by GSAP itself (lib/motion.js): a CSS transition on top would fight it (a flash on the first frame). */
+  .menu-overlay,
+  .skip-veil,
+  .footer-reveal,
+  .footer-word-in {
+    transition: none !important;
   }
 }

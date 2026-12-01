@@ -8,6 +8,9 @@
  *     points and settles top left, exactly on the HUD mark,
  *  3. the HUD mark takes over (components/HUD/Hud.jsx); the comet hides.
  * Scrolling back never replays it. Reloaded mid-page: skipped, mark shown at once.
+ * Skip intro (components/Story/SkipIntro.jsx) or a menu jump ends it at once (SKIP_EVENT).
+ * Already seen in this tab session (lib/siteUi.js introSeen): no typing or comet, the
+ * line and the mark simply appear once the (shorter) headline intro has formed.
  * Then the line fades with scroll as the camera starts its flight.
  *
  * Static mode (low tier, reduced motion, no JS): the line is plain text under
@@ -25,6 +28,7 @@ import { brand } from "@/lib/theme";
 import { scrollState, rangeSmooth } from "@/lib/scrollStore";
 import { storyStatus } from "@/lib/storyStatus";
 import { heroProgress, toVh } from "@/lib/journey";
+import { SKIP_EVENT, introSeen, markIntroSeen } from "@/lib/siteUi";
 
 const isStatic = () => document.documentElement.dataset.world === "static";
 
@@ -45,6 +49,7 @@ export default function Transmission() {
       const trail = [...wrap.querySelectorAll(".transmission-trail i")];
       let split = null;
       let tl = null;
+      const seen = introSeen(); // read once, at load
 
       /** Place the line just under the headline's last word. */
       const placeLine = () => {
@@ -99,7 +104,13 @@ export default function Transmission() {
           });
         };
 
-        tl = gsap.timeline({ delay: T.delay, onComplete: () => (storyStatus.transmission = "done") });
+        tl = gsap.timeline({
+          delay: T.delay,
+          onComplete: () => {
+            storyStatus.transmission = "done";
+            markIntroSeen();
+          },
+        });
         tl.from(split.chars, { opacity: 0, duration: stagger.type, ease: ease.type, stagger: stagger.type });
         tl.call(() => (storyStatus.transmission = "comet"), [], `+=${T.cometStart}`);
         tl.to(pathState, { t: 1, duration: T.cometDuration, ease: ease.inOut, onUpdate: drawComet }, "<");
@@ -120,7 +131,7 @@ export default function Transmission() {
         }
         if (storyStatus.transmission === "waiting") {
           if (storyStatus.heroRunning && storyStatus.heroSkipped) skip();
-          else if (storyStatus.heroForm >= 1) play();
+          else if (storyStatus.heroForm >= 1) (seen ? skip : play)();
         }
         // The line fades as the camera starts its flight (scroll-linked, reverses on scroll back).
         if (storyStatus.transmission !== "waiting") {
@@ -135,9 +146,23 @@ export default function Transmission() {
       };
       window.addEventListener("resize", onResize);
 
+      // Skip intro / a menu jump: stop the typing and the comet where they are, show the end state.
+      const onSkip = () => {
+        const t = storyStatus.transmission;
+        if (t === "done" || t === "skipped") return;
+        tl?.kill();
+        tl = null;
+        split?.revert();
+        split = null;
+        gsap.set([comet, ...trail], { opacity: 0 });
+        skip();
+      };
+      window.addEventListener(SKIP_EVENT, onSkip);
+
       return () => {
         gsap.ticker.remove(tick);
         window.removeEventListener("resize", onResize);
+        window.removeEventListener(SKIP_EVENT, onSkip);
         tl?.kill();
         split?.revert();
       };
