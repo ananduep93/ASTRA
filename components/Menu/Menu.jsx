@@ -12,11 +12,24 @@
  * "PAGE TILT-AWAY" (lib/motion.js menuMotion): the menu layer (off-white, black
  * type, the one red) sits BEHIND the page. Opening, the whole page (#page-wrapper:
  * the canvas and all content) tilts from its bottom-left corner and slides down
- * and left like a sheet lifted away, dimming; a black ASTRA card tilts in and
- * settles upright; the items rise out of their masks line by line; the chips and
- * small text fade in. Closing: items drop out, the card tilts away, the page
- * swings back. Every tween goes to its target from wherever things are, so a
- * close in the middle of an open (or the reverse) never jumps.
+ * and left like a sheet lifted away, dimming, until only a thin sliver is left at
+ * the bottom-left (tiltFor: measured, so the same on every screen size); the items
+ * rise out of their masks line by line; the squad index and small text fade in.
+ * Closing: items drop out, the page swings back.
+ *
+ * SMOOTHNESS (measured with ?perf=1, lib/menuPerf.js):
+ *  - all the work that changes the page (scroll lock, Lenis stop, holding the page
+ *    as a sheet) happens at the click, and the animation starts TWO FRAMES LATER from
+ *    t=0, so that one layout lands before the first animated frame instead of making
+ *    the motion skip ahead;
+ *  - `inert` (expensive on a page this size) is set when the open has finished and
+ *    removed when the close has finished, never during an animation;
+ *  - the timelines are built once and replayed (invalidate + restart re-reads where
+ *    things are), the page's offset is measured before playing;
+ *  - the canvas pauses once the open has finished and resumes once the close has
+ *    finished (a jump resumes it at the start of the close, while the page is still
+ *    parked, so the scene is already at the new place as it swings back);
+ *  - clicks during an animation are queued, never overlapping timelines.
  *
  * HOLDING THE PAGE (engage / release): a transformed parent turns every
  * `position: fixed` child into one positioned against that parent. So before the
@@ -24,25 +37,21 @@
  * is scrolled to the current position (sticky parts still stick inside it), with
  * .page-spacer keeping the page height, so the window never scrolls and nothing
  * moves. Afterwards all of it is undone in one frame and the transform is `none`.
- * While held: the canvas does not render, rect-reading tickers stand still
- * (lib/siteUi.js menuUi), Lenis is stopped, the page is `inert`.
  *
  * - Items are real links (#top, #programs/rails, #finale-title), so they work
- *   without JavaScript. Home and the squad chips JUMP while the page is still
- *   mostly off screen, so it swings back already there; Finale travels through
- *   the story after the close; Programs opens the cards view after the close.
+ *   without JavaScript. Home and the squad index JUMP at the start of the close,
+ *   while the page is still mostly off screen; Finale travels through the story
+ *   after the close; Programs opens the cards view after the close.
  * - Tab stays inside (button, Register pill, menu), Escape / the button / a tap
  *   on the tilted page close it, focus returns to the button.
  * - Static page (low tier, reduced motion): a plain fade of the menu over the page.
  * Transform and opacity only.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import Image from "next/image";
 import gsap from "gsap";
 import { menu as copy } from "@/data/story";
 import { site, menuCopy, filled, registrationLive } from "@/data/site";
 import { SQUADS, programsBySquad } from "@/data/programs";
-import { brand } from "@/lib/theme";
 import { ease, menuMotion as M, tripDuration } from "@/lib/motion";
 import { scrollState, getLenis, startTrip } from "@/lib/scrollStore";
 import { storyStatus } from "@/lib/storyStatus";
@@ -51,10 +60,10 @@ import { finale as FIN } from "@/lib/motion";
 import { overlayUi, setCards, CARDS_HASH, indexState } from "@/lib/missionIndex";
 import { chromeTone, jumpTo, endIntro, footerUi, menuUi } from "@/lib/siteUi";
 import RegisterPill from "@/components/Nav/RegisterPill";
+import { perfBegin, perfEnd, perfStep, perfPlay } from "@/lib/menuPerf";
 
 const pad = (n) => String(n).padStart(2, "0");
 const isLive = () => document.documentElement.dataset.world === "live";
-const isPhone = () => window.matchMedia("(max-width: 639px)").matches;
 
 /** Menu entries. `go`: where it travels in the live story ({ y: page px, scene: progress }). */
 const FINALE_AT = HERO_END + 0.9 * FIN.vh; // the logo formed, the call to action up
@@ -71,9 +80,29 @@ const ITEMS = [
   },
 ];
 
-/** The five squad chips: each jumps to its squad's first program in the mission index. */
-const CHIPS = SQUADS.map((squad) => ({ squad, first: programsBySquad(squad)[0]?.id }));
+/** The squad index: each row jumps to its squad's first program in the mission index. */
+const SQUAD_ROWS = SQUADS.map((squad, i) => {
+  const list = programsBySquad(squad);
+  return { squad, num: pad(i + 1), first: list[0]?.id, count: list.length };
+});
 const SOCIALS = filled(site.socials);
+
+/**
+ * Where the page goes: rotate about its bottom-left corner, scale, then offset (px) so its
+ * top-right corner (the highest visible point once tilted) lands at cornerX of the width and
+ * `sliver` of the height above the bottom edge. W, H: the held page's size.
+ */
+function tiltFor(W, H) {
+  const T = W < 640 ? M.tilt.phone : M.tilt.desktop;
+  const a = (T.rotation * Math.PI) / 180;
+  const c = Math.cos(a);
+  const s = Math.sin(a);
+  const k = T.scale;
+  // The top-right corner, relative to the bottom-left origin, after rotate + scale.
+  const cx = k * (W * c + H * s);
+  const cy = k * (W * s - H * c);
+  return { rotation: T.rotation, scale: k, x: T.cornerX * W - cx, y: -M.sliver * H - cy };
+}
 
 /**
  * The scrollbar gutter (html scrollbar-gutter: stable keeps it while scroll is locked) shows the
@@ -117,7 +146,7 @@ function jumpHome() {
   storyStatus.replayHero = true;
 }
 
-/** A squad chip: jump to that squad's first row in the mission index. */
+/** A squad row: jump to that squad's first program in the mission index. */
 function jumpToSquad(id) {
   const y = indexState.scrollFor?.(id);
   if (y == null || !isLive()) {
@@ -170,14 +199,49 @@ function syncSheet() {
   if (scroller && document.documentElement.classList.contains("menu-engaged")) scroller.scrollTop = window.scrollY;
 }
 
+/** Scroll lock: html overflow + Lenis (the cards view keeps the page locked under it). */
+function lockScroll(on) {
+  const lenis = getLenis();
+  const keep = overlayUi.open;
+  document.documentElement.style.overflow = on || (keep && !lenis) ? "hidden" : "";
+  if (lenis) on || keep ? lenis.stop() : lenis.start();
+}
+
+/** The page behind: not clickable, not focusable (kept while the cards view is open). */
+function setInert(on) {
+  const main = document.querySelector("main");
+  if (main) main.inert = on || overlayUi.open;
+}
+
+/** Jump for a menu choice (Home or a squad row). With the cards view open, after its history step. */
+function jumpFor(choice) {
+  const run = () => {
+    if (choice.squad) jumpToSquad(choice.squad);
+    else jumpHome();
+    syncSheet();
+  };
+  if (!overlayUi.open) return run();
+  // Leaving the cards view goes back one history step, and the browser then restores THAT
+  // entry's scroll position (after any jump made now). So jump once the step has landed.
+  let ran = false;
+  const once = () => {
+    if (ran) return;
+    ran = true;
+    run();
+  };
+  window.addEventListener("popstate", () => requestAnimationFrame(once), { once: true });
+  setCards(false);
+  setTimeout(once, 400); // no history step (the cards view was opened by a link): jump anyway
+}
+
 export default function Menu() {
   const [open, setOpen] = useState(false);
   const [current, setCurrent] = useState("home");
   const button = useRef(null);
   const pill = useRef(null);
   const layer = useRef(null);
-  const anim = useRef(null);
   const pending = useRef(null); // { item } or { squad id } chosen in the menu
+  const ctl = useRef(null); // the controller (timelines + state), built once on mount
 
   // Button + pill tone follow the background (black page / white flash / white footer).
   useEffect(() => {
@@ -194,131 +258,183 @@ export default function Menu() {
     return () => gsap.ticker.remove(tick);
   }, []);
 
-  const lock = useCallback((on) => {
-    const html = document.documentElement;
-    const main = document.querySelector("main");
-    const lenis = getLenis();
-    const keep = overlayUi.open; // the cards overlay keeps the page locked under it
-    if (main) main.inert = on || keep; // page behind: not clickable, not focusable
-    html.style.overflow = on || (keep && !lenis) ? "hidden" : "";
-    if (lenis) on || keep ? lenis.stop() : lenis.start();
-  }, []);
-
-  // A tap on the tilted page closes the menu.
-  useEffect(() => {
-    const { dim } = parts();
-    if (!dim) return;
-    const onTap = () => setOpen(false);
-    dim.addEventListener("click", onTap);
-    return () => dim.removeEventListener("click", onTap);
-  }, []);
-
-  // Open / close.
+  // The controller: timelines built ONCE, replayed on every open / close.
   useEffect(() => {
     const el = layer.current;
     const btn = button.current;
-    if (!el || !btn) return;
+    const { wrapper, dim } = parts();
+    if (!el || !btn || !wrapper || !dim) return;
     const items = el.querySelectorAll(".menu-item-in");
     const details = el.querySelectorAll(".menu-detail");
-    const card = el.querySelector(".menu-card");
-    const { wrapper, dim } = parts();
-    // Static page (low tier, reduced motion, no WebGL): a plain fade, no tilt.
-    const fade = !isLive() || !wrapper;
-    const wasHidden = el.style.visibility !== "visible";
-    anim.current?.kill();
+    const tilt = { rotation: 0, scale: 1, x: 0, y: 0 };
 
-    if (open) {
-      lock(true);
-      gutter(true);
-      menuUi.paused = true; // the canvas holds its last frame while the page is away
-      el.dataset.mode = fade ? "fade" : "tilt";
-      el.style.visibility = "visible";
-      const tl = gsap.timeline();
-      if (fade) {
-        gsap.set([...items, ...details, card], { clearProps: "transform,opacity" });
-        tl.fromTo(el, { opacity: wasHidden ? 0 : gsap.getProperty(el, "opacity") }, { opacity: 1, duration: M.fade, ease: ease.out });
-      } else {
-        gsap.set(el, { opacity: 1 });
-        if (wasHidden) {
-          gsap.set(items, { yPercent: 110 });
-          gsap.set(details, { opacity: 0, y: 12 });
-          gsap.set(card, { ...M.cardFrom, opacity: 0 });
-        }
-        engage();
-        const T = isPhone() ? M.tilt.phone : M.tilt.desktop;
-        gsap.set(wrapper, { transformOrigin: "0% 100%", willChange: "transform" });
-        tl.to(wrapper, { ...T, duration: M.page, ease: ease.sheet }, 0);
-        tl.to(dim, { opacity: M.dim, duration: M.page, ease: ease.sheet }, 0);
-        tl.to(card, { rotation: 0, xPercent: 0, yPercent: 0, opacity: 1, duration: M.cardIn, ease: ease.expo, overwrite: true }, M.cardAt);
-        tl.to(items, { yPercent: 0, duration: M.itemIn, ease: ease.expo, stagger: M.itemStagger, overwrite: true }, M.itemsAt);
-        tl.to(details, { opacity: 1, y: 0, duration: M.detailsIn, ease: ease.out, stagger: 0.05, overwrite: true }, M.detailsAt);
-        tl.set(wrapper, { willChange: "auto" });
-      }
-      // Focus the current item (or the first) once the menu is on screen.
-      tl.call(() => (el.querySelector('.menu-item[aria-current="true"]') ?? el.querySelector(".menu-item"))?.focus({ preventScroll: true }), [], 0.05);
-      anim.current = tl;
-      return;
-    }
-    if (wasHidden) return;
-
-    const choice = pending.current;
-    pending.current = null;
-    const item = choice?.item;
-    const jump = !!(item?.jump || choice?.squad);
-    const doJump = () => {
-      const run = () => {
-        if (choice.squad) jumpToSquad(choice.squad);
-        else jumpHome();
-        syncSheet();
-      };
-      if (!overlayUi.open) return run();
-      // Leaving the cards view goes back one history step, and the browser then restores THAT
-      // entry's scroll position (after any jump made now). So jump once the step has landed.
-      let ran = false;
-      const once = () => {
-        if (ran) return;
-        ran = true;
-        run();
-      };
-      window.addEventListener("popstate", () => requestAnimationFrame(once), { once: true });
-      setCards(false);
-      setTimeout(once, 400); // no history step (the cards view was opened by a link): jump anyway
+    const c = {
+      isOpen: false, // where the menu is (or is going)
+      busy: false, // an animation is playing
+      queued: null, // true / false: open / close once the current animation ends
+      mode: "tilt",
+      choice: null,
+      raf: 0,
     };
-    const tl = gsap.timeline({
-      onComplete: () => {
-        release();
-        el.style.visibility = "hidden";
-        gsap.set(el, { clearProps: "opacity" });
-        gutter(false);
+    ctl.current = c;
+
+    /**
+     * Start a timeline two frames from now (after the layout the click caused), from t=0.
+     * `prep` runs right before it starts (in the frame after the click work landed).
+     */
+    const playSoon = (tl, then, prep) => {
+      cancelAnimationFrame(c.raf);
+      c.raf = requestAnimationFrame(() => {
+        c.raf = requestAnimationFrame(() => {
+          c.raf = 0;
+          prep?.();
+          perfPlay();
+          tl.invalidate().restart();
+          then?.();
+        });
+      });
+    };
+
+    const settle = () => {
+      c.busy = false;
+      if (c.queued !== null && c.queued !== c.isOpen) {
+        const want = c.queued;
+        c.queued = null;
+        run(want);
+      } else c.queued = null;
+    };
+
+    const opened = () => {
+      menuUi.paused = true; // the canvas holds its last frame while the page is away
+      setInert(true);
+      if (c.mode === "tilt") gsap.set([wrapper, ...items], { willChange: "auto" });
+      perfEnd();
+      settle();
+    };
+
+    const closed = () => {
+      gsap.set(items, { willChange: "auto" });
+      release();
+      el.style.visibility = "hidden";
+      gsap.set(el, { clearProps: "opacity" });
+      gutter(false);
+      setInert(false);
+      menuUi.paused = false;
+      const choice = c.choice;
+      c.choice = null;
+      const item = choice?.item;
+      const jumped = !!(item?.jump || choice?.squad);
+      if (item?.cards) {
+        lockScroll(false);
+        setCards(true);
+      } else {
+        if (item && !jumped && overlayUi.open) setCards(false); // leaving the cards for a place in the story
+        lockScroll(false);
+        if (item && !jumped) travelTo(item);
+      }
+      perfEnd();
+      settle();
+    };
+
+    const T = {
+      openTilt: gsap
+        .timeline({ paused: true, onComplete: opened })
+        .to(wrapper, { rotation: () => tilt.rotation, x: () => tilt.x, y: () => tilt.y, scale: () => tilt.scale, duration: M.page, ease: ease.sheet }, 0)
+        .to(dim, { opacity: M.dim, duration: M.page, ease: ease.sheet }, 0)
+        .to(items, { yPercent: 0, duration: M.itemIn, ease: ease.expo, stagger: M.itemStagger }, M.itemsAt)
+        .to(details, { opacity: 1, y: 0, duration: M.detailsIn, ease: ease.out, stagger: 0.05 }, M.detailsAt),
+      closeTilt: gsap
+        .timeline({ paused: true, onComplete: closed })
+        .to(items, { yPercent: 110, duration: M.itemsOut, ease: ease.inOut, stagger: 0.02 }, 0)
+        .to(details, { opacity: 0, duration: M.itemsOut, ease: ease.out }, 0)
+        .to(wrapper, { rotation: 0, x: 0, y: 0, scale: 1, duration: M.back, ease: ease.sheet }, M.backAt)
+        .to(dim, { opacity: 0, duration: M.back, ease: ease.sheet }, M.backAt),
+      openFade: gsap.timeline({ paused: true, onComplete: opened }).fromTo(el, { opacity: 0 }, { opacity: 1, duration: M.fade, ease: ease.out }),
+      closeFade: gsap.timeline({ paused: true, onComplete: closed }).to(el, { opacity: 0, duration: M.fade, ease: ease.out }),
+    };
+
+    const startOpen = () => {
+      perfBegin("open");
+      // Static page (low tier, reduced motion, no WebGL): a plain fade, no tilt.
+      c.mode = isLive() ? "tilt" : "fade";
+      el.dataset.mode = c.mode;
+      gutter(true);
+      perfStep("lock", () => lockScroll(true));
+      if (c.mode === "tilt") {
+        // Prep frames: the items sit in their final place (hidden behind the held page), so their
+        // big glyphs are drawn once before anything moves; they drop into their masks as it starts.
+        gsap.set(items, { yPercent: 0, willChange: "transform" });
+        gsap.set(details, { opacity: 0, y: 12 });
+        gsap.set(el, { opacity: 1 });
+        perfStep("engage", engage);
+        // Measure the held page BEFORE playing (the timeline reads these through functions).
+        Object.assign(tilt, tiltFor(wrapper.clientWidth, wrapper.clientHeight));
+        gsap.set(wrapper, { transformOrigin: "0% 100%", willChange: "transform" });
+      } else {
+        gsap.set([...items, ...details], { clearProps: "transform,opacity" });
+      }
+      el.style.visibility = "visible";
+      playSoon(
+        c.mode === "tilt" ? T.openTilt : T.openFade,
+        () => (el.querySelector('.menu-item[aria-current="true"]') ?? el.querySelector(".menu-item"))?.focus({ preventScroll: true }),
+        () => c.mode === "tilt" && gsap.set(items, { yPercent: 110 })
+      );
+    };
+
+    const startClose = () => {
+      perfBegin("close");
+      const choice = pending.current;
+      pending.current = null;
+      c.choice = choice;
+      btn.focus({ preventScroll: true }); // focus goes back to the button
+      if (c.mode === "tilt") gsap.set([wrapper, ...items], { willChange: "transform" });
+      // A jump happens now, while the page is still parked off screen: it swings back already there,
+      // with the scene live again (it must show the new place, not the old frame).
+      if (choice?.item?.jump || choice?.squad) {
         menuUi.paused = false;
-        if (item?.cards) {
-          lock(false);
-          setCards(true);
-          return;
-        }
-        if (item && !jump && overlayUi.open) setCards(false); // leaving the cards for a place in the story
-        lock(false);
-        if (item && !jump) travelTo(item);
-      },
-    });
-    if (fade) {
-      if (jump) tl.call(doJump);
-      tl.call(() => (menuUi.paused = false));
-      tl.to(el, { opacity: 0, duration: M.fade, ease: ease.out });
-    } else {
-      // A jump happens while the page is still mostly off screen: it swings back already there.
-      if (jump) tl.call(doJump, [], 0);
-      gsap.set(wrapper, { willChange: "transform" });
-      tl.to(items, { yPercent: 110, duration: M.itemsOut, ease: ease.inOut, stagger: 0.02, overwrite: true }, 0);
-      tl.to(details, { opacity: 0, duration: M.itemsOut, ease: ease.out, overwrite: true }, 0);
-      tl.to(card, { ...M.cardTo, opacity: 0, duration: M.cardOut, ease: ease.inOut, overwrite: true }, 0.05);
-      tl.call(() => (menuUi.paused = false), [], M.backAt); // the scene is live again as it swings back
-      tl.to(wrapper, { rotation: 0, xPercent: 0, yPercent: 0, scale: 1, duration: M.back, ease: ease.sheet }, M.backAt);
-      tl.to(dim, { opacity: 0, duration: M.back, ease: ease.sheet }, M.backAt);
-    }
-    btn.focus({ preventScroll: true }); // focus goes back to the button
-    anim.current = tl;
-  }, [open, lock]);
+        jumpFor(choice);
+      }
+      playSoon(c.mode === "tilt" ? T.closeTilt : T.closeFade);
+    };
+
+    /** Go to open (true) or closed (false). During an animation the request waits its turn. */
+    const run = (want) => {
+      if (c.busy) {
+        c.queued = want;
+        return;
+      }
+      if (want === c.isOpen) return;
+      c.isOpen = want;
+      c.busy = true;
+      if (want) {
+        setCurrent(currentItem());
+        setOpen(true);
+        startOpen();
+      } else {
+        setOpen(false);
+        startClose();
+      }
+    };
+    c.run = run;
+
+    // A tap on the tilted page closes the menu.
+    const onTap = () => run(false);
+    dim.addEventListener("click", onTap);
+
+    return () => {
+      dim.removeEventListener("click", onTap);
+      cancelAnimationFrame(c.raf);
+      Object.values(T).forEach((tl) => tl.kill());
+      ctl.current = null;
+    };
+  }, []);
+
+  const request = useCallback((want) => {
+    const c = ctl.current;
+    if (!c) return;
+    window.__menuClickAt = performance.now(); // ?perf=1: click -> animation start
+    c.run(want ?? (c.busy && c.queued !== null ? !c.queued : !c.isOpen));
+  }, []);
 
   // Escape closes; Tab stays inside (the button, the Register pill, everything focusable in the menu).
   useEffect(() => {
@@ -326,7 +442,7 @@ export default function Menu() {
     const onKey = (e) => {
       if (e.key === "Escape") {
         e.preventDefault();
-        setOpen(false);
+        request(false);
         return;
       }
       if (e.key !== "Tab") return;
@@ -350,22 +466,17 @@ export default function Menu() {
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [open]);
-
-  const toggle = () => {
-    if (!open) setCurrent(currentItem());
-    setOpen((v) => !v);
-  };
+  }, [open, request]);
 
   const choose = (e, item) => {
     e.preventDefault(); // we travel through the story instead of jumping to the anchor
     pending.current = { item };
-    setOpen(false);
+    request(false);
   };
 
   const chooseSquad = (id) => {
     pending.current = { squad: id };
-    setOpen(false);
+    request(false);
   };
 
   return (
@@ -381,7 +492,7 @@ export default function Menu() {
         aria-expanded={open}
         aria-controls="site-menu"
         aria-label={open ? copy.close : copy.open}
-        onClick={toggle}
+        onClick={() => request()}
       >
         <span className="menu-dot" aria-hidden="true" />
         <span className="menu-word" aria-hidden="true">
@@ -393,12 +504,8 @@ export default function Menu() {
         </span>
       </button>
       <div ref={layer} id="site-menu" className="menu-overlay" role="dialog" aria-modal="true" aria-label={copy.title}>
-        {/* The card that tilts in and settles: the ASTRA star on black. */}
-        <div className="menu-card" aria-hidden="true">
-          <Image className="menu-card-mark" src={brand.mark} width={brand.markSize[0]} height={brand.markSize[1]} alt="" unoptimized />
-        </div>
         <div className="menu-inner">
-          <nav aria-label={copy.title}>
+          <nav className="menu-nav" aria-label={copy.title}>
             <ol className="menu-list">
               {ITEMS.map((item, k) => (
                 <li key={item.id}>
@@ -425,19 +532,22 @@ export default function Menu() {
 
           <div className="menu-squads menu-detail">
             <p className="menu-kicker">{menuCopy.squads}</p>
-            <ul className="menu-chips">
-              {CHIPS.map(({ squad, first }) => (
+            <ul className="squad-index">
+              {SQUAD_ROWS.map(({ squad, num, first, count }) => (
                 <li key={squad}>
                   <button
                     type="button"
-                    className="menu-chip"
-                    style={{ "--chip": `var(--squad-${squad})` }}
+                    className="squad-row"
+                    style={{ "--squad": `var(--squad-${squad})` }}
                     aria-label={menuCopy.squadJump(squad)}
                     tabIndex={open ? 0 : -1}
                     onClick={() => chooseSquad(first)}
                   >
-                    <span className="menu-chip-dot" aria-hidden="true" />
-                    {squad}
+                    <span className="squad-num" aria-hidden="true">
+                      {num}
+                    </span>
+                    <span className="squad-name">{squad}</span>
+                    <span className="squad-count">{menuCopy.count(count)}</span>
                   </button>
                 </li>
               ))}

@@ -62,6 +62,7 @@ export const menuCopy = {
   closeLabel: "Close",
   squads: "Squads",
   squadJump: (squad) => `Jump to the ${squad} squad in the mission index`,
+  count: (n) => `${n} ${n === 1 ? "program" : "programs"}`,
 };
 
 /** Footer text. */

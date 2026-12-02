@@ -114,12 +114,15 @@ export default function Footer() {
             <h3 id="footer-roster" className="footer-h">
               {COPY.squads}
             </h3>
-            <ul className="footer-squads">
-              {SQUADS.map((squad) => (
-                <li key={squad} style={{ "--squad": `var(--squad-${squad})` }}>
-                  <span className="footer-squad-dot" aria-hidden="true" />
-                  <span className="footer-squad-name">{squad}</span>
-                  <span className="footer-squad-count">{COPY.count(programsBySquad(squad).length)}</span>
+            {/* The same plain index as the menu's squad list (no dots, no pills). */}
+            <ul className="squad-index squad-index--plain">
+              {SQUADS.map((squad, i) => (
+                <li key={squad} className="squad-row">
+                  <span className="squad-num" aria-hidden="true">
+                    {String(i + 1).padStart(2, "0")}
+                  </span>
+                  <span className="squad-name">{squad}</span>
+                  <span className="squad-count">{COPY.count(programsBySquad(squad).length)}</span>
                 </li>
               ))}
             </ul>

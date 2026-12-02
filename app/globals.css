@@ -551,7 +551,6 @@ html.menu-engaged #page-wrapper {
   z-index: 2; /* above the menu layer (1), under the nav (54+) */
   overflow: hidden;
   background: var(--astra-black);
-  box-shadow: 0 30px 90px color-mix(in srgb, var(--astra-black) 35%, transparent);
 }
 html.menu-engaged .page-scroller {
   position: absolute;
@@ -573,7 +572,39 @@ html.menu-engaged .page-spacer {
 
 /* ---------------------------------------------------------------- menu layer */
 /* Off-white, black text, the one red: BEHIND the page sheet, revealed as it tilts away.
-   100vw: it also covers the scrollbar gutter. Static page: it fades in over the page. */
+   100vw: it also covers the scrollbar gutter. Static page: it fades in over the page.
+   The page keeps a sliver at the bottom-left (--menu-sliver = menuMotion.sliver, 10svh):
+   the menu is laid out above it. Too tall for the screen: it scrolls, scrollbar hidden. */
+:root {
+  --menu-sliver: 10svh;
+  --menu-item: min(12vw, 12svh); /* phones: whichever of width / height is smaller */
+  --menu-gap: min(var(--astra-space-md), 3svh);
+}
+@media (min-width: 640px) {
+  :root {
+    /* the items column is about two thirds of the width: "FINALE / REGISTER" stays on one line */
+    --menu-item: min(6.2vw, 12svh);
+  }
+}
+@media (max-height: 699px) {
+  :root {
+    --menu-item: min(12vw, 9.5svh);
+    --menu-gap: min(var(--astra-space-sm), 2.5svh);
+  }
+}
+@media (max-height: 699px) and (min-width: 640px) {
+  :root {
+    --menu-item: min(6.2vw, 10svh);
+  }
+}
+/* Short phones (360 x 640 and the like): a little tighter, so the whole menu fits above the page. */
+@media (max-height: 699px) and (max-width: 639px) {
+  :root {
+    --menu-item: min(11vw, 9svh);
+    --menu-gap: 2svh;
+    --squad-row: 40px;
+  }
+}
 .menu-overlay {
   position: fixed;
   top: 0;
@@ -581,62 +612,45 @@ html.menu-engaged .page-spacer {
   left: 0;
   z-index: 1;
   width: 100vw;
+  overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
+  scrollbar-width: none; /* scrolls if it must, never shows a track */
   background: var(--astra-white);
   color: var(--astra-black);
   color-scheme: light;
   visibility: hidden;
 }
+.menu-overlay::-webkit-scrollbar {
+  display: none;
+}
 .menu-overlay[data-mode="fade"] {
   z-index: 55;
 }
 .menu-inner {
-  position: relative;
-  display: flex;
-  max-width: 72rem;
-  flex-direction: column;
-  gap: min(var(--astra-space-md), 3.5svh);
-  padding: calc(var(--hud-clear) + 0.75rem) var(--astra-space-gutter) var(--astra-space-md);
+  display: grid;
+  max-width: 90rem;
+  min-height: 100%;
+  align-content: start;
+  gap: var(--menu-gap);
+  margin: 0 auto;
+  padding: calc(var(--hud-clear) + 0.5rem) var(--astra-space-gutter)
+    calc(var(--menu-sliver) + env(safe-area-inset-bottom, 0px) + var(--astra-space-sm));
 }
-/* Desktop: the menu on the left, the card on the right. */
+/* Wider screens: the items on the left, the squad index and the info row on the right. */
 @media (min-width: 640px) {
   .menu-inner {
-    padding-right: calc(38vw + var(--astra-space-gutter));
+    grid-template-columns: minmax(0, 1.35fr) minmax(17rem, 0.65fr);
+    column-gap: var(--astra-space-lg);
   }
-}
-/* The card: the ASTRA star on black. Tilts in and settles (GSAP: rotation / xPercent / yPercent). */
-.menu-card {
-  --card-w: min(30vw, 46svh);
-  position: absolute;
-  top: 50%;
-  right: 7vw;
-  display: grid;
-  width: var(--card-w);
-  aspect-ratio: 4 / 5;
-  margin-top: calc(var(--card-w) * -0.625);
-  place-items: center;
-  border-radius: 14px;
-  background: var(--astra-black);
-  box-shadow: 0 24px 60px color-mix(in srgb, var(--astra-black) 25%, transparent);
-}
-.menu-card-mark {
-  width: 62%;
-  height: auto;
-}
-@media (max-width: 639px) {
-  .menu-card {
-    --card-w: min(45vw, 30svh);
-    top: auto;
-    right: var(--astra-space-gutter);
-    bottom: calc(var(--hud-edge-b) + 2svh);
-    margin-top: 0;
+  .menu-nav {
+    grid-row: 1 / span 2;
   }
 }
 .menu-list {
   display: flex;
   flex-direction: column;
-  gap: min(0.4rem, 1svh);
+  gap: min(0.35rem, 0.8svh);
   list-style: none;
 }
 .menu-item {
@@ -645,11 +659,12 @@ html.menu-engaged .page-spacer {
   text-decoration: none;
   -webkit-tap-highlight-color: transparent;
 }
-/* The mask each item rises out of (open) and slides into (close). */
+/* The mask each item rises out of (open) and drops into (close). Room above and below the
+   capitals, so the tallest glyphs are never cut. */
 .menu-mask {
   display: block;
   overflow: hidden;
-  padding-block: 0.08em;
+  padding-block: 0.1em 0.06em;
   transition: transform var(--astra-dur-fast) var(--astra-ease-out);
 }
 .menu-item-in {
@@ -681,7 +696,7 @@ html.menu-engaged .page-spacer {
 .menu-label {
   position: relative;
   font-family: var(--astra-font-display);
-  font-size: min(var(--astra-text-h1), 14vw, 11svh);
+  font-size: var(--menu-item);
   font-weight: 800;
   line-height: 0.95;
   text-transform: uppercase;
@@ -726,65 +741,96 @@ html.menu-engaged .page-spacer {
 }
 
 .menu-kicker {
-  margin-bottom: 0.75rem;
+  margin-bottom: 0.5rem;
   font-size: 0.875rem;
   font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
 }
-.menu-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
+
+/* The squad index (menu and footer): plain typographic rows, 1px rules, no dots, no pills.
+   "01  ARTS ........ 6 programs". In the menu each row is a button: the squad colour shows
+   only as a 2px bar growing on the left on hover / focus / press. */
+.squad-index {
+  border-top: 1px solid color-mix(in srgb, var(--astra-black) 18%, transparent);
   list-style: none;
 }
-.menu-chip {
-  display: inline-flex;
-  min-height: 44px;
+.squad-row {
+  position: relative;
+  display: flex;
+  width: 100%;
+  min-height: var(--squad-row, 44px);
   align-items: center;
-  gap: 0.55rem;
-  padding: 0 1rem;
-  border: 1px solid color-mix(in srgb, var(--astra-black) 22%, transparent);
-  border-radius: 999px;
+  gap: 1rem;
+  padding: 0 0.25rem 0 0.75rem;
+  border: 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--astra-black) 18%, transparent);
   background: none;
   color: inherit;
   font-family: var(--astra-font-body);
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
   font-weight: 600;
-  cursor: pointer;
-  transition: transform var(--astra-dur-fast) var(--astra-ease-out);
+  letter-spacing: 0.12em;
+  text-align: left;
+  text-transform: uppercase;
   -webkit-tap-highlight-color: transparent;
 }
-.menu-chip-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--chip);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--astra-black) 25%, transparent);
+button.squad-row {
+  cursor: pointer;
+}
+.squad-row::before {
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  left: 0;
+  width: 2px;
+  background: var(--squad, var(--astra-red));
+  content: "";
+  transform: scaleY(0);
   transition: transform var(--astra-dur-fast) var(--astra-ease-out);
 }
 @media (hover: hover) {
-  .menu-chip:hover {
-    border-color: var(--astra-black);
-  }
-  .menu-chip:hover .menu-chip-dot {
-    transform: scale(1.4);
+  button.squad-row:hover::before {
+    transform: scaleY(1);
   }
 }
-.menu-chip:active {
-  transform: scale(0.96);
+button.squad-row:focus-visible {
+  outline: none;
 }
-.menu-chip:focus-visible {
-  outline: 2px solid var(--astra-red);
-  outline-offset: 2px;
+button.squad-row:focus-visible::before,
+button.squad-row:active::before {
+  transform: scaleY(1);
 }
+button.squad-row:focus-visible .squad-name {
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+}
+.squad-num {
+  width: 1.75rem;
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.squad-name {
+  flex: 1;
+}
+.squad-count {
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: none;
+}
+/* Footer: the same rows, not buttons, a touch larger. */
+.squad-index--plain .squad-row {
+  padding-left: 0;
+  font-size: 0.9375rem;
+}
+
 .menu-foot {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem 1.5rem;
-  padding-top: var(--astra-space-sm);
-  border-top: 1px solid color-mix(in srgb, var(--astra-black) 15%, transparent);
+  align-self: end;
+  gap: 0.35rem 1.5rem;
   font-size: 0.875rem;
 }
 .menu-status {
@@ -932,36 +978,6 @@ html.menu-engaged .page-spacer {
   display: flex;
   flex-direction: column;
   gap: 0.9rem;
-}
-.footer-squads {
-  list-style: none;
-}
-.footer-squads li {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.45rem 0;
-  border-bottom: 1px solid color-mix(in srgb, var(--astra-black) 10%, transparent);
-}
-.footer-squad-dot {
-  width: 11px;
-  height: 11px;
-  flex: none;
-  border-radius: 50%;
-  background: var(--squad);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--astra-black) 25%, transparent);
-}
-.footer-squad-name {
-  font-family: var(--astra-font-display);
-  font-size: 1.5rem;
-  font-weight: 800;
-  line-height: 1;
-  text-transform: uppercase;
-}
-.footer-squad-count {
-  margin-left: auto;
-  font-size: 0.9375rem;
-  font-variant-numeric: tabular-nums;
 }
 .footer-facts div {
   display: flex;
@@ -2004,7 +2020,6 @@ html.menu-engaged .page-spacer {
   }
   /* Faded by GSAP itself (lib/motion.js): a CSS transition on top would fight it (a flash on the first frame). */
   .menu-overlay,
-  .menu-card,
   #page-wrapper,
   .page-dim,
   .skip-veil,
