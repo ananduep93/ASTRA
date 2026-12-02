@@ -41,6 +41,7 @@ import { storyStatus } from "@/lib/storyStatus";
 import { detailState, detailUi } from "@/lib/detail";
 import { indexState } from "@/lib/missionIndex";
 import { perfStats } from "@/lib/perf";
+import { menuUi } from "@/lib/siteUi";
 import HeroParticles from "./HeroParticles";
 import ProgramField from "./ProgramField";
 import { worldUniforms, bgMaskGLSL, heroStatus } from "./worldUniforms";
@@ -62,6 +63,7 @@ function TickerDriver() {
     // With frameloop="never", R3F expects the timestamp in SECONDS (gsap gives seconds).
     const tick = (time) => {
       if (document.hidden) return; // pause rendering when the tab is hidden
+      if (menuUi.paused) return; // the menu is open: the page (and its last frame) is tilted away
       advance(time);
     };
     gsap.ticker.add(tick);

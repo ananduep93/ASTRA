@@ -535,12 +535,52 @@ html[data-world="live"] .hero-title-wrap {
   font-size: 1rem;
 }
 
-/* ---------------------------------------------------------------- menu panel */
-/* Off-white panel, black text, the one red. Opens as a circle from the button (clip-path, GSAP). */
-.menu-overlay {
+/* ------------------------------------------------------------ page sheet */
+/* #page-wrapper (app/page.js): idle it is a plain block (no position, transform or z-index:
+   nothing inside behaves differently). While the menu holds it (html.menu-engaged), it is a
+   screen-sized fixed sheet: .page-scroller keeps the scroll position inside it (sticky parts
+   still stick), .page-spacer keeps the page height, so the window never scrolls. Fixed
+   children are then placed against the sheet, which covers exactly the screen: no jump. */
+.page-dim,
+.page-spacer {
+  display: none;
+}
+html.menu-engaged #page-wrapper {
   position: fixed;
   inset: 0;
-  z-index: 55;
+  z-index: 2; /* above the menu layer (1), under the nav (54+) */
+  overflow: hidden;
+  background: var(--astra-black);
+  box-shadow: 0 30px 90px color-mix(in srgb, var(--astra-black) 35%, transparent);
+}
+html.menu-engaged .page-scroller {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+html.menu-engaged .page-dim {
+  position: absolute;
+  inset: 0;
+  z-index: 100; /* over everything on the sheet; a tap closes the menu */
+  display: block;
+  background: var(--astra-black);
+  opacity: 0;
+  cursor: pointer;
+}
+html.menu-engaged .page-spacer {
+  display: block;
+}
+
+/* ---------------------------------------------------------------- menu layer */
+/* Off-white, black text, the one red: BEHIND the page sheet, revealed as it tilts away.
+   100vw: it also covers the scrollbar gutter. Static page: it fades in over the page. */
+.menu-overlay {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1;
+  width: 100vw;
   overflow-y: auto;
   overscroll-behavior: contain;
   background: var(--astra-white);
@@ -548,15 +588,50 @@ html[data-world="live"] .hero-title-wrap {
   color-scheme: light;
   visibility: hidden;
 }
+.menu-overlay[data-mode="fade"] {
+  z-index: 55;
+}
 .menu-inner {
+  position: relative;
   display: flex;
-  min-height: 100%;
   max-width: 72rem;
   flex-direction: column;
-  justify-content: center;
-  gap: min(var(--astra-space-lg), 5svh);
-  margin: 0 auto;
-  padding: calc(var(--hud-clear) + 0.75rem) var(--astra-space-gutter) calc(var(--hud-edge-b) + var(--astra-space-md));
+  gap: min(var(--astra-space-md), 3.5svh);
+  padding: calc(var(--hud-clear) + 0.75rem) var(--astra-space-gutter) var(--astra-space-md);
+}
+/* Desktop: the menu on the left, the card on the right. */
+@media (min-width: 640px) {
+  .menu-inner {
+    padding-right: calc(38vw + var(--astra-space-gutter));
+  }
+}
+/* The card: the ASTRA star on black. Tilts in and settles (GSAP: rotation / xPercent / yPercent). */
+.menu-card {
+  --card-w: min(30vw, 46svh);
+  position: absolute;
+  top: 50%;
+  right: 7vw;
+  display: grid;
+  width: var(--card-w);
+  aspect-ratio: 4 / 5;
+  margin-top: calc(var(--card-w) * -0.625);
+  place-items: center;
+  border-radius: 14px;
+  background: var(--astra-black);
+  box-shadow: 0 24px 60px color-mix(in srgb, var(--astra-black) 25%, transparent);
+}
+.menu-card-mark {
+  width: 62%;
+  height: auto;
+}
+@media (max-width: 639px) {
+  .menu-card {
+    --card-w: min(45vw, 30svh);
+    top: auto;
+    right: var(--astra-space-gutter);
+    bottom: calc(var(--hud-edge-b) + 2svh);
+    margin-top: 0;
+  }
 }
 .menu-list {
   display: flex;
@@ -738,7 +813,7 @@ html[data-world="live"] .hero-title-wrap {
   position: fixed;
   bottom: calc(var(--hud-edge-b) + 18px);
   left: 50%;
-  z-index: 5;
+  z-index: 12; /* outside #page-wrapper: above the page content (10), under the menu (55) */
   min-height: 44px;
   padding: 0 1.1rem;
   border: 1px solid color-mix(in srgb, var(--astra-white) 45%, transparent);
@@ -1929,6 +2004,9 @@ html[data-world="live"] .hero-title-wrap {
   }
   /* Faded by GSAP itself (lib/motion.js): a CSS transition on top would fight it (a flash on the first frame). */
   .menu-overlay,
+  .menu-card,
+  #page-wrapper,
+  .page-dim,
   .skip-veil,
   .footer-reveal,
   .footer-word-in {

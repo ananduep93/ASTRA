@@ -2,7 +2,6 @@
 // components/Providers.jsx and components/World/*.
 import { Big_Shoulders, Instrument_Sans } from "next/font/google";
 import Providers from "@/components/Providers";
-import SceneLoader from "@/components/World/SceneLoader";
 import { themeCssVars, colors } from "@/lib/theme";
 import { staticCss, noscriptCss } from "@/lib/staticCss";
 import "./globals.css";
@@ -53,10 +52,8 @@ export default function RootLayout({ children }) {
         <noscript dangerouslySetInnerHTML={{ __html: `<style>${noscriptCss()}</style>` }} />
       </head>
       <body>
-        <Providers>
-          <SceneLoader />
-          <div className="relative z-10">{children}</div>
-        </Providers>
+        {/* The page (canvas + content, #page-wrapper) and the chrome outside it are laid out in app/page.js. */}
+        <Providers>{children}</Providers>
       </body>
     </html>
   );

@@ -30,7 +30,8 @@ export default function SkipIntro() {
     const tick = () => {
       const live = document.documentElement.dataset.world === "live";
       const p = heroProgress(toVh(scrollState.smooth));
-      const menuOpen = document.querySelector(".menu-button")?.getAttribute("aria-expanded") === "true";
+      // Hidden while the menu is up AND while it closes (the page is still swinging back).
+      const menuOpen = document.querySelector(".menu-overlay")?.style.visibility === "visible";
       const want =
         live && !busy.current && !overlayUi.open && !menuOpen &&
         (performance.now() - start) / 1000 >= S.showAfter &&

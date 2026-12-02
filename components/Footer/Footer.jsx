@@ -25,7 +25,7 @@ import { ease, footerMotion as FM, tripDuration, prefersReducedMotion } from "@/
 import { setFinaleEnd, toVh } from "@/lib/journey";
 import { scrollState, getLenis, startTrip } from "@/lib/scrollStore";
 import { stateReveal } from "@/lib/reveal";
-import { footerUi } from "@/lib/siteUi";
+import { footerUi, menuUi } from "@/lib/siteUi";
 import RegisterPill from "@/components/Nav/RegisterPill";
 
 const CONTACTS = filled(site.contacts, "value");
@@ -59,6 +59,7 @@ export default function Footer() {
     });
     setFinaleEnd(st.start);
     const tick = () => {
+      if (menuUi.frozen) return; // the page is tilted away under the menu: rects are not real
       const top = el.getBoundingClientRect().top;
       footerUi.top = top < window.innerHeight ? top : Infinity;
     };
@@ -84,6 +85,7 @@ export default function Footer() {
       }
       const r = stateReveal(() => tl);
       const tick = () => {
+        if (menuUi.frozen) return;
         const top = el.getBoundingClientRect().top;
         r.set(top < window.innerHeight * FM.revealAt);
       };

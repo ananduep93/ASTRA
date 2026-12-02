@@ -31,6 +31,7 @@ import { scrollState, getLenis } from "@/lib/scrollStore";
 import { stateReveal } from "@/lib/reveal";
 import { openDetail, detailUi } from "@/lib/detail";
 import { indexState, setIndexActive, overlayUi } from "@/lib/missionIndex";
+import { menuUi } from "@/lib/siteUi";
 import { ORDERED, TOTAL } from "@/lib/programOrder";
 import ShapeArt from "./ShapeArt";
 
@@ -297,6 +298,8 @@ export default function MissionIndex() {
         // The cards overlay covers the page: freeze everything as it is (the shape stays formed,
         // hidden by the canvas while the overlay is open), so closing it shows no empty frame.
         if (overlayUi.open) return;
+        // The menu has the page tilted away: its rects are not real, so hold everything as it is.
+        if (menuUi.frozen) return;
         if (detailUi.open) return off(); // the detail takes the dots over
         if (!isLive() || !M.ok) {
           off();

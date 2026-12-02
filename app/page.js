@@ -12,6 +12,7 @@ import Finale from "@/components/Story/Finale";
 import Hud from "@/components/HUD/Hud";
 import ScrollReadout from "@/components/Debug/ScrollReadout";
 import PerfOverlay from "@/components/Debug/PerfOverlay";
+import SceneLoader from "@/components/World/SceneLoader";
 import Menu from "@/components/Menu/Menu";
 import Footer from "@/components/Footer/Footer";
 import SkipIntro from "@/components/Story/SkipIntro";
@@ -35,21 +36,38 @@ export default function Home() {
       {/* First in the tab order: Skip intro, then the nav (Register, Menu). Outside <main>, which goes inert under the menu. */}
       <SkipIntro />
       <Menu />
-      <main>
-        <HeroTitle />
-        <Transmission />
-        <Spacer vh={PROGRAMS_AT} />
-        <MissionIndex />
-        <Spacer vh={FIN.vh} />
-        <Finale />
-        {/* After the finale: off-white, scrolls up over the fixed finale (the wipe). */}
-        <Footer />
-        <Hud />
-        <ScrollReadout />
-      </main>
-      {/* Outside <main>: the cards overlay and the detail make <main> inert while open, never themselves. */}
-      <CardsOverlay />
-      <ProgramDetail />
+      {/*
+        #page-wrapper: the whole page as one sheet (the 3D canvas, the content, the cards view
+        and the program detail). The menu tilts it away to reveal itself behind it
+        (components/Menu/Menu.jsx). Idle it has no position, transform or z-index, so nothing
+        inside it behaves differently. While the menu holds it, it becomes a screen-sized box
+        (.page-scroller keeps the scroll position inside it, .page-spacer keeps the page height).
+      */}
+      <div id="page-wrapper">
+        <div className="page-scroller">
+          <SceneLoader />
+          <div className="relative z-10">
+            <main>
+              <HeroTitle />
+              <Transmission />
+              <Spacer vh={PROGRAMS_AT} />
+              <MissionIndex />
+              <Spacer vh={FIN.vh} />
+              <Finale />
+              {/* After the finale: off-white, scrolls up over the fixed finale (the wipe). */}
+              <Footer />
+              <Hud />
+              <ScrollReadout />
+            </main>
+            {/* Outside <main>: the cards overlay and the detail make <main> inert while open, never themselves. */}
+            <CardsOverlay />
+            <ProgramDetail />
+          </div>
+        </div>
+        {/* Darkens the sheet as it tilts away; a tap on it closes the menu. */}
+        <div className="page-dim" aria-hidden="true" />
+      </div>
+      <div className="page-spacer" aria-hidden="true" />
       <PerfOverlay />
     </>
   );
