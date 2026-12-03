@@ -9,7 +9,7 @@
 @theme inline {
   --color-ink: var(--astra-black);
   --color-paper: var(--astra-white);
-  --color-signal: var(--astra-red); /* glows and shapes only */
+  --color-signal: var(--astra-accent); /* glows and shapes only */
 
   --font-display: var(--astra-font-display);
   --font-body: var(--astra-font-body);
@@ -42,6 +42,7 @@
     background: var(--astra-black);
     color-scheme: dark;
     scrollbar-gutter: stable; /* locking scroll (menu, dialog) never shifts the layout */
+    scrollbar-color: var(--astra-accent-deep) var(--astra-black);
   }
 
   body {
@@ -63,7 +64,7 @@
   }
 
   ::selection {
-    background: var(--astra-white);
+    background: var(--astra-accent);
     color: var(--astra-black);
   }
 
@@ -157,7 +158,7 @@ html[data-world="live"] .hero-title-wrap {
 /* Squad emblems (data/emblems.js): squad accent shapes, never text. */
 .emblem {
   display: inline-block;
-  fill: var(--astra-red);
+  fill: var(--astra-accent);
 }
 
 /* -------------------------------------------------------------------- HUD */
@@ -243,7 +244,7 @@ html[data-world="live"] .hero-title-wrap {
   left: calc(var(--hud-edge-l) + 52px);
   width: 96px;
   height: 1px;
-  background: var(--astra-red);
+  background: var(--astra-accent);
   opacity: 0;
   transform: scaleX(0.001);
   transform-origin: left;
@@ -290,6 +291,7 @@ html[data-world="live"] .hero-title-wrap {
   opacity: var(--astra-hud-line);
 }
 .hud-rail-fill {
+  background: var(--astra-accent); /* the index side line */
   transform: scaleY(0);
   transform-origin: top;
 }
@@ -310,6 +312,7 @@ html[data-world="live"] .hero-title-wrap {
     opacity var(--astra-dur-fast) var(--astra-ease-out);
 }
 .hud-tick[aria-current="step"] {
+  background: var(--astra-accent);
   opacity: 1;
   transform: scaleX(1.6);
 }
@@ -383,7 +386,7 @@ html[data-world="live"] .hero-title-wrap {
   --menu-bg: var(--astra-black);
   --menu-fg: var(--astra-white);
 }
-/* Small red dot (a shape, never text): hover and while open. */
+/* Small accent dot (a shape, never text): hover and while open. */
 .menu-dot {
   position: absolute;
   top: 5px;
@@ -391,7 +394,7 @@ html[data-world="live"] .hero-title-wrap {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--astra-red);
+  background: var(--astra-accent);
   transform: scale(0);
   transition: transform var(--astra-dur-fast) var(--astra-ease-out);
 }
@@ -450,8 +453,14 @@ html[data-world="live"] .hero-title-wrap {
   transform-origin: center;
 }
 .menu-button:focus-visible {
-  outline: 2px solid var(--astra-red);
+  outline: 2px solid var(--astra-accent);
   outline-offset: 3px;
+}
+/* Over a white section: the deep accent (3:1 on light). */
+.menu-button[data-tone="light"]:not([aria-expanded="true"]):focus-visible,
+.nav-register[data-tone="light"] .reg-pill:focus-visible,
+.site-footer .reg-pill:focus-visible {
+  outline-color: var(--astra-accent-deep);
 }
 
 /* Register pill in the bar (components/Nav/RegisterPill.jsx). */
@@ -465,10 +474,12 @@ html[data-world="live"] .hero-title-wrap {
 .nav-register[data-tone="dark"] {
   --nav-fg: var(--astra-white);
   --nav-bg: var(--astra-black);
+  --nav-edge: var(--astra-accent);
 }
 .nav-register[data-tone="light"] {
   --nav-fg: var(--astra-black);
   --nav-bg: var(--astra-white);
+  --nav-edge: var(--astra-accent-deep);
 }
 .reg-pill {
   display: inline-flex;
@@ -491,6 +502,7 @@ html[data-world="live"] .hero-title-wrap {
 /* Not open yet: a dashed edge and a not-allowed cursor; the text itself stays readable (AA). */
 /* In the bar: a solid fill, so the pill stays readable over anything that scrolls under it (the footer wordmark). */
 .nav-register .reg-pill {
+  border-color: var(--nav-edge);
   background: var(--nav-bg);
 }
 .reg-pill[aria-disabled="true"] {
@@ -518,7 +530,7 @@ html[data-world="live"] .hero-title-wrap {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--astra-red);
+  background: var(--astra-accent);
 }
 .reg-pill[data-live="true"] {
   border-color: transparent;
@@ -526,7 +538,7 @@ html[data-world="live"] .hero-title-wrap {
   color: var(--nav-bg, var(--astra-white));
 }
 .reg-pill:focus-visible {
-  outline: 2px solid var(--astra-red);
+  outline: 2px solid var(--astra-accent);
   outline-offset: 3px;
 }
 .reg-pill--block {
@@ -571,7 +583,7 @@ html.menu-engaged .page-spacer {
 }
 
 /* ---------------------------------------------------------------- menu layer */
-/* Off-white, black text, the one red: BEHIND the page sheet, revealed as it tilts away.
+/* Green-black panel, white text, the one accent: BEHIND the page sheet, revealed as it tilts away.
    100vw: it also covers the scrollbar gutter. Static page: it fades in over the page.
    The page keeps a sliver at the bottom-left (--menu-sliver = menuMotion.sliver, 10svh):
    the menu is laid out above it. Too tall for the screen: it scrolls, scrollbar hidden. */
@@ -616,9 +628,9 @@ html.menu-engaged .page-spacer {
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: none; /* scrolls if it must, never shows a track */
-  background: var(--astra-white);
-  color: var(--astra-black);
-  color-scheme: light;
+  background: var(--astra-panel);
+  color: var(--astra-white);
+  color-scheme: dark;
   visibility: hidden;
 }
 .menu-overlay::-webkit-scrollbar {
@@ -682,14 +694,14 @@ html.menu-engaged .page-spacer {
   font-weight: 600;
   letter-spacing: 0.08em;
 }
-/* Where you are now: a small red square next to the number (a shape, not text colour). */
+/* Where you are now: a small accent square next to the number (a shape, not text colour). */
 .menu-item[aria-current="true"] .menu-num::after {
   position: absolute;
   top: 50%;
   right: 0;
   width: 6px;
   height: 6px;
-  background: var(--astra-red);
+  background: var(--astra-accent);
   content: "";
   transform: translateY(-50%);
 }
@@ -702,14 +714,14 @@ html.menu-engaged .page-spacer {
   text-transform: uppercase;
   transition: transform var(--astra-dur-fast) var(--astra-ease-out);
 }
-/* Red underline that draws in on hover / focus. */
+/* Accent underline that draws in on hover / focus. */
 .menu-label::after {
   position: absolute;
   right: 0;
   bottom: 0.02em;
   left: 0;
   height: max(3px, 0.05em);
-  background: var(--astra-red);
+  background: var(--astra-accent);
   content: "";
   transform: scaleX(0);
   transform-origin: left;
@@ -730,7 +742,7 @@ html.menu-engaged .page-spacer {
   transform: scaleX(1);
 }
 .menu-item:focus-visible .menu-mask {
-  outline: 2px solid var(--astra-black);
+  outline: 2px solid var(--astra-accent);
   outline-offset: -2px;
 }
 /* Touch: press feedback. */
@@ -752,7 +764,7 @@ html.menu-engaged .page-spacer {
    "01  ARTS ........ 6 programs". In the menu each row is a button: the squad colour shows
    only as a 2px bar growing on the left on hover / focus / press. */
 .squad-index {
-  border-top: 1px solid color-mix(in srgb, var(--astra-black) 18%, transparent);
+  border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent);
   list-style: none;
 }
 .squad-row {
@@ -764,7 +776,7 @@ html.menu-engaged .page-spacer {
   gap: 1rem;
   padding: 0 0.25rem 0 0.75rem;
   border: 0;
-  border-bottom: 1px solid color-mix(in srgb, var(--astra-black) 18%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, currentColor 18%, transparent);
   background: none;
   color: inherit;
   font-family: var(--astra-font-body);
@@ -784,7 +796,7 @@ button.squad-row {
   bottom: 8px;
   left: 0;
   width: 2px;
-  background: var(--squad, var(--astra-red));
+  background: var(--squad, var(--astra-accent));
   content: "";
   transform: scaleY(0);
   transition: transform var(--astra-dur-fast) var(--astra-ease-out);
@@ -843,7 +855,7 @@ button.squad-row:focus-visible .squad-name {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--astra-red);
+  background: var(--astra-accent);
 }
 .menu-socials {
   display: flex;
@@ -862,7 +874,7 @@ button.squad-row:focus-visible .squad-name {
   z-index: 12; /* outside #page-wrapper: above the page content (10), under the menu (55) */
   min-height: 44px;
   padding: 0 1.1rem;
-  border: 1px solid color-mix(in srgb, var(--astra-white) 45%, transparent);
+  border: 1px solid color-mix(in srgb, var(--astra-accent) 60%, transparent);
   border-radius: 999px;
   background: color-mix(in srgb, var(--astra-black) 55%, transparent);
   color: var(--astra-white);
@@ -880,11 +892,11 @@ button.squad-row:focus-visible .squad-name {
 }
 @media (hover: hover) {
   .skip-intro:hover {
-    border-color: var(--astra-white);
+    border-color: var(--astra-accent-hover);
   }
 }
 .skip-intro:focus-visible {
-  outline: 2px solid var(--astra-red);
+  outline: 2px solid var(--astra-accent);
   outline-offset: 3px;
 }
 /* The jump's short black veil (above the page and HUD, under the menu). */
@@ -903,8 +915,8 @@ button.squad-row:focus-visible .squad-name {
 .site-footer {
   position: relative;
   z-index: 3; /* over the fixed finale (2), under the HUD (4) */
-  background: var(--astra-white);
-  color: var(--astra-black);
+  background: var(--astra-bone);
+  color: var(--astra-bone-ink);
   color-scheme: light;
 }
 .footer-inner {
@@ -932,7 +944,7 @@ button.squad-row:focus-visible .squad-name {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--astra-red);
+  background: var(--astra-accent-deep);
   content: "";
 }
 .footer-word {
@@ -967,7 +979,7 @@ button.squad-row:focus-visible .squad-name {
   gap: var(--astra-space-md) var(--astra-space-lg);
   margin-top: auto;
   padding-top: var(--astra-space-md);
-  border-top: 1px solid color-mix(in srgb, var(--astra-black) 15%, transparent);
+  border-top: 1px solid color-mix(in srgb, currentColor 15%, transparent);
 }
 @media (min-width: 768px) {
   .footer-grid {
@@ -985,7 +997,7 @@ button.squad-row:focus-visible .squad-name {
   justify-content: space-between;
   gap: 1rem;
   padding: 0.45rem 0;
-  border-bottom: 1px solid color-mix(in srgb, var(--astra-black) 10%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, currentColor 10%, transparent);
 }
 .footer-facts dt {
   font-size: 0.875rem;
@@ -1013,7 +1025,7 @@ button.squad-row:focus-visible .squad-name {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--astra-red);
+  background: var(--astra-accent-deep);
   content: "";
 }
 .footer-col--cta {
@@ -1032,7 +1044,7 @@ button.squad-row:focus-visible .squad-name {
   justify-content: space-between;
   gap: 0.75rem 1.5rem;
   padding-top: var(--astra-space-sm);
-  border-top: 1px solid color-mix(in srgb, var(--astra-black) 15%, transparent);
+  border-top: 1px solid color-mix(in srgb, currentColor 15%, transparent);
   font-size: 0.875rem;
 }
 .footer-top {
@@ -1041,7 +1053,7 @@ button.squad-row:focus-visible .squad-name {
   align-items: center;
   gap: 0.5rem;
   padding: 0 1rem;
-  border: 1px solid var(--astra-black);
+  border: 1px solid currentColor;
   border-radius: 999px;
   background: none;
   color: inherit;
@@ -1066,7 +1078,7 @@ button.squad-row:focus-visible .squad-name {
 }
 .footer-top:focus-visible,
 .site-footer a:focus-visible {
-  outline: 2px solid var(--astra-red);
+  outline: 2px solid var(--astra-accent-deep);
   outline-offset: 3px;
 }
 
@@ -1112,7 +1124,7 @@ button.squad-row:focus-visible .squad-name {
   background: var(--astra-white);
 }
 .transmission-trail i[data-red] {
-  background: var(--astra-red);
+  background: var(--astra-accent);
 }
 .hero-static-logo,
 .finale-static-logo {
@@ -1214,7 +1226,7 @@ button.squad-row:focus-visible .squad-name {
 }
 .index-row:focus-visible {
   opacity: 1;
-  outline: 2px solid var(--astra-red);
+  outline: 2px solid var(--astra-accent);
   outline-offset: 4px;
 }
 .index-meta {
@@ -1233,8 +1245,11 @@ button.squad-row:focus-visible .squad-name {
   align-items: center;
   gap: 0.4rem;
   padding: 0.15rem 0.5rem;
-  border: 1px solid rgb(250 250 250 / 0.35);
+  border: 1px solid color-mix(in srgb, var(--astra-accent) 55%, transparent);
   border-radius: 2px;
+}
+.index-num {
+  color: var(--astra-accent); /* counter "01 / 15": small label, 10.4:1 on black */
 }
 .index-tag-dot {
   width: 7px;
@@ -1358,7 +1373,7 @@ button.squad-row:focus-visible .squad-name {
   align-items: center;
   height: var(--hud-clear);
   padding: var(--hud-edge-t) var(--astra-space-gutter) 0;
-  background: linear-gradient(var(--astra-black) 85%, rgb(10 10 10 / 0));
+  background: linear-gradient(var(--astra-black) 85%, color-mix(in srgb, var(--astra-black) 0%, transparent));
 }
 .cards-back {
   display: inline-flex;
@@ -1377,7 +1392,7 @@ button.squad-row:focus-visible .squad-name {
   cursor: pointer;
 }
 .cards-back:focus-visible {
-  outline: 2px solid var(--astra-red);
+  outline: 2px solid var(--astra-accent);
   outline-offset: 2px;
 }
 .cards-overlay .programs {
@@ -1405,7 +1420,7 @@ button.squad-row:focus-visible .squad-name {
   height: calc(var(--hud-clear) + 72px);
   margin: 0 calc(-1 * (var(--astra-space-gutter) + 18px)) -40px calc(-1 * var(--astra-space-gutter));
   /* Solid only under the HUD bar, then a long soft fade: headings slide under it, never sliced. */
-  background: linear-gradient(var(--astra-black) 0 calc(var(--hud-clear) - 6px), rgb(10 10 10 / 0.7) calc(var(--hud-clear) + 22px), transparent);
+  background: linear-gradient(var(--astra-black) 0 calc(var(--hud-clear) - 6px), color-mix(in srgb, var(--astra-black) 70%, transparent) calc(var(--hud-clear) + 22px), transparent);
   pointer-events: none;
 }
 /* Until the star-iris flash has finished (the scene may still be catching up after a
@@ -1428,7 +1443,7 @@ button.squad-row:focus-visible .squad-name {
   width: 8px;
   height: 8px;
   flex: none;
-  background: var(--astra-red);
+  background: var(--astra-accent);
 }
 .programs-title {
   margin-top: var(--astra-space-sm);
@@ -1507,7 +1522,7 @@ button.squad-row:focus-visible .squad-name {
   width: 44px;
   height: 44px;
   place-items: center;
-  border: 1px solid var(--astra-white);
+  border: 1px solid var(--astra-accent);
   border-radius: 2px;
   background: transparent;
   color: var(--astra-white);
@@ -1579,13 +1594,13 @@ button.squad-row:focus-visible .squad-name {
   transition: transform var(--astra-dur-fast) var(--astra-ease-out);
 }
 .rail-dot[data-on] {
-  border-color: var(--squad, var(--astra-red));
-  background: var(--squad, var(--astra-red));
+  border-color: var(--squad, var(--astra-accent));
+  background: var(--squad, var(--astra-accent));
   transform: scale(1.45);
 }
 .card:focus-visible,
 .rail-arrow:focus-visible {
-  outline: 2px solid var(--astra-red);
+  outline: 2px solid var(--astra-accent);
   outline-offset: 2px;
 }
 
@@ -1619,8 +1634,8 @@ button.squad-row:focus-visible .squad-name {
 .card-foot {
   position: absolute;
   inset: 0;
-  border-bottom: 2px solid var(--squad, var(--astra-red));
-  background: linear-gradient(to top, color-mix(in srgb, var(--squad, var(--astra-red)) 26%, transparent), transparent 46%);
+  border-bottom: 2px solid var(--squad, var(--astra-accent));
+  background: linear-gradient(to top, color-mix(in srgb, var(--squad, var(--astra-accent)) 26%, transparent), transparent 46%);
 }
 /* The giant outlined number, behind the print. */
 .card-big {
@@ -1686,7 +1701,7 @@ button.squad-row:focus-visible .squad-name {
 .badge .emblem {
   width: 18px;
   height: 18px;
-  fill: var(--squad, var(--astra-red));
+  fill: var(--squad, var(--astra-accent));
 }
 
 /* ?perf=1 readout (components/Debug/PerfOverlay.jsx). */
@@ -1698,7 +1713,7 @@ button.squad-row:focus-visible .squad-name {
   padding: 4px 8px;
   border-radius: 2px;
   background: rgb(0 0 0 / 0.75);
-  color: #9be15d;
+  color: var(--astra-accent);
   font: 600 11px/1.4 ui-monospace, monospace;
   pointer-events: none;
 }
@@ -1744,9 +1759,9 @@ button.squad-row:focus-visible .squad-name {
 }
 /* The card surface, stretched: black with the squad colour's soft gradient and line at the bottom. */
 .detail-surface {
-  border-bottom: 2px solid var(--squad, var(--astra-red));
+  border-bottom: 2px solid var(--squad, var(--astra-accent));
   background:
-    linear-gradient(to top, color-mix(in srgb, var(--squad, var(--astra-red)) 26%, transparent), transparent 46%),
+    linear-gradient(to top, color-mix(in srgb, var(--squad, var(--astra-accent)) 26%, transparent), transparent 46%),
     var(--astra-black);
 }
 .detail-print {
@@ -1789,7 +1804,7 @@ button.squad-row:focus-visible .squad-name {
   flex: none;
   place-items: center;
   padding: 0;
-  border: 1px solid var(--astra-white);
+  border: 1px solid var(--astra-accent);
   border-radius: 2px;
   background: var(--astra-black);
   color: var(--astra-white);
@@ -1812,7 +1827,7 @@ button.squad-row:focus-visible .squad-name {
 }
 .detail-close:focus-visible,
 .detail-step:focus-visible {
-  outline: 2px solid var(--astra-red);
+  outline: 2px solid var(--astra-accent);
   outline-offset: 2px;
 }
 .detail-art {
@@ -1842,7 +1857,7 @@ button.squad-row:focus-visible .squad-name {
   display: block;
   height: 2px;
   margin-top: -2px;
-  background: var(--squad, var(--astra-red));
+  background: var(--astra-accent);
 }
 .detail-name {
   font-family: var(--astra-font-display);
@@ -1861,7 +1876,7 @@ button.squad-row:focus-visible .squad-name {
   justify-content: space-between;
   gap: var(--astra-space-xs);
   padding: 4px 0;
-  border-bottom: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--astra-accent) 35%, transparent);
   font-size: 0.875rem;
 }
 .detail-facts dt {
@@ -1875,7 +1890,7 @@ button.squad-row:focus-visible .squad-name {
   justify-content: space-between;
   gap: var(--astra-space-sm);
   padding: 0.6rem 1rem;
-  border: 1px dashed var(--squad, var(--astra-white)); /* squad-colour outline; dashed = not open yet */
+  border: 1px dashed var(--astra-accent); /* accent outline; dashed = not open yet */
   border-radius: 2px;
   background: transparent;
   color: var(--astra-white); /* full white: the disabled label stays readable */
@@ -1974,7 +1989,7 @@ button.squad-row:focus-visible .squad-name {
   height: 3px;
   margin-top: -1.5px;
   border-radius: 2px;
-  background: linear-gradient(90deg, transparent, var(--astra-white) 70%, var(--astra-red));
+  background: linear-gradient(90deg, transparent, var(--astra-white) 70%, var(--astra-accent));
   opacity: 0;
 }
 .finale-copy {

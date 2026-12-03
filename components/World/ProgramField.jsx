@@ -43,7 +43,7 @@ import { worldUniforms, bgMaskGLSL } from "./worldUniforms";
 const F = journey.field;
 const HALF_FOV = THREE.MathUtils.degToRad(hero.camera.fov / 2);
 const SQUARE_DOTS = ["Gaming"]; // pixel-like dots for this squad's detail
-const RED = new THREE.Color(colors.red);
+const ACCENT = new THREE.Color(colors.accent);
 const TMP = new THREE.Vector3();
 const AMBIENT_TO = new THREE.Color(); // the ambient glow's target colour this frame
 
@@ -400,7 +400,7 @@ export default function ProgramField({ count, detailCount = count }) {
       new THREE.ShaderMaterial({
         vertexShader: glowVertex,
         fragmentShader: ambientFragment,
-        uniforms: { uColor: { value: new THREE.Color(colors.red) }, uAlpha: { value: 0 } },
+        uniforms: { uColor: { value: new THREE.Color(colors.accent) }, uAlpha: { value: 0 } },
         transparent: true,
         depthWrite: false,
         depthTest: false,
@@ -419,7 +419,7 @@ export default function ProgramField({ count, detailCount = count }) {
       new THREE.ShaderMaterial({
         vertexShader: glowVertex,
         fragmentShader: glowFragment,
-        uniforms: { uColor: { value: new THREE.Color(colors.red) }, uAlpha: { value: 0 } },
+        uniforms: { uColor: { value: new THREE.Color(colors.accent) }, uAlpha: { value: 0 } },
         transparent: true,
         depthWrite: false,
         depthTest: false,
@@ -472,9 +472,9 @@ export default function ProgramField({ count, detailCount = count }) {
 
           uSquare: { value: 0 },
           uGlow: { value: 0 },
-          uLight: { value: new THREE.Color(colors.white) },
+          uLight: { value: new THREE.Color(colors.shapeDot) },
           uDark: { value: new THREE.Color(colors.black) },
-          uAccent: { value: RED.clone() },
+          uAccent: { value: ACCENT.clone() },
         },
         transparent: true,
         depthWrite: false,
@@ -751,7 +751,7 @@ export default function ProgramField({ count, detailCount = count }) {
           amb.position.set(next.frame.cx, next.frame.cy, -0.3);
           amb.scale.setScalar(next.frame.halfW * AG.scale);
           I.squad = sq; // the ambient colour eases toward this squad (below)
-          if (!I.ambientLit) amb.material.uniforms.uColor.value.set(squadAccent(sq)); // first row: no fade from red
+          if (!I.ambientLit) amb.material.uniforms.uColor.value.set(squadAccent(sq)); // first row: no fade from the accent
           I.ambientLit = true;
         }
         mode.current = "index";
@@ -820,7 +820,7 @@ export default function ProgramField({ count, detailCount = count }) {
       // or a soft round cloud when there is nothing on screen (a reload / jump into the finale).
       let shape = null;
       let alpha0 = 0;
-      Fz.accent.copy(RED);
+      Fz.accent.copy(ACCENT);
       if (mode.current === "index" && I.to && I.alpha > 0.01) {
         shape = currentPoints({ from: I.from, to: I.to, stagger: F.stagger }, data.seed, nDetail, Math.min(1, (now - I.start) / MI.form));
         const dy = -indexState.offsetY * wpp; // the index plane followed its box; bake that in
@@ -880,7 +880,7 @@ export default function ProgramField({ count, detailCount = count }) {
     u.uSize.value = F.size + (FIN.size - F.size) * e;
     u.uGlow.value = DET.halo * (1 - e) * (Fz.fromShape ? 1 : 0);
     u.uAccentShare.value = Fz.fromShape ? DET.accentShare + (FIN.redShare - DET.accentShare) * e : FIN.redShare;
-    u.uAccent.value.copy(Fz.accent).lerp(RED, e);
+    u.uAccent.value.copy(Fz.accent).lerp(ACCENT, e);
     // Formed: a very slow, faint breathing.
     const breath = t >= 1 ? 0.93 + 0.07 * Math.sin(now * 1.6) : 1;
     u.uAlpha.value = Fz.alpha * breath;

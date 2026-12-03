@@ -14,7 +14,7 @@ from pathlib import Path
 from PIL import Image, ImageFilter
 
 ROOT = Path(__file__).resolve().parent.parent
-BLACK = (10, 10, 10, 255)  # #0A0A0A, same as lib/theme.js
+BLACK = (6, 16, 11, 255)  # #06100B, same as colors.black in lib/theme.js
 
 src = Image.open(ROOT / "public/brand/astra-logo-white.png").convert("RGBA")
 logo = src.crop(src.getchannel("A").getbbox())  # trim the empty margins

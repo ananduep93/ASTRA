@@ -195,7 +195,7 @@ export default function HeroParticles({ count }) {
           uScatterAlpha: { value: hero.scatter.letterAlpha },
           uLight: { value: WHITE },
           uDark: { value: BLACK },
-          uRedColor: { value: new THREE.Color(colors.red) },
+          uRedColor: { value: new THREE.Color(colors.accent) },
           uRedMix: { value: 0 },
           uAlpha: { value: 0 },
         },

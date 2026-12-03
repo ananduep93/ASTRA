@@ -106,10 +106,10 @@ function tiltFor(W, H) {
 
 /**
  * The scrollbar gutter (html scrollbar-gutter: stable keeps it while scroll is locked) shows the
- * html background: off-white while the menu is up, so no black strip at the edge.
+ * html background: the menu panel colour while the menu is up, so no black strip at the edge.
  */
 function gutter(on) {
-  document.documentElement.style.backgroundColor = on ? "var(--astra-white)" : "";
+  document.documentElement.style.backgroundColor = on ? "var(--astra-panel)" : "";
 }
 
 /** Which item is "where you are" right now. */

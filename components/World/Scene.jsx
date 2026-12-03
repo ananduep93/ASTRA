@@ -129,7 +129,7 @@ function Backdrop() {
       new THREE.ShaderMaterial({
         vertexShader: backdropVertex,
         fragmentShader: backdropFragment,
-        uniforms: { ...worldUniforms, uBlack: { value: BLACK }, uWhite: { value: WHITE }, uRed: { value: new THREE.Color(colors.red) } },
+        uniforms: { ...worldUniforms, uBlack: { value: BLACK }, uWhite: { value: WHITE }, uRed: { value: new THREE.Color(colors.accent) } },
         depthTest: false,
         depthWrite: false,
       }),
