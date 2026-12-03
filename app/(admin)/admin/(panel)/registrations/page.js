@@ -1,0 +1,221 @@
+// Registrations: search, filters, sorting, server-side pagination, a detail panel (?id=) with team,
+// payment history, notes and actions. Bulk: check in the selected rows; export the current filters.
+import { Fragment, Suspense } from "react";
+import Link from "next/link";
+import { requireAdmin, canWrite, inScope } from "@/lib/server/auth";
+import { readFilters, registrationsQuery, STATUSES, PAGE_SIZE } from "@/lib/server/adminQueries";
+import { setStatus, editContact, saveNotes, checkIn } from "../../actions";
+import { Gate, Loading, Notice, Empty, Badge, fmtDate, fmtMoney, hrefWith, one, statusText } from "@/components/AdminUI";
+import ConfirmButton from "@/components/AdminConfirm";
+
+export const metadata = { title: "Registrations" };
+
+export default function Page({ searchParams }) {
+  return (
+    <Suspense fallback={<Loading />}>
+      <List searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+async function List({ searchParams }) {
+  const sp = await searchParams;
+  const a = await requireAdmin();
+  if (a.state !== "ok") return <Gate state={a.state === "anon" ? "denied" : a.state} />;
+  const c = a.db();
+  const f = readFilters(sp);
+  let pq = c.from("programs").select("id, slug, name").order("name");
+  if (a.scope) pq = pq.in("id", a.scope);
+  const { data: programs } = await pq;
+  const { data: rows, count, error } = await registrationsQuery(c, a, f, programs ?? []);
+  if (error || !programs) return <Gate state="unavailable" />;
+
+  const id = one(sp.id);
+  const here = hrefWith("/admin/registrations", sp, {});
+  const pages = Math.max(1, Math.ceil((count ?? 0) / PAGE_SIZE));
+  const sortLink = (key, label) => (
+    <Link href={hrefWith("/admin/registrations", sp, { sort: key, dir: f.sort === key && f.dir === "desc" ? "asc" : "desc", page: 1 })}>
+      {label}{f.sort === key ? (f.dir === "desc" ? " ↓" : " ↑") : ""}
+    </Link>
+  );
+  const exportHref = hrefWith("/admin/export", sp, { id: null, page: null });
+  const write = canWrite(a);
+
+  return (
+    <>
+      <div className="adm-head">
+        <h1 className="adm-h1">Registrations</h1>
+        <p className="adm-sub">{count ?? 0} found</p>
+      </div>
+      <Notice sp={sp} />
+      <form className="adm-card adm-form" method="get" role="search" style={{ marginBottom: "1rem" }}>
+        <div className="adm-row">
+          <label className="adm-field">Search<input name="q" defaultValue={f.q} placeholder="Reference, name, phone, email, college" maxLength={60} /></label>
+          <label className="adm-field">Program
+            <select name="program" defaultValue={f.program}>
+              <option value="">All</option>
+              {programs.map((p) => <option key={p.id} value={p.slug}>{p.name}</option>)}
+            </select>
+          </label>
+          <label className="adm-field">Status
+            <select name="status" defaultValue={f.status}>
+              <option value="">All</option>
+              {STATUSES.map((s) => <option key={s} value={s}>{statusText(s)}</option>)}
+            </select>
+          </label>
+          <label className="adm-field">College<input name="college" defaultValue={f.college} maxLength={80} /></label>
+          <label className="adm-field">From<input type="date" name="from" defaultValue={f.from} /></label>
+          <label className="adm-field">To<input type="date" name="to" defaultValue={f.to} /></label>
+        </div>
+        <div className="adm-actions">
+          <button className="adm-btn" type="submit">Apply</button>
+          <Link className="adm-btn adm-btn--ghost" href="/admin/registrations">Clear</Link>
+          {write && <a className="adm-btn adm-btn--ghost" href={exportHref}>Export CSV (these filters)</a>}
+        </div>
+      </form>
+
+      {!rows.length ? (
+        <Empty>No registrations match. {f.q || f.status || f.program || f.college ? "Try clearing the filters." : "They appear here once people register."}</Empty>
+      ) : (
+        <div className="adm-split">
+          <form action={checkIn}>
+            <input type="hidden" name="next" value={here} />
+            <div className="adm-scroll">
+              <table className="adm-table">
+                <thead>
+                  <tr>
+                    <th><span className="sr-only">Select</span></th>
+                    <th>{sortLink("reference", "Reference")}</th>
+                    <th>{sortLink("name", "Name")}</th>
+                    <th>Program</th>
+                    <th>{sortLink("status", "Status")}</th>
+                    <th>{sortLink("college", "College")}</th>
+                    <th>{sortLink("created", "Created")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((r) => (
+                    <tr key={r.id} aria-current={r.id === id ? "true" : undefined}>
+                      <td>
+                        <input type="checkbox" name="registration_id" value={r.id} aria-label={`Select ${r.reference}`} disabled={!write || r.status !== "confirmed" || !!r.checked_in_at} />
+                      </td>
+                      <td><Link className="adm-mono" href={hrefWith("/admin/registrations", sp, { id: r.id })}>{r.reference}</Link></td>
+                      <td>{r.contact_name}<br /><span className="adm-sub">{r.phone}</span></td>
+                      <td>{r.programs?.name}</td>
+                      <td><Badge status={r.status} />{r.checked_in_at ? " ✓ in" : ""}</td>
+                      <td>{r.college_name}</td>
+                      <td>{fmtDate(r.created_at)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="adm-pager">
+              {write ? <button className="adm-btn adm-btn--ghost" type="submit">Check in selected</button> : <span />}
+              <span className="adm-actions">
+                {f.page > 1 && <Link className="adm-btn adm-btn--ghost" href={hrefWith("/admin/registrations", sp, { page: f.page - 1 })}>← Previous</Link>}
+                <span className="adm-sub">Page {f.page} of {pages}</span>
+                {f.page < pages && <Link className="adm-btn adm-btn--ghost" href={hrefWith("/admin/registrations", sp, { page: f.page + 1 })}>Next →</Link>}
+              </span>
+            </div>
+          </form>
+          {id ? <Detail a={a} id={id} here={here} closeHref={hrefWith("/admin/registrations", sp, { id: null })} /> : <section className="adm-card"><p className="adm-sub">Open a registration to see everything about it.</p></section>}
+        </div>
+      )}
+    </>
+  );
+}
+
+async function Detail({ a, id, here, closeHref }) {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+  const { data: r } = await a
+    .db()
+    .from("registrations")
+    .select("*, programs(name, slug), registration_members(position, name, phone), payments(id, utr, amount_paise, status, reject_reason, created_at, verified_at)")
+    .eq("id", id)
+    .maybeSingle();
+  if (!r || !inScope(a, r.program_id)) return <section className="adm-card"><p>Not found, or not one of your programs.</p></section>;
+  const write = canWrite(a);
+  const extra = Object.entries(r.extra ?? {});
+  const pays = [...(r.payments ?? [])].sort((x, y) => y.created_at.localeCompare(x.created_at));
+  const members = [...(r.registration_members ?? [])].sort((x, y) => x.position - y.position);
+
+  return (
+    <section className="adm-card" aria-labelledby="reg-h">
+      <div className="adm-head" style={{ marginBottom: "0.5rem" }}>
+        <h2 id="reg-h" className="adm-h2 adm-mono" style={{ marginTop: 0, fontSize: "1.2rem" }}>{r.reference}</h2>
+        <Link href={closeHref} aria-label="Close details">Close</Link>
+      </div>
+      <dl className="adm-dl">
+        <dt>Status</dt><dd><Badge status={r.status} />{r.status_reason ? ` · ${r.status_reason}` : ""}</dd>
+        <dt>Program</dt><dd>{r.programs?.name}</dd>
+        <dt>Amount</dt><dd>{fmtMoney(r.amount_paise)}</dd>
+        <dt>Created</dt><dd>{fmtDate(r.created_at)}</dd>
+        <dt>Checked in</dt><dd>{r.checked_in_at ? fmtDate(r.checked_in_at) : "No"}</dd>
+        {r.team_name && (<><dt>Team</dt><dd>{r.team_name}</dd></>)}
+        {extra.map(([k, v]) => (<Fragment key={k}><dt>{k.replace(/_/g, " ")}</dt><dd>{String(v)}</dd></Fragment>))}
+      </dl>
+      {members.length > 0 && (
+        <>
+          <h3 className="adm-h2">Team members</h3>
+          <ol style={{ paddingLeft: "1.25rem" }}>
+            <li>{r.contact_name} (contact)</li>
+            {members.map((m) => <li key={m.position}>{m.name}{m.phone ? ` · ${m.phone}` : ""}</li>)}
+          </ol>
+        </>
+      )}
+      <h3 className="adm-h2">Payments</h3>
+      {pays.length ? (
+        <ul style={{ paddingLeft: "1.25rem" }}>
+          {pays.map((p) => (
+            <li key={p.id}>
+              <span className="adm-mono">{p.utr}</span> · {fmtMoney(p.amount_paise)} · {p.status} · {fmtDate(p.created_at)}
+              {p.reject_reason ? ` · ${p.reject_reason}` : ""}
+              {p.status === "submitted" && <> · <Link href={`/admin/payments?id=${p.id}`}>review</Link></>}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="adm-sub">No payment submitted.</p>
+      )}
+
+      <h3 className="adm-h2">Contact</h3>
+      <form action={editContact} className="adm-form">
+        <input type="hidden" name="registration_id" value={r.id} />
+        <input type="hidden" name="next" value={here} />
+        <label className="adm-field">Name<input name="contact_name" defaultValue={r.contact_name} required minLength={2} maxLength={80} disabled={!write} /></label>
+        <label className="adm-field">Phone<input name="phone" type="tel" defaultValue={r.phone} required maxLength={20} disabled={!write} /></label>
+        <label className="adm-field">Email<input name="email" type="email" defaultValue={r.email} required maxLength={254} disabled={!write} /></label>
+        <label className="adm-field">College<input name="college_name" defaultValue={r.college_name} required minLength={2} maxLength={160} disabled={!write} /></label>
+        {write && <div className="adm-actions"><ConfirmButton className="adm-btn adm-btn--ghost" message="Save the new contact details? (audited)">Save contact</ConfirmButton></div>}
+      </form>
+
+      <h3 className="adm-h2">Admin notes</h3>
+      <form action={saveNotes} className="adm-form">
+        <input type="hidden" name="registration_id" value={r.id} />
+        <input type="hidden" name="next" value={here} />
+        <label className="adm-field"><span className="sr-only">Notes</span><textarea name="admin_notes" defaultValue={r.admin_notes ?? ""} maxLength={2000} disabled={!write} /></label>
+        {write && <div className="adm-actions"><button className="adm-btn adm-btn--ghost" type="submit">Save notes</button></div>}
+      </form>
+
+      {write && !["cancelled", "expired"].includes(r.status) && (
+        <>
+          <h3 className="adm-h2">Actions</h3>
+          <form action={setStatus} className="adm-form">
+            <input type="hidden" name="registration_id" value={r.id} />
+            <input type="hidden" name="next" value={here} />
+            <label className="adm-field">Reason (needed for reject / cancel)<input name="reason" maxLength={500} /></label>
+            <div className="adm-actions">
+              {r.status !== "confirmed" && (
+                <ConfirmButton className="adm-btn" name="status" value="confirmed" message="Confirm this registration without a verified payment (e.g. paid at the desk)?">Confirm</ConfirmButton>
+              )}
+              {r.status !== "rejected" && <ConfirmButton className="adm-btn adm-btn--danger" name="status" value="rejected" message="Reject this registration?">Reject</ConfirmButton>}
+              <ConfirmButton className="adm-btn adm-btn--danger" name="status" value="cancelled" message="Cancel this registration? The seat is freed.">Cancel</ConfirmButton>
+            </div>
+          </form>
+          <p className="adm-sub" style={{ marginTop: "0.5rem" }}>Tell the participant their reference: <strong className="adm-mono">{r.reference}</strong> (with their phone they can check /status).</p>
+        </>
+      )}
+    </section>
+  );
+}
