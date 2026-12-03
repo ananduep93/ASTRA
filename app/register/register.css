@@ -1,0 +1,347 @@
+/* /register and /admin: plain pages in the site's palette and fonts (all values from lib/theme.js
+   via the --astra-* variables). Class names start with reg- / adm- so nothing on the home page
+   is affected. Motion: one short fade per step, using the shared ease + duration. */
+
+.reg-page {
+  min-height: 100svh;
+  padding: var(--astra-space-lg) var(--astra-space-gutter) var(--astra-space-xl);
+  background: var(--astra-black);
+  color: var(--astra-white);
+}
+.reg-head,
+.reg {
+  width: 100%;
+  max-width: 44rem;
+  margin-inline: auto;
+}
+.reg-home {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--astra-white);
+  font-size: var(--astra-text-small);
+  letter-spacing: 0.08em;
+  text-decoration: none;
+  text-transform: uppercase;
+}
+.reg-home:hover {
+  color: var(--astra-accent);
+}
+.reg-eyebrow {
+  margin-top: var(--astra-space-md);
+  color: var(--astra-accent);
+  font-size: var(--astra-text-small);
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.reg-title {
+  font-size: var(--astra-text-h1);
+  line-height: var(--astra-lh-display);
+  text-transform: uppercase;
+}
+.reg {
+  display: grid;
+  gap: var(--astra-space-md);
+  margin-top: var(--astra-space-lg);
+}
+.reg-card {
+  padding: var(--astra-space-md) var(--astra-space-sm);
+  border-top: 2px solid var(--astra-accent);
+  background: var(--astra-panel);
+}
+.reg-card--quiet {
+  border-top-color: color-mix(in srgb, var(--astra-white) 25%, transparent);
+  background: transparent;
+}
+.reg-h {
+  font-size: var(--astra-text-h3);
+  text-transform: uppercase;
+}
+.reg-h:focus {
+  outline: none;
+}
+.reg-h--small {
+  font-size: var(--astra-text-lead);
+}
+.reg-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin-bottom: var(--astra-space-sm);
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  list-style: none;
+  text-transform: uppercase;
+}
+.reg-steps li {
+  opacity: 0.55;
+}
+.reg-steps li[data-state="now"] {
+  opacity: 1;
+}
+.reg-steps li[data-state="done"] span {
+  color: var(--astra-accent);
+}
+.reg-form {
+  display: grid;
+  gap: var(--astra-space-sm);
+  margin-top: var(--astra-space-sm);
+  animation: reg-in var(--astra-dur-base) var(--astra-ease-out) both;
+}
+@keyframes reg-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reg-form {
+    animation-name: reg-fade;
+  }
+  @keyframes reg-fade {
+    from {
+      opacity: 0;
+    }
+  }
+}
+.reg-note,
+.reg-hint {
+  font-size: var(--astra-text-small);
+  opacity: 0.8;
+}
+.reg-error {
+  margin-top: var(--astra-space-xs);
+  padding: 0.75rem 1rem;
+  border-left: 3px solid var(--astra-accent);
+  background: color-mix(in srgb, var(--astra-white) 6%, transparent);
+  font-size: var(--astra-text-small);
+}
+.reg-field {
+  display: grid;
+  gap: 0.35rem;
+}
+.reg-field label,
+.reg-team legend,
+.reg-squad-name,
+.reg-facts dt {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.reg-field input,
+.adm select,
+.adm input,
+.adm textarea {
+  width: 100%;
+  min-height: 48px;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid color-mix(in srgb, var(--astra-white) 35%, transparent);
+  border-radius: 2px;
+  background: var(--astra-black);
+  color: var(--astra-white);
+  font: inherit;
+  font-size: 1rem; /* 16px: phones do not zoom into the field */
+}
+.reg-field input:focus-visible,
+.adm select:focus-visible,
+.adm input:focus-visible,
+.adm textarea:focus-visible {
+  border-color: var(--astra-accent);
+  outline: 2px solid var(--astra-accent);
+  outline-offset: 1px;
+}
+.reg-field input:user-invalid {
+  border-color: var(--astra-white);
+  border-style: dashed;
+}
+.reg-programs {
+  display: grid;
+  gap: var(--astra-space-sm);
+  border: 0;
+}
+.reg-squad {
+  display: grid;
+  gap: 0.25rem;
+}
+.reg-squad-name {
+  color: var(--squad);
+}
+.reg-option {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 0.1rem 0.75rem;
+  min-height: 48px;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--astra-white) 18%, transparent);
+  cursor: pointer;
+}
+.reg-option:has(input:checked) {
+  border-color: var(--squad);
+  box-shadow: inset 3px 0 0 var(--squad);
+}
+.reg-option:has(input:focus-visible) {
+  outline: 2px solid var(--astra-white);
+  outline-offset: 2px;
+}
+.reg-option[data-disabled] {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+.reg-option input {
+  grid-row: span 2;
+  width: 1.1rem;
+  height: 1.1rem;
+  accent-color: var(--astra-accent);
+}
+.reg-option-name {
+  font-weight: 600;
+}
+.reg-option-meta {
+  font-size: var(--astra-text-small);
+  opacity: 0.8;
+}
+.reg-facts {
+  display: grid;
+  gap: 0.6rem;
+  margin-top: var(--astra-space-xs);
+}
+.reg-facts > div {
+  display: grid;
+  gap: 0.15rem;
+  padding-bottom: 0.6rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--astra-white) 14%, transparent);
+}
+.reg-facts dt {
+  opacity: 0.7;
+}
+.reg-team {
+  display: grid;
+  gap: var(--astra-space-sm);
+  padding: var(--astra-space-sm);
+  border: 1px solid color-mix(in srgb, var(--astra-white) 18%, transparent);
+}
+.reg-team legend {
+  padding: 0 0.4rem;
+}
+.reg-member {
+  display: grid;
+  gap: 0.6rem;
+  padding-top: var(--astra-space-xs);
+  border-top: 1px solid color-mix(in srgb, var(--astra-white) 12%, transparent);
+}
+.reg-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: var(--astra-space-xs);
+}
+.reg-btn {
+  display: inline-flex;
+  min-height: 48px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 1.4rem;
+  border: 1px solid var(--astra-accent);
+  border-radius: 999px;
+  background: var(--astra-accent);
+  color: var(--astra-black);
+  font: inherit;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-decoration: none;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition:
+    background-color var(--astra-dur-fast) var(--astra-ease-out),
+    color var(--astra-dur-fast) var(--astra-ease-out);
+}
+.reg-btn:hover:not(:disabled) {
+  background: var(--astra-accent-hover);
+}
+.reg-btn--ghost {
+  background: transparent;
+  color: var(--astra-white);
+  border-color: color-mix(in srgb, var(--astra-white) 45%, transparent);
+}
+.reg-btn--ghost:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--astra-white) 10%, transparent);
+}
+.reg-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+.reg-btn:focus-visible,
+.reg-link:focus-visible,
+.reg-home:focus-visible {
+  outline: 2px solid var(--astra-white);
+  outline-offset: 3px;
+}
+.reg-link {
+  justify-self: start;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--astra-white);
+  font: inherit;
+  font-size: var(--astra-text-small);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.reg-hp {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.reg-ref {
+  font-family: var(--astra-font-display);
+  font-size: var(--astra-text-h2);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  overflow-wrap: anywhere;
+}
+.reg-mono {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+  overflow-wrap: anywhere;
+}
+.reg-qr {
+  justify-self: start;
+  padding: 0.75rem;
+  background: var(--astra-white);
+}
+.reg-qr .reg-note {
+  max-width: 220px;
+  color: var(--astra-black);
+  opacity: 1;
+}
+.reg-qr img {
+  display: block;
+  width: 220px;
+  height: 220px;
+}
+
+@media (min-width: 640px) {
+  .reg-card {
+    padding: var(--astra-space-md);
+  }
+  .reg-facts > div {
+    grid-template-columns: 12rem 1fr;
+  }
+  .reg-member {
+    grid-template-columns: 1fr 1fr;
+    align-items: end;
+  }
+  .reg-form--row {
+    grid-template-columns: 1fr 1fr auto;
+    align-items: end;
+  }
+}

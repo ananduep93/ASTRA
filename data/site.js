@@ -12,9 +12,13 @@
  */
 export const TBA = "TBA";
 
-/** Registration switch. While closed (or with no URL) every Register button is disabled: "Opens soon". */
+/**
+ * Registration MASTER switch. While false every Register button is disabled ("Opens soon")
+ * and /register only offers the status check. Each program must ALSO be opened in the
+ * database (programs.registration_open), which needs its fee and team size confirmed.
+ */
 export const REGISTRATION_OPEN = false;
-export const REGISTRATION_URL = ""; // e.g. the real form link, once it exists
+export const REGISTRATION_URL = "/register"; // our own form (app/register). Still off until REGISTRATION_OPEN = true.
 
 /** True when Register should be a real, working link. */
 export const registrationLive = () => REGISTRATION_OPEN && REGISTRATION_URL.trim() !== "";

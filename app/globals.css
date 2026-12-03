@@ -1899,6 +1899,12 @@ button.squad-row:focus-visible .squad-name {
   text-transform: uppercase;
   cursor: not-allowed;
 }
+/* Open (data/site.js REGISTRATION_OPEN + the program open in the database): a real link. */
+a.detail-register {
+  border-style: solid;
+  cursor: pointer;
+  text-decoration: none;
+}
 .detail-register span {
   font-size: 0.875rem;
   letter-spacing: 0.06em;

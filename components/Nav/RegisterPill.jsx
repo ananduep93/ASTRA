@@ -5,7 +5,7 @@
  *  - REGISTRATION_OPEN false (or no URL): a disabled pill, "Opens soon"
  *    (aria-disabled, still focusable so screen readers find it, does nothing)
  *  - open with a URL: a real link to the form
- * No backend here. `variant` picks the size: "nav" (small, fixed bar) or "block" (footer).
+ * The page at /register talks to Supabase. `variant` picks the size: "nav" (small, fixed bar) or "block" (footer).
  */
 import { site, registrationLive, REGISTRATION_URL } from "@/data/site";
 
@@ -13,7 +13,13 @@ export default function RegisterPill({ variant = "nav", className = "" }) {
   const cls = `reg-pill reg-pill--${variant} ${className}`.trim();
   if (registrationLive()) {
     return (
-      <a className={cls} href={REGISTRATION_URL} target="_blank" rel="noopener noreferrer" data-live="true">
+      // "/register" (our own page) opens in the same tab; an outside form link in a new tab.
+      <a
+        className={cls}
+        href={REGISTRATION_URL}
+        {...(REGISTRATION_URL.startsWith("/") ? {} : { target: "_blank", rel: "noopener noreferrer" })}
+        data-live="true"
+      >
         <span className="reg-dot" aria-hidden="true" />
         <span className="reg-k">{site.register.label}</span>
       </a>

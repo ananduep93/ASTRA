@@ -50,6 +50,8 @@ import { toProgress, programsScrollY, HERO_END } from "@/lib/journey";
 import { overlayUi, indexState, CARDS_HASH } from "@/lib/missionIndex";
 import Emblem from "@/components/Story/Emblem";
 import ShapeArt from "./ShapeArt";
+import { useLivePrograms } from "@/lib/livePrograms";
+import { registrationLive } from "@/data/site";
 
 if (typeof window !== "undefined") gsap.registerPlugin(SplitText);
 
@@ -164,6 +166,8 @@ export default function ProgramDetail() {
   const artRect = useRef(null); // the detail's art area, measured once per open
 
   const program = programs.find((p) => p.id === view.id);
+  // Live fee / open state from Supabase (stays "TBA" until confirmed; static list if offline).
+  const { programs: livePrograms } = useLivePrograms();
   // While closed the panel keeps a program rendered (hidden): the last one shown, or the
   // first, rendered once the page is idle. Opening then only updates text, instead of
   // mounting the whole panel in the tap's frame.
@@ -644,13 +648,19 @@ export default function ProgramDetail() {
               {COPY.fields.map((f) => (
                 <div key={f.key}>
                   <dt>{f.label}</dt>
-                  <dd>{shown[f.key]}</dd>
+                  <dd>{(livePrograms.find((p) => p.id === shown.id) ?? shown)[f.key]}</dd>
                 </div>
               ))}
             </dl>
-            <button type="button" className="detail-register" disabled aria-disabled="true">
-              {COPY.register} <span>{COPY.registerSoon}</span>
-            </button>
+            {registrationLive() && livePrograms.find((p) => p.id === shown.id)?.open ? (
+              <a className="detail-register" href={`/register?program=${shown.id}`}>
+                {COPY.register}
+              </a>
+            ) : (
+              <button type="button" className="detail-register" disabled aria-disabled="true">
+                {COPY.register} <span>{COPY.registerSoon}</span>
+              </button>
+            )}
           </div>
           {view.list.length > 1 && (
             <div className="detail-nav">
