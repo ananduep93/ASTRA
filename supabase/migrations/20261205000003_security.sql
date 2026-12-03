@@ -40,6 +40,15 @@ begin
   end loop;
 end $$;
 
+-- New Supabase projects ship a helper, public.rls_auto_enable() (SECURITY DEFINER), that the API
+-- roles could call over /rest/v1/rpc. Nobody needs to call it by hand: close it (advisor 0028/0029).
+do $$
+begin
+  if to_regprocedure('public.rls_auto_enable()') is not null then
+    revoke execute on function public.rls_auto_enable() from public, anon, authenticated;
+  end if;
+end $$;
+
 -- Private bucket for payment screenshots (server uploads, admins see 2-minute signed URLs).
 do $$
 begin
