@@ -20,7 +20,8 @@ const QR_SRC = "/payments/upi-qr.png";
 export const PHONE_PATTERN = String.raw`(\+?91|0)?[\s\-]*[6-9]([\s\-]*[0-9]){9}\s*`;
 const DRAFT = (slug) => `astra27-draft:${slug}`;
 const PENDING = "astra27-pending";
-const FIELD_OF = { invalid_phone: "phone", invalid_email: "email", invalid_name: "contact_name", invalid_college: "college_name", invalid_course: "course_year" };
+const FIELD_OF = { invalid_phone: "phone", invalid_email: "email", invalid_name: "student_name", invalid_college: "college_name", invalid_student_id: "student_id", invalid_course: "course" };
+const DRAFT_KEYS = ["student_name", "college_name", "student_id", "course", "year", "team_name"]; // never phone / email
 
 const read = (k) => {
   try {
@@ -196,8 +197,13 @@ function DetailsForm({ program, onBack, onDone, onError }) {
   const maxExtra = program.isTeam ? Math.max(0, program.maxTeam - 1) : 0;
   const [form, setForm] = useState(() => {
     const d = read(DRAFT(program.id)) ?? {};
-    const members = Array.from({ length: Math.max(minExtra, Math.min(maxExtra, d.members?.length ?? 0)) }, (_, i) => ({ name: d.members?.[i]?.name ?? "", phone: "" }));
-    return { contact_name: d.contact_name ?? "", phone: "", email: "", college_name: d.college_name ?? "", course_year: d.course_year ?? "", team_name: d.team_name ?? "", extra: d.extra ?? {}, members, website: "" };
+    const members = Array.from({ length: Math.max(minExtra, Math.min(maxExtra, d.members?.length ?? 0)) }, (_, i) => ({
+      name: d.members?.[i]?.name ?? "",
+      phone: "",
+      student_id: d.members?.[i]?.student_id ?? "",
+    }));
+    const base = Object.fromEntries(DRAFT_KEYS.map((k) => [k, d[k] ?? ""]));
+    return { ...base, phone: "", email: "", extra: d.extra ?? {}, members, website: "" };
   });
   const [bad, setBad] = useState(null); // field key with a server error
   const [busy, setBusy] = useState(false);
@@ -206,8 +212,9 @@ function DetailsForm({ program, onBack, onDone, onError }) {
   // Non-sensitive answers survive a refresh (never phone / email).
   useEffect(() => {
     write(DRAFT(program.id), {
-      contact_name: form.contact_name, college_name: form.college_name, course_year: form.course_year,
-      team_name: form.team_name, extra: form.extra, members: form.members.map((m) => ({ name: m.name })),
+      ...Object.fromEntries(DRAFT_KEYS.map((k) => [k, form[k]])),
+      extra: form.extra,
+      members: form.members.map((m) => ({ name: m.name, student_id: m.student_id })),
     });
   }, [form, program.id]);
 
@@ -222,13 +229,15 @@ function DetailsForm({ program, onBack, onDone, onError }) {
     const res = await post("/api/register", {
       idempotency_key: idemKey,
       program_slug: program.id,
-      contact_name: form.contact_name,
+      student_name: form.student_name,
       phone: form.phone,
       email: form.email,
       college_name: form.college_name,
-      course_year: form.course_year,
+      student_id: form.student_id,
+      course: form.course,
+      year: form.year,
       team_name: form.team_name,
-      members: form.members,
+      team_members: form.members,
       extra: form.extra,
       website: form.website,
     });
@@ -302,6 +311,7 @@ function DetailsForm({ program, onBack, onDone, onError }) {
             <div className="reg-member" key={i}>
               <Field label={COPY.memberName(i + 2)} value={m.name} onChange={setMember(i, "name")} required minLength={2} maxLength={80} />
               <Field label={COPY.memberPhone(i + 2)} value={m.phone} onChange={setMember(i, "phone")} type="tel" inputMode="tel" pattern={PHONE_PATTERN} maxLength={20} />
+              <Field label={COPY.memberId(i + 2)} value={m.student_id} onChange={setMember(i, "student_id")} maxLength={40} autoComplete="off" />
               {form.members.length > minExtra && (
                 <button type="button" className="reg-link" onClick={() => setForm((f) => ({ ...f, members: f.members.filter((_, j) => j !== i) }))}>
                   {COPY.removeMember(i + 2)}
@@ -310,7 +320,7 @@ function DetailsForm({ program, onBack, onDone, onError }) {
             </div>
           ))}
           {form.members.length < maxExtra && (
-            <button type="button" className="reg-link" onClick={() => setForm((f) => ({ ...f, members: [...f.members, { name: "", phone: "" }] }))}>
+            <button type="button" className="reg-link" onClick={() => setForm((f) => ({ ...f, members: [...f.members, { name: "", phone: "", student_id: "" }] }))}>
               {COPY.addMember}
             </button>
           )}
@@ -336,6 +346,8 @@ function DetailsForm({ program, onBack, onDone, onError }) {
 function PayStep({ pending, onDone, onRestart, setError }) {
   const [left, setLeft] = useState(null);
   const [utr, setUtr] = useState("");
+  const [payerUpi, setPayerUpi] = useState("");
+  const [payerName, setPayerName] = useState("");
   const [phone, setPhone] = useState(pending.phone ?? "");
   const [busy, setBusy] = useState(false);
   const [qrMissing, setQrMissing] = useState(false);
@@ -380,6 +392,8 @@ function PayStep({ pending, onDone, onRestart, setError }) {
     fd.set("reference", pending.reference);
     fd.set("phone", phone);
     fd.set("utr", utr);
+    fd.set("payer_upi_id", payerUpi);
+    fd.set("payer_name", payerName);
     const f = file.current?.files?.[0];
     if (f) fd.set("screenshot", f);
     const res = await post("/api/register/payment", fd);
@@ -420,6 +434,8 @@ function PayStep({ pending, onDone, onRestart, setError }) {
         <Field label={COPY.phoneAgain} value={phone} onChange={(e) => setPhone(e.target.value)} type="tel" inputMode="tel" autoComplete="tel-national" required pattern={PHONE_PATTERN} maxLength={20} />
       )}
       <Field label={COPY.utr} value={utr} onChange={(e) => setUtr(e.target.value)} required autoComplete="off" pattern="[A-Za-z0-9\s]{8,40}" hint={COPY.utrHint} />
+      <Field label={COPY.payerUpi} value={payerUpi} onChange={(e) => setPayerUpi(e.target.value)} required autoComplete="off" inputMode="email" maxLength={95} placeholder="name@okaxis" hint={COPY.payerHint} />
+      <Field label={COPY.payerName} value={payerName} onChange={(e) => setPayerName(e.target.value)} required minLength={2} maxLength={80} autoComplete="off" />
       <FileField label={COPY.screenshot} hint={COPY.screenshotHint} inputRef={file} />
       <div className="reg-actions">
         <button type="submit" className="reg-btn" disabled={busy}>{busy ? COPY.working : COPY.submitUtr}</button>

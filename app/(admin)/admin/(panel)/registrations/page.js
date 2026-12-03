@@ -24,10 +24,10 @@ async function List({ searchParams }) {
   if (a.state !== "ok") return <Gate state={a.state === "anon" ? "denied" : a.state} />;
   const c = a.db();
   const f = readFilters(sp);
-  let pq = c.from("programs").select("id, slug, name").order("name");
+  let pq = c.from("programs").select("slug, name").order("name");
   if (a.scope) pq = pq.in("id", a.scope);
   const { data: programs } = await pq;
-  const { data: rows, count, error } = await registrationsQuery(c, a, f, programs ?? []);
+  const { data: rows, count, error } = await registrationsQuery(c, a, f);
   if (error || !programs) return <Gate state="unavailable" />;
 
   const id = one(sp.id);
@@ -54,7 +54,7 @@ async function List({ searchParams }) {
           <label className="adm-field">Program
             <select name="program" defaultValue={f.program}>
               <option value="">All</option>
-              {programs.map((p) => <option key={p.id} value={p.slug}>{p.name}</option>)}
+              {programs.map((p) => <option key={p.slug} value={p.slug}>{p.name}</option>)}
             </select>
           </label>
           <label className="adm-field">Status
@@ -100,8 +100,8 @@ async function List({ searchParams }) {
                         <input type="checkbox" name="registration_id" value={r.id} aria-label={`Select ${r.reference}`} disabled={!write || r.status !== "confirmed" || !!r.checked_in_at} />
                       </td>
                       <td><Link className="adm-mono" href={hrefWith("/admin/registrations", sp, { id: r.id })}>{r.reference}</Link></td>
-                      <td>{r.contact_name}<br /><span className="adm-sub">{r.phone}</span></td>
-                      <td>{r.programs?.name}</td>
+                      <td>{r.student_name}<br /><span className="adm-sub">{r.phone}</span></td>
+                      <td>{r.program_name}</td>
                       <td><Badge status={r.status} />{r.checked_in_at ? " ✓ in" : ""}</td>
                       <td>{r.college_name}</td>
                       <td>{fmtDate(r.created_at)}</td>
@@ -131,14 +131,13 @@ async function Detail({ a, id, here, closeHref }) {
   const { data: r } = await a
     .db()
     .from("registrations")
-    .select("*, programs(name, slug), registration_members(position, name, phone), payments(id, utr, amount_paise, status, reject_reason, created_at, verified_at)")
+    .select("*")
     .eq("id", id)
     .maybeSingle();
-  if (!r || !inScope(a, r.program_id)) return <section className="adm-card"><p>Not found, or not one of your programs.</p></section>;
+  if (!r || !inScope(a, r.program_slug)) return <section className="adm-card"><p>Not found, or not one of your programs.</p></section>;
   const write = canWrite(a);
   const extra = Object.entries(r.extra ?? {});
-  const pays = [...(r.payments ?? [])].sort((x, y) => y.created_at.localeCompare(x.created_at));
-  const members = [...(r.registration_members ?? [])].sort((x, y) => x.position - y.position);
+  const members = Array.isArray(r.team_members) ? r.team_members : [];
 
   return (
     <section className="adm-card" aria-labelledby="reg-h">
@@ -147,10 +146,14 @@ async function Detail({ a, id, here, closeHref }) {
         <Link href={closeHref} aria-label="Close details">Close</Link>
       </div>
       <dl className="adm-dl">
-        <dt>Status</dt><dd><Badge status={r.status} />{r.status_reason ? ` · ${r.status_reason}` : ""}</dd>
-        <dt>Program</dt><dd>{r.programs?.name}</dd>
+        <dt>Status</dt><dd><Badge status={r.status} />{r.reject_reason ? ` · ${r.reject_reason}` : ""}</dd>
+        <dt>Program</dt><dd>{r.program_name}</dd>
+        <dt>Student</dt><dd>{r.student_name}</dd>
+        <dt>College ID</dt><dd>{r.student_id}</dd>
+        <dt>Course / year</dt><dd>{r.course} · {r.year}</dd>
         <dt>Amount</dt><dd>{fmtMoney(r.amount_paise)}</dd>
         <dt>Created</dt><dd>{fmtDate(r.created_at)}</dd>
+        {r.status === "held" && (<><dt>Held until</dt><dd>{fmtDate(r.held_until)}</dd></>)}
         <dt>Checked in</dt><dd>{r.checked_in_at ? fmtDate(r.checked_in_at) : "No"}</dd>
         {r.team_name && (<><dt>Team</dt><dd>{r.team_name}</dd></>)}
         {extra.map(([k, v]) => (<Fragment key={k}><dt>{k.replace(/_/g, " ")}</dt><dd>{String(v)}</dd></Fragment>))}
@@ -159,22 +162,22 @@ async function Detail({ a, id, here, closeHref }) {
         <>
           <h3 className="adm-h2">Team members</h3>
           <ol style={{ paddingLeft: "1.25rem" }}>
-            <li>{r.contact_name} (contact)</li>
-            {members.map((m) => <li key={m.position}>{m.name}{m.phone ? ` · ${m.phone}` : ""}</li>)}
+            <li>{r.student_name} (contact)</li>
+            {members.map((m, i) => <li key={i}>{m.name}{m.phone ? ` · ${m.phone}` : ""}{m.student_id ? ` · ID ${m.student_id}` : ""}</li>)}
           </ol>
         </>
       )}
-      <h3 className="adm-h2">Payments</h3>
-      {pays.length ? (
-        <ul style={{ paddingLeft: "1.25rem" }}>
-          {pays.map((p) => (
-            <li key={p.id}>
-              <span className="adm-mono">{p.utr}</span> · {fmtMoney(p.amount_paise)} · {p.status} · {fmtDate(p.created_at)}
-              {p.reject_reason ? ` · ${p.reject_reason}` : ""}
-              {p.status === "submitted" && <> · <Link href={`/admin/payments?id=${p.id}`}>review</Link></>}
-            </li>
-          ))}
-        </ul>
+      <h3 className="adm-h2">Payment</h3>
+      {r.utr ? (
+        <dl className="adm-dl">
+          <dt>Method</dt><dd>{r.payment_method === "upi_qr" ? "UPI QR" : r.payment_method}</dd>
+          <dt>UTR</dt><dd className="adm-mono">{r.utr}</dd>
+          <dt>Paid from</dt><dd className="adm-mono">{r.payer_upi_id}</dd>
+          <dt>Payer name</dt><dd>{r.payer_name}</dd>
+          <dt>Submitted</dt><dd>{fmtDate(r.paid_at)}</dd>
+          {r.verified_at && (<><dt>Verified</dt><dd>{fmtDate(r.verified_at)}</dd></>)}
+          {r.status === "payment_submitted" && (<><dt /><dd><Link href={`/admin/payments?id=${r.id}`}>Review this payment</Link></dd></>)}
+        </dl>
       ) : (
         <p className="adm-sub">No payment submitted.</p>
       )}
@@ -183,10 +186,13 @@ async function Detail({ a, id, here, closeHref }) {
       <form action={editContact} className="adm-form">
         <input type="hidden" name="registration_id" value={r.id} />
         <input type="hidden" name="next" value={here} />
-        <label className="adm-field">Name<input name="contact_name" defaultValue={r.contact_name} required minLength={2} maxLength={80} disabled={!write} /></label>
+        <label className="adm-field">Student name<input name="student_name" defaultValue={r.student_name} required minLength={2} maxLength={80} disabled={!write} /></label>
         <label className="adm-field">Phone<input name="phone" type="tel" defaultValue={r.phone} required maxLength={20} disabled={!write} /></label>
         <label className="adm-field">Email<input name="email" type="email" defaultValue={r.email} required maxLength={254} disabled={!write} /></label>
         <label className="adm-field">College<input name="college_name" defaultValue={r.college_name} required minLength={2} maxLength={160} disabled={!write} /></label>
+        <label className="adm-field">College ID / roll no.<input name="student_id" defaultValue={r.student_id} required maxLength={40} disabled={!write} /></label>
+        <label className="adm-field">Course<input name="course" defaultValue={r.course} required maxLength={60} disabled={!write} /></label>
+        <label className="adm-field">Year<input name="year" defaultValue={r.year} required maxLength={20} disabled={!write} /></label>
         {write && <div className="adm-actions"><ConfirmButton className="adm-btn adm-btn--ghost" message="Save the new contact details? (audited)">Save contact</ConfirmButton></div>}
       </form>
 

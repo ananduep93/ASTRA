@@ -24,7 +24,7 @@ async function Colleges({ searchParams }) {
   const a = await requireAdmin();
   if (a.state !== "ok") return <Gate state={a.state === "anon" ? "denied" : a.state} />;
   let q = a.db().from("registrations").select("college_name").limit(10000);
-  if (a.scope) q = q.in("program_id", a.scope);
+  if (a.scope) q = q.in("program_slug", a.scope);
   const { data, error } = await q;
   if (error) return <Gate state="unavailable" />;
   const counts = new Map();

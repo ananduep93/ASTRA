@@ -20,7 +20,7 @@ async function Dashboard({ searchParams }) {
   const a = await requireAdmin();
   if (a.state === "anon") return <Gate state="denied" />;
   if (a.state !== "ok") return <Gate state={a.state} />;
-  const d = await rpc(a.db(), "admin_dashboard", { p_program_ids: a.scope });
+  const d = await rpc(a.db(), "admin_dashboard", { p_slugs: a.scope });
   if (!d?.totals) return <Gate state="unavailable" />;
   const t = d.totals;
   const maxDay = Math.max(1, ...d.per_day.map((x) => x.count));
@@ -66,7 +66,7 @@ async function Dashboard({ searchParams }) {
           </thead>
           <tbody>
             {d.programs.map((p) => (
-              <tr key={p.id}>
+              <tr key={p.slug}>
                 <td><Link href={`/admin/programs?slug=${p.slug}`}>{p.name}</Link></td>
                 <td>{p.open ? "Yes" : "No"}</td>
                 <td>{p.capacity ?? "Unlimited"}</td>

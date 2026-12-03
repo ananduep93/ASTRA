@@ -25,14 +25,14 @@ async function CheckIn({ searchParams }) {
   const digits = raw.replace(/\D/g, "").slice(-10);
   let rows = [];
   if (raw) {
-    let q = c.from("registrations").select("id, reference, status, contact_name, phone, team_name, checked_in_at, program_id, programs(name)").limit(20);
+    let q = c.from("registrations").select("id, reference, status, student_name, phone, team_name, checked_in_at, program_slug, program_name").limit(20);
     q = /^AST27-/.test(ref) || /[A-Z]/.test(ref) ? q.ilike("reference", `%${ref}%`) : digits.length >= 6 ? q.ilike("phone", `%${digits}%`) : q.eq("reference", "-");
-    if (a.scope) q = q.in("program_id", a.scope);
+    if (a.scope) q = q.in("program_slug", a.scope);
     const { data, error } = await q;
     if (error) return <Gate state="unavailable" />;
     rows = data;
   }
-  const dash = await rpc(c, "admin_dashboard", { p_program_ids: a.scope });
+  const dash = await rpc(c, "admin_dashboard", { p_slugs: a.scope });
   const here = `/admin/check-in${raw ? `?q=${encodeURIComponent(raw)}` : ""}`;
   const write = canWrite(a);
 
@@ -54,7 +54,7 @@ async function CheckIn({ searchParams }) {
                 <strong className="adm-mono">{r.reference}</strong>
                 <Badge status={r.status} />
               </div>
-              <p>{r.contact_name}{r.team_name ? ` · ${r.team_name}` : ""} · {r.programs?.name}</p>
+              <p>{r.student_name}{r.team_name ? ` · ${r.team_name}` : ""} · {r.program_name}</p>
               <p className="adm-sub">{r.checked_in_at ? `Checked in ${fmtDate(r.checked_in_at)}` : r.status === "confirmed" ? "Not checked in" : "Not confirmed: cannot check in"}</p>
               {write && (r.status === "confirmed" || r.checked_in_at) && (
                 <form action={checkIn} className="adm-actions" style={{ marginTop: "0.5rem" }}>
@@ -78,7 +78,7 @@ async function CheckIn({ searchParams }) {
           <thead><tr><th>Program</th><th>Checked in</th><th>Confirmed</th></tr></thead>
           <tbody>
             {(dash?.programs ?? []).map((p) => (
-              <tr key={p.id}><td>{p.name}</td><td>{p.checked_in}</td><td>{p.confirmed}</td></tr>
+              <tr key={p.slug}><td>{p.name}</td><td>{p.checked_in}</td><td>{p.confirmed}</td></tr>
             ))}
           </tbody>
         </table>

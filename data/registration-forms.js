@@ -12,11 +12,13 @@
 
 /** Asked of everyone (contact person = member 1). */
 export const BASE_FIELDS = [
-  { key: "contact_name", label: "Full name", type: "text", required: true, min: 2, max: 80, autoComplete: "name" },
+  { key: "student_name", label: "Student name", type: "text", required: true, min: 2, max: 80, autoComplete: "name" },
   { key: "phone", label: "Mobile number", type: "tel", required: true, autoComplete: "tel-national", hint: "10-digit Indian mobile. You need it to check your status." },
   { key: "email", label: "Email", type: "email", required: true, max: 254, autoComplete: "email" },
   { key: "college_name", label: "College", type: "text", required: true, min: 2, max: 160, autoComplete: "organization" },
-  { key: "course_year", label: "Course and year", type: "text", required: true, min: 2, max: 60, placeholder: "e.g. BCom, 2nd year" },
+  { key: "student_id", label: "College ID / roll number", type: "text", required: true, min: 1, max: 40, autoComplete: "off" },
+  { key: "course", label: "Course", type: "text", required: true, min: 1, max: 60, placeholder: "e.g. BCom" },
+  { key: "year", label: "Year", type: "text", required: true, min: 1, max: 20, placeholder: "e.g. 2nd year" },
 ];
 
 export const programForms = {

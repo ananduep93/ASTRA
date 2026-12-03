@@ -20,8 +20,8 @@ function ScopeSelect({ programs, value }) {
   return (
     <label className="adm-field">
       Programs (coordinator / viewer; none selected = all)
-      <select name="program_ids" multiple defaultValue={value ?? []}>
-        {programs.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+      <select name="program_slugs" multiple defaultValue={value ?? []}>
+        {programs.map((p) => <option key={p.slug} value={p.slug}>{p.name}</option>)}
       </select>
     </label>
   );
@@ -32,8 +32,8 @@ async function Users({ searchParams }) {
   if (a.state !== "ok") return <Gate state={a.state === "anon" ? "denied" : a.state} />;
   const c = a.db();
   const [{ data: admins, error }, { data: programs }, { data: users }] = await Promise.all([
-    c.from("admin_profiles").select("*").order("created_at"),
-    c.from("programs").select("id, name").order("name"),
+    c.from("admins").select("*").order("created_at"),
+    c.from("programs").select("slug, name").order("name"),
     c.auth.admin.listUsers({ page: 1, perPage: 200 }),
   ]);
   if (error || !programs) return <Gate state="unavailable" />;
@@ -52,7 +52,7 @@ async function Users({ searchParams }) {
               <label className="adm-field">Role
                 <select name="role" defaultValue={p.role}>{ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}</select>
               </label>
-              <ScopeSelect programs={programs} value={p.program_ids} />
+              <ScopeSelect programs={programs} value={p.program_slugs} />
               <label className="adm-check"><input type="checkbox" name="is_active" defaultChecked={p.is_active} /> Active</label>
             </div>
             <div className="adm-actions">

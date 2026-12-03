@@ -31,33 +31,35 @@ async function Queue({ searchParams }) {
   if (a.state !== "ok") return <Gate state={a.state === "anon" ? "denied" : a.state} />;
   const c = a.db();
 
+  // Payments are columns on the registration row: the queue is every registration awaiting verification.
   let q = c
-    .from("payments")
-    .select("id, utr, amount_paise, status, created_at, screenshot_path, registrations!inner(id, reference, contact_name, phone, email, college_name, amount_paise, program_id, status, programs(name))")
-    .eq("status", "submitted")
-    .order("created_at", { ascending: true })
+    .from("registrations")
+    .select("id, reference, student_name, phone, email, college_name, student_id, program_slug, program_name, status, amount_paise, utr, payer_upi_id, payer_name, paid_at, payment_screenshot_path")
+    .eq("status", "payment_submitted")
+    .order("paid_at", { ascending: true })
     .limit(200);
-  if (a.scope) q = q.in("registrations.program_id", a.scope);
-  const { data: rows, error } = await q;
+  if (a.scope) q = q.in("program_slug", a.scope);
+  const [{ data: rows, error }, { data: fees }] = await Promise.all([q, c.from("programs").select("slug, fee_paise")]);
   if (error) return <Gate state="unavailable" />;
+  const feeOf = new Map((fees ?? []).map((f) => [f.slug, f.fee_paise]));
 
-  // Duplicate UTR check across ALL payments (any status, any program).
-  const utrs = [...new Set(rows.map((r) => r.utr))];
+  // Same UTR on any other registration (any status, any program) = suspicious.
+  const utrs = [...new Set(rows.map((r) => r.utr).filter(Boolean))];
   const seen = {};
   if (utrs.length) {
-    const { data: same } = await c.from("payments").select("id, utr").in("utr", utrs);
+    const { data: same } = await c.from("registrations").select("id, utr").in("utr", utrs);
     for (const s of same ?? []) seen[s.utr] = (seen[s.utr] ?? 0) + 1;
   }
   const flags = (p) => [
     ...(seen[p.utr] > 1 ? ["UTR used before"] : []),
-    ...(p.amount_paise !== p.registrations.amount_paise ? ["Amount mismatch"] : []),
+    ...(feeOf.has(p.program_slug) && feeOf.get(p.program_slug) !== p.amount_paise ? ["Fee changed since registering"] : []),
   ];
 
   const id = one(sp.id);
   let sel = rows.find((r) => r.id === id) ?? null;
   let proof = null;
-  if (sel?.screenshot_path) {
-    const { data } = await c.storage.from("payment-proofs").createSignedUrl(sel.screenshot_path, 120);
+  if (sel?.payment_screenshot_path) {
+    const { data } = await c.storage.from("payment-proofs").createSignedUrl(sel.payment_screenshot_path, 120);
     proof = data?.signedUrl ?? null;
   }
   const idx = sel ? rows.indexOf(sel) : -1;
@@ -86,15 +88,15 @@ async function Queue({ searchParams }) {
                 {rows.map((p) => (
                   <tr key={p.id} aria-current={p.id === id ? "true" : undefined}>
                     <td>
-                      <Link href={`/admin/payments?id=${p.id}`} data-queue-item className="adm-mono">{p.registrations.reference}</Link>
+                      <Link href={`/admin/payments?id=${p.id}`} data-queue-item className="adm-mono">{p.reference}</Link>
                     </td>
-                    <td>{p.registrations.programs?.name}</td>
+                    <td>{p.program_name}</td>
                     <td>{fmtMoney(p.amount_paise)}</td>
                     <td className="adm-mono">
                       {p.utr} {flags(p).map((f) => <span key={f} className="adm-flag">{f}</span>)}
                     </td>
-                    <td>{p.registrations.contact_name}</td>
-                    <td>{waited(p.created_at)}</td>
+                    <td>{p.student_name}</td>
+                    <td>{waited(p.paid_at)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -102,42 +104,44 @@ async function Queue({ searchParams }) {
           </div>
           {sel ? (
             <section className="adm-card" aria-labelledby="pay-h">
-              <h2 id="pay-h" className="adm-h2" style={{ marginTop: 0 }}>{sel.registrations.reference}</h2>
+              <h2 id="pay-h" className="adm-h2" style={{ marginTop: 0 }}>{sel.reference}</h2>
               {flags(sel).length > 0 && <p style={{ margin: "0.5rem 0" }}>{flags(sel).map((f) => <span key={f} className="adm-flag">{f}</span>)}</p>}
               <dl className="adm-dl" style={{ marginTop: "0.5rem" }}>
-                <dt>Program</dt><dd>{sel.registrations.programs?.name}</dd>
-                <dt>Expected</dt><dd>{fmtMoney(sel.registrations.amount_paise)}</dd>
-                <dt>Payment</dt><dd>{fmtMoney(sel.amount_paise)}</dd>
+                <dt>Program</dt><dd>{sel.program_name}</dd>
+                <dt>Amount due</dt><dd>{fmtMoney(sel.amount_paise)}</dd>
                 <dt>UTR</dt><dd className="adm-mono">{sel.utr}</dd>
-                <dt>Submitted</dt><dd>{fmtDate(sel.created_at)}</dd>
-                <dt>Name</dt><dd>{sel.registrations.contact_name}</dd>
-                <dt>Phone</dt><dd><a href={`tel:+91${sel.registrations.phone}`}>{sel.registrations.phone}</a></dd>
-                <dt>Email</dt><dd>{sel.registrations.email}</dd>
-                <dt>College</dt><dd>{sel.registrations.college_name}</dd>
-                <dt>Status</dt><dd><Badge status={sel.registrations.status} /></dd>
+                <dt>Paid from</dt><dd className="adm-mono">{sel.payer_upi_id}</dd>
+                <dt>Payer name</dt><dd>{sel.payer_name}</dd>
+                <dt>Submitted</dt><dd>{fmtDate(sel.paid_at)}</dd>
+                <dt>Student</dt><dd>{sel.student_name}</dd>
+                <dt>College ID</dt><dd>{sel.student_id}</dd>
+                <dt>Phone</dt><dd><a href={`tel:+91${sel.phone}`}>{sel.phone}</a></dd>
+                <dt>Email</dt><dd>{sel.email}</dd>
+                <dt>College</dt><dd>{sel.college_name}</dd>
+                <dt>Status</dt><dd><Badge status={sel.status} /></dd>
               </dl>
               <p style={{ margin: "0.75rem 0" }}>
-                <Link href={`/admin/registrations?id=${sel.registrations.id}`}>Open the full registration</Link>
+                <Link href={`/admin/registrations?id=${sel.id}`}>Open the full registration</Link>
               </p>
               {proof ? (
                 // eslint-disable-next-line @next/next/no-img-element -- short-lived signed URL from a private bucket
-                <img className="adm-proof" src={proof} alt={`Payment screenshot for ${sel.registrations.reference}`} />
+                <img className="adm-proof" src={proof} alt={`Payment screenshot for ${sel.reference}`} />
               ) : (
                 <p className="adm-sub">No screenshot. Check the UTR against the bank / UPI statement.</p>
               )}
               {write ? (
                 <div className="adm-form" style={{ marginTop: "1rem" }}>
                   <form action={reviewPayment}>
-                    <input type="hidden" name="payment_id" value={sel.id} />
+                    <input type="hidden" name="registration_id" value={sel.id} />
                     <input type="hidden" name="decision" value="approve" />
                     <input type="hidden" name="next" value={here} />
                     <input type="hidden" name="after" value={after} />
-                    <ConfirmButton className="adm-btn" message={`Approve ${sel.registrations.reference}? The registration becomes confirmed.`} data-key="approve">
+                    <ConfirmButton className="adm-btn" message={`Approve ${sel.reference}? The registration becomes confirmed.`} data-key="approve">
                       Approve <kbd>A</kbd>
                     </ConfirmButton>
                   </form>
                   <form action={reviewPayment} className="adm-form">
-                    <input type="hidden" name="payment_id" value={sel.id} />
+                    <input type="hidden" name="registration_id" value={sel.id} />
                     <input type="hidden" name="decision" value="reject" />
                     <input type="hidden" name="next" value={here} />
                     <input type="hidden" name="after" value={after} />
@@ -146,7 +150,7 @@ async function Queue({ searchParams }) {
                       <input name="reason" required minLength={3} maxLength={500} data-key="reason" placeholder="e.g. UTR not found in the statement" />
                     </label>
                     <div className="adm-actions">
-                      <ConfirmButton className="adm-btn adm-btn--danger" message={`Reject ${sel.registrations.reference}?`}>
+                      <ConfirmButton className="adm-btn adm-btn--danger" message={`Reject ${sel.reference}?`}>
                         Reject <kbd>R</kbd>
                       </ConfirmButton>
                     </div>

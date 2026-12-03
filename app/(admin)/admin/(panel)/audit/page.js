@@ -28,7 +28,7 @@ async function Audit({ searchParams }) {
   const clean = (v) => one(v).replace(/[^\w@.+-]/g, "").slice(0, 80);
   const f = { actor: clean(sp.actor), action: clean(sp.action), entity: clean(sp.entity), from: /^\d{4}-\d{2}-\d{2}$/.test(one(sp.from)) ? one(sp.from) : "", to: /^\d{4}-\d{2}-\d{2}$/.test(one(sp.to)) ? one(sp.to) : "" };
   const page = Math.max(1, parseInt(one(sp.page), 10) || 1);
-  let q = a.db().from("audit_logs").select("*", { count: "exact" }).order("created_at", { ascending: false }).range((page - 1) * PAGE, page * PAGE - 1);
+  let q = a.db().from("audit_log").select("*", { count: "exact" }).order("created_at", { ascending: false }).range((page - 1) * PAGE, page * PAGE - 1);
   if (f.actor) q = q.ilike("actor_email", `%${f.actor}%`);
   if (f.action) q = q.ilike("action", `${f.action}%`);
   if (f.entity) q = q.eq("entity", f.entity);
@@ -48,7 +48,7 @@ async function Audit({ searchParams }) {
           <label className="adm-field">Entity
             <select name="entity" defaultValue={f.entity}>
               <option value="">All</option>
-              {["registrations", "payments", "programs", "site_settings", "admin_profiles", "colleges", "registration_members"].map((e) => <option key={e} value={e}>{e}</option>)}
+              {["registrations", "programs", "site_settings", "admins"].map((e) => <option key={e} value={e}>{e}</option>)}
             </select>
           </label>
           <label className="adm-field">From<input type="date" name="from" defaultValue={f.from} /></label>

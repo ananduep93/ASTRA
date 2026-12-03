@@ -23,7 +23,7 @@ export async function POST(request) {
     status: res.status,
     program: res.program,
     amountPaise: res.amount_paise,
-    holdExpiresAt: res.hold_expires_at,
+    holdExpiresAt: res.held_until,
     checkedIn: res.checked_in,
     reason: res.reason ?? null,
   });
