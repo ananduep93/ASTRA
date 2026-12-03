@@ -1,135 +1,109 @@
-# ASTRA 2027 registration backend (Supabase)
+# ASTRA 2027 backend (Supabase, server-only)
 
-Guest registration (no participant accounts), UPI payment checked by hand by an admin.
-Everything that matters (price, seats, status) is decided **in the database**, never in the browser.
+Guest registration (no participant accounts) per program, UPI payment checked by an admin.
+**The browser never talks to Supabase and never holds a key.** Every read and write goes through
+Next.js server code (Route Handlers and Server Actions) that uses server-only environment variables.
 
-## 1. Pieces
+```
+browser ──► /api/programs, /api/register, /api/register/payment, /api/register/status
+        ──► /admin (Server Components + Server Actions, httpOnly session cookies)
+                 │  SUPABASE_SECRET_KEY (server only)          SUPABASE_PUBLISHABLE_KEY (server only, admin login)
+                 ▼
+          Supabase Postgres: RLS ON everywhere, NO policies, all anon/authenticated grants revoked,
+          functions executable by service_role only, audit triggers on every change
+```
+
+## 1. Files
 
 | Where | What |
 |---|---|
-| `supabase/migrations/20261203000001_schema.sql` | Tables and types |
-| `supabase/migrations/20261203000002_security_and_rpc.sql` | Row Level Security, grants, the database functions, rate limits, audit log, optional pg_cron job |
-| `supabase/migrations/20261203000003_seed_programs.sql` | The 15 programs (draft fees, all closed) |
-| `supabase/tests/db.local.test.mjs` | 55 checks on a local Postgres (PGlite): `npm run test:db` |
-| `supabase/tests/live.test.mjs` (+ `live-setup.sql`, `live-teardown.sql`) | Same rules against the real project, incl. 20 parallel requests: `npm run test:live` |
-| `lib/supabase/client.js` | Browser client + error messages |
-| `lib/supabase/server.js`, `proxy.js` | Server client for `/admin` (login cookies) |
-| `lib/livePrograms.js` | Live fee / open / seats merged onto `data/programs.js`, static fallback if Supabase is down |
-| `app/register`, `components/Register` | The registration page |
-| `app/admin`, `components/Admin`, `lib/adminQuery.js` | The admin page and CSV export |
+| `supabase/migrations/20261204000000_drop_v1.sql` | One-time: drops the first (v1) schema. Refuses if v1 has real registrations. No-op afterwards. |
+| `…000001_schema.sql` | Tables and types |
+| `…000002_security.sql` | RLS, grants, audit triggers, rate limits, all SQL functions, private storage bucket `payment-proofs`, optional pg_cron job |
+| `…000003_seed_programs.sql` | 15 programs, 2026 fees as **drafts** (`fee_confirmed = false`), all closed |
+| `supabase/tests/db.local.test.mjs` | 62 checks on local Postgres (PGlite): `npm run test:db` |
+| `supabase/tests/live.test.mjs` | Live checks against your project + running site: `npm run test:live` |
+| `lib/server/*` | `env` (server env vars), `db` (secret-key client per request), `auth` (admin session + checks), `session` (idle timeout), `validate` (zod), `publicData`, `adminQueries` |
+| `app/api/*` | Public route handlers |
+| `app/(site)/*` | Public site (its own root layout: GSAP, Lenis, 3D) + `/register`, `/status` |
+| `app/(admin)/*` | Admin (its own root layout: none of the public scroll/3D code) |
+| `components/Register/*` | Registration sheet, form, status lookup |
+| `data/registration-forms.js` | Per-program form fields |
+| `proxy.js` | `/admin` session refresh, 30-minute idle sign-out, noindex |
 
-`data/programs.js` is never edited. Its `id` is the `slug` in the database.
+## 2. Schema
 
-## 2. Schema (short)
-
-- **programs**: `slug` (unique), `name`, `squad`, `fee_paise` (integer, 100 paise = ₹1), `is_team`, `min_team`, `max_team`, `capacity` (NULL = unlimited), `registration_open`, `rules`, `prize_first_paise`, `prize_second_paise`, `needs_confirmation` (true = draft data, shown to the public as "TBA"), `data_note`.
-  A check constraint stops a program from opening until `fee_paise`, `is_team`, `min_team`, `max_team` are set.
-- **colleges**: optional list of known colleges; a registration links to one when the typed name matches.
-- **registrations**: `reference` (`AST27-XXXXXX`, 6 random characters from 32, no 0/O/1/I), program, college, contact name / phone / email, `team_name`, `status`, `amount_paise` (copied from the program at that moment), `idempotency_key` (unique), `status_reason`.
-  One live registration per phone per program (unique index; `cancelled`, `expired` and `rejected` do not count).
-- **registration_members**: the other team members (the contact person is member 1).
-- **registration_holds**: a seat hold per registration, `expires_at` = now + 15 minutes.
-- **payments**: the UTR the participant typed, `amount_paise`, `status` (`submitted` / `verified` / `rejected`), `reason`, `verified_by`, `verified_at`, optional `screenshot_path` (not used yet, no upload UI). A UTR can back only one live payment.
-- **admin_profiles**: `user_id` → `auth.users`, `role` = `admin` (can review) or `viewer` (read only).
-- **audit_logs**: append-only. Every update/delete on registrations, payments and programs is logged automatically; verify / reject also writes a named entry (`payment.verify`, `payment.reject`).
-- **rate_limits**: counters used by the public functions.
+- **programs**: `slug` (= `id` in `data/programs.js`), `name`, `fee_paise` (integer, ₹1 = 100), `fee_confirmed`, `is_team`, `min_team`, `max_team`, `capacity` (NULL = unlimited), `registration_open`, `rules`, `date`, `venue`, `prize_first_paise`, `prize_second_paise`, `coordinator_name`, `coordinator_phone`, `data_note`.
+  Constraint: a program can only open when the fee is set **and confirmed** and the team size is set.
+- **site_settings** (one row): master `registration_open`, `upi_id`, `upi_payee`, `contact_email`, `contact_phone`, `announcement`.
+- **registrations**: `reference` (`AST27-XXXXXX`, 6 random characters from a 32-letter alphabet without 0/O/1/I), `program_id`, `college_id`/`college_name`, `contact_name`, `phone`, `email`, `team_name`, `status` (`held`, `pending_payment`, `payment_submitted`, `confirmed`, `rejected`, `expired`, `cancelled`), `amount_paise` (copied from the program at that moment), `idempotency_key` (unique), `extra` (jsonb: course/year + program questions), `status_reason`, `admin_notes`, `checked_in_at`/`_by`.
+  One live registration per phone per program (unique index; cancelled/expired/rejected don't count).
+- **registration_members**: team members 2..n (the contact person is member 1).
+- **registration_holds**: 15-minute seat holds.
+- **payments**: `amount_paise` (server-set), `utr` (one live payment per UTR), `screenshot_path` (private bucket), `status` (`submitted`/`verified`/`rejected`), `reject_reason`, `verified_by`, `verified_at`.
+- **admin_profiles**: `user_id` → `auth.users`, `full_name`, `role` (`super_admin`/`coordinator`/`viewer`), `program_ids` (NULL = all), `is_active`.
+- **audit_logs**: append-only (`actor`, `actor_email`, `action`, `entity`, `entity_id`, `before`, `after`, `ip`). Update/delete/truncate are blocked by triggers and revoked from every role.
+- **rate_limits**: fixed-window counters.
 
 ### Status flow
 
 ```
-register()          submit_payment()              admin_review_payment()
-   │                     │                                 │
- held ──(15 min)──► payment_submitted ──── verify ───► confirmed
-   │                                  └─── reject ───► rejected (reason shown to participant)
-   └── hold runs out ──► expired (seat freed)
-cancelled: set by an admin in the dashboard. pending_payment: in the enum, not used by the current flow.
-A program with fee 0 goes straight to confirmed.
+register ─► held ──(UTR within 15 min)──► payment_submitted ──approve──► confirmed ──► checked in
+              │                                              └─reject──► rejected (reason shown)
+              └──(15 min pass)──► expired (seat freed)
+admin: confirm (e.g. paid at the desk), reject, cancel. No hard deletes. Fee 0 ⇒ confirmed at once.
+pending_payment exists in the enum but the current flow does not use it.
 ```
 
-## 3. The public functions (what the browser may call)
+## 3. Guarantees and where they live
 
-All are `SECURITY DEFINER` (they run with the owner's rights, so the browser never needs table access), set an empty `search_path`, validate everything again, and return `{"ok": false, "error": "<code>"}` instead of an exception (no stack traces; rate-limit counts are kept).
-
-| Function | Does |
+| Guarantee | How |
 |---|---|
-| `get_programs()` | Public program fields + `seats_left` |
-| `register(p jsonb)` | Honeypot → rate limit (IP, phone) → idempotency key → validate name / phone / email / college / members → **lock the program row** (`SELECT … FOR UPDATE`) → expire old holds → duplicate check → capacity check → insert registration + members + 15-min hold. Amount = `programs.fee_paise`. |
-| `submit_payment(reference, phone, utr)` | Needs reference **and** phone, a live hold, an unused UTR. Rate limited per IP and per reference. |
-| `lookup_registration(reference, phone)` | Status for reference **and** phone only. Rate limited per IP and per phone. |
-| `admin_review_payment(payment_id, approve, reason)` | Admins (role `admin`) only. Reject needs a reason. |
+| No overbooking | `register()` locks the program row (`SELECT … FOR UPDATE`): allocations for one program run one at a time; expired holds are released inside the same transaction |
+| Price never from the client | `amount_paise` = `programs.fee_paise`; zod strips unknown fields; the payment amount is copied from the registration |
+| Idempotency | one random key per attempt in the browser; same key ⇒ same registration |
+| Duplicates | unique (program, phone) for live registrations; unique live UTR |
+| Rate limits | per 10 min: register 60/IP, 5/phone · payment 60/IP, 6/reference · status 30/IP, 10/phone · admin login 20 attempts/IP per 15 min, **5 failures per email ⇒ locked 15 min** |
+| Bots | honeypot field `website` (no Turnstile yet) |
+| Generic errors | functions return `{ok:false,error:"code"}`; routes never return stack traces or internal ids |
+| Admin checks | every page/action: session (verified with Supabase Auth) + `admin_profiles` (active, role, scope); SQL functions check again from the `x-astra-actor` header only the server can send |
+| Audit | triggers on programs, settings, registrations, members, payments, colleges, admin_profiles; named actions (`payment.approve`, `registration.cancelled`, `checkin`, `college.merge`, `admin.login`, `registrations.export`…) |
+| Headers | CSP, X-Content-Type-Options, Referrer-Policy, X-Frame-Options DENY + frame-ancestors 'none', Permissions-Policy (`next.config.mjs`); `/admin` adds X-Robots-Tag noindex + no-store; robots.txt disallows `/admin`, `/api/`, `/status` |
 
-**No overbooking:** every allocation for a program waits for the same row lock, so two requests can never both see "1 seat left". Expired holds are released inside `register()` (and every minute by pg_cron if the project has it), so a seat never stays stuck.
+## 4. Environment variables (server-only; never `NEXT_PUBLIC_`)
 
-**Idempotency:** the page makes one random key per attempt. Sending it again (double click, retry, flaky network) returns the same registration.
+| Name | Used for |
+|---|---|
+| `SUPABASE_URL` | Project URL |
+| `SUPABASE_PUBLISHABLE_KEY` | Admin login sessions (server side only) |
+| `SUPABASE_SECRET_KEY` | All data access (bypasses RLS) and the idle-cookie signature. **Never** in the browser, chat, git or screenshots |
+| `UPI_ID`, `UPI_PAYEE` | Fallback for the payment step (the admin Settings value wins) |
 
-**Rate limits** (per 10 minutes, in `private.cfg`): register 60 per IP / 5 per phone; payment 60 per IP / 6 per reference; lookup 30 per IP / 10 per phone. The IP comes from the request headers Supabase passes to the database (best effort); the phone and reference limits are the reliable ones. The IP limit is generous because a whole college can share one Wi-Fi IP.
+Set them in `.env.local` (local) and Vercel → Project → Settings → Environment Variables (Production + Preview). Remove the old `NEXT_PUBLIC_SUPABASE_*` lines from `.env.local`; nothing reads them any more.
 
-**Bots:** a hidden `website` field (honeypot). A Cloudflare Turnstile check can be added later in an Edge Function; not done.
+## 5. Deploy the migrations
 
-## 4. Security (Row Level Security is ON for every table)
+Supabase dashboard → SQL Editor → run each file in `supabase/migrations/` **in filename order**
+(`20261204000000` … `000003`). All four are safe to run again. (Or `npx supabase db push` after `supabase link`.)
 
-- Anonymous visitors: may read `programs` and `colleges` (all columns are public facts) and call the four public functions. Every other table: no grant, no policy → nothing.
-- Signed-in users who are **not** in `admin_profiles`: see nothing.
-- Admins: read everything; `admin` role may update registration / payment status (audited).
-- No `service_role` / secret key exists anywhere in this repo or the browser bundle.
+Then check: `npm run test:db` (local), and with the site running (`npm run build && npm start`): `npm run test:live`.
 
-## 5. Environment variables
+## 6. Change fees / open a program
 
-| Name | Where | Notes |
-|---|---|---|
-| `NEXT_PUBLIC_SUPABASE_URL` | `.env.local` / host | Project URL |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | `.env.local` / host | The **publishable** key (`sb_publishable_…`). Safe in the browser. |
-| `NEXT_PUBLIC_UPI_ID` | `.env.local` / host | e.g. `college@bank`. Empty → "TBA" on the pay step. |
-| `NEXT_PUBLIC_UPI_PAYEE` | `.env.local` / host | Name shown in the UPI app |
+Use `/admin/programs` (super admin). Fees are typed in ₹. Opening needs: fee + **Fee confirmed** + team size.
+Registration is open only when **all three** are on: `data/site.js` `REGISTRATION_OPEN` (deployed code),
+the master switch in `/admin/settings`, and the program's own switch.
+Changing a fee after people registered needs the "I understand" tick; existing registrations keep their amount.
 
-`.env.local` is git-ignored. `.env.example` has placeholders only.
+## 7. Rotate keys (if one leaks)
 
-## 6. Deploy the migrations
+1. Supabase → Project Settings → API keys → create a new **secret** key, then revoke the old one.
+2. Update `SUPABASE_SECRET_KEY` in Vercel and `.env.local`; redeploy. (All admins are signed out by the idle cookie change: that's expected.)
+3. The publishable key can be rotated the same way (`SUPABASE_PUBLISHABLE_KEY`).
+4. Check `/admin/audit` for anything unexpected.
 
-Pick one:
+## 8. Backup / export
 
-1. **Supabase dashboard** → SQL Editor → paste each file in `supabase/migrations/` **in order** (001, 002, 003) → Run.
-2. **Supabase CLI**: `npx supabase login`, `npx supabase link --project-ref hfpysllpncjqyqdtsrvs` (asks for the database password; you type it), then `npx supabase db push`.
-3. **Supabase MCP** in Claude Code (after `/mcp` sign-in): "apply the migrations in supabase/migrations".
-
-All three files are safe to run again (they never drop data and never overwrite edited fees).
-
-Then run the live test:
-
-1. SQL Editor: run `supabase/tests/live-setup.sql`
-2. `npm run test:live`
-3. SQL Editor: run `supabase/tests/live-teardown.sql` (shows the counts: expect 1 and 1, then cleans up)
-
-## 7. Add an admin
-
-1. Dashboard → Authentication → Users → **Add user** → email + password (tick "auto confirm").
-2. SQL Editor:
-   ```sql
-   insert into public.admin_profiles (user_id, role, name)
-   select id, 'admin', 'Your Name' from auth.users where email = 'person@example.com';
-   ```
-   Use `'viewer'` for read-only helpers. Remove with `delete from public.admin_profiles where user_id = …`.
-3. Sign in at `/admin` (not linked anywhere on the site, `noindex`).
-
-## 8. Change fees, open a program
-
-Fees are in **paise** (₹100 = `10000`). In the SQL Editor:
-
-```sql
-update public.programs
-   set fee_paise = 10000, is_team = false, min_team = 1, max_team = 1,
-       capacity = 50,                  -- or null for unlimited
-       rules = 'Rules text from the coordinator',
-       prize_first_paise = 200000, prize_second_paise = 100000,
-       needs_confirmation = false,     -- only once the coordinator confirmed these
-       registration_open = true
- where slug = 'photography';
-```
-
-Team program: `is_team = true, min_team = 2, max_team = 4` (sizes include the contact person).
-Then flip the master switch: `REGISTRATION_OPEN = true` in `data/site.js` and deploy.
-Closing: `registration_open = false` (one program) or `REGISTRATION_OPEN = false` (everything).
-
-## 9. Manual payment check (admin routine)
-
-`/admin` → filter Status = "payment submitted" → compare the UTR and amount with the college's UPI/bank statement → **Verify**, or **Reject** with a reason (the participant sees the reason in the status check). Export CSV for the coordinators.
+- CSV: `/admin/registrations` → **Export CSV** (current filters; super admin and coordinators).
+- Full: Supabase → Database → Backups (daily on paid plans), or `npx supabase db dump --data-only > backup.sql`.
+- Payment screenshots: Storage → `payment-proofs` (private).
