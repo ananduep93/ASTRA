@@ -24,7 +24,7 @@ Every page and every button re-checks this **on the server**, each time. Deactiv
 1. Supabase → Authentication → Users → **Add user** → *Create new user*: email + a strong password, tick **Auto Confirm User**.
 2. Supabase → SQL Editor:
    ```sql
-   insert into public.admin_profiles (user_id, full_name, role)
+   insert into public.admins (user_id, full_name, role)
    select id, 'Your Name', 'super_admin' from auth.users where email = 'you@example.com';
    ```
 3. Sign in at `/admin/login`.
@@ -38,14 +38,15 @@ or you set a new one there). Deactivate with the **Active** tick; nothing is del
 
 ## Day-to-day
 
-- **Payments** (main screen): oldest first. Open one, compare the UTR and amount with the college UPI /
-  bank statement, then **Approve** (A) or **Reject** with a reason (R). J / K move through the list.
-  Flags: *UTR used before* (same UTR on another payment), *Amount mismatch*.
-- **Registrations**: search by reference, name, phone, email or college; filter by program, status,
+- **Payments** (main screen): oldest first. Open one, compare the UTR, the payer's UPI ID / name and the amount
+  with the college UPI / bank statement, then **Approve** (A) or **Reject** with a reason (R). J / K move through the list.
+  Flags: *UTR used before* (same UTR on another registration), *Fee changed since registering*.
+- **Registrations**: search by reference, name, college ID, phone, email or college; filter by program, status,
   college, dates; open a row for team members, payments, notes and actions. Export CSV.
 - **Check-in** (event day): type the reference or phone → **Check in** (only confirmed registrations).
   Undo is one tap. Attendance per program at the bottom.
-- **Colleges**: spellings that look alike are grouped; tick and merge into one name.
+- **Colleges**: spellings that look alike are grouped; tick and merge into one name (a bulk update of
+  `registrations.college_name`, one audit entry per registration).
 - **Programs**: fees in ₹. Opening needs: fee + *Fee confirmed* + team size (Individual, or Team min/max).
 - **Settings**: master registration switch, UPI ID / payee for the payment step, public contacts, banner.
 - **Audit log**: every change with who, when, before/after and IP. It cannot be edited or deleted.
