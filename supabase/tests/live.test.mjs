@@ -60,7 +60,9 @@ try {
   ok((await live("zz-live-cap1")) === 1, "one active row in the database", `rows=${await live("zz-live-cap1")}`);
 
   console.log("\n# 3. expired hold frees the seat");
-  await admin.from("registrations").update({ held_until: new Date(Date.now() - 60000).toISOString() }).eq("program_slug", "zz-live-cap1").eq("status", "held");
+  // An hour back (not a minute): a laptop clock can run ahead of the database clock.
+  const { error: holdErr, count: holdCount } = await admin.from("registrations").update({ held_until: new Date(Date.now() - 3600000).toISOString() }, { count: "exact" }).eq("program_slug", "zz-live-cap1").eq("status", "held");
+  ok(!holdErr && holdCount === 1, "test moved the hold into the past", holdErr ? holdErr.message : `rows=${holdCount}`);
   const again = await post(body("zz-live-cap1"));
   ok(again.ok, "seat available again after the hold ran out", again.ok ? again.reference : again.error);
   const { data: exp } = await admin.from("registrations").select("status").eq("program_slug", "zz-live-cap1").eq("status", "expired");
@@ -69,7 +71,7 @@ try {
   console.log("\n# 4. idempotency, duplicates, validation, tampering");
   const same = body("zz-live-team", { team_name: "Twins", team_members: [{ name: "Member Two", phone: "", student_id: "LT-002" }] });
   const twins = await Promise.all([post(same), post(same), post(same)]);
-  ok(twins.every((r) => r.ok) && new Set(twins.map((r) => r.reference)).size === 1, "same key x3 (parallel) -> one reference");
+  ok(twins.every((r) => r.ok) && new Set(twins.map((r) => r.reference)).size === 1, "same key x3 (parallel) -> one reference", JSON.stringify(twins.map((r) => r.reference ?? r.error)));
   const { count: rows } = await admin.from("registrations").select("id", { count: "exact", head: true }).eq("idempotency_key", same.idempotency_key);
   ok(rows === 1, "same key -> one row", `rows=${rows}`);
   const dup = await post({ ...same, idempotency_key: crypto.randomUUID() });
