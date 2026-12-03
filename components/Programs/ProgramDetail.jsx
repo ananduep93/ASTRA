@@ -48,10 +48,10 @@ import { dotsOnScreen, contentSquare } from "@/lib/halftone";
 import { numberOf, squadIdsOf } from "@/lib/programOrder";
 import { toProgress, programsScrollY, HERO_END } from "@/lib/journey";
 import { overlayUi, indexState, CARDS_HASH } from "@/lib/missionIndex";
-import Emblem from "@/components/Story/Emblem";
 import ShapeArt from "./ShapeArt";
 import { useLivePrograms } from "@/lib/livePrograms";
 import { registrationLive } from "@/data/site";
+import { openRegister } from "@/lib/registerSheet";
 
 if (typeof window !== "undefined") gsap.registerPlugin(SplitText);
 
@@ -278,7 +278,6 @@ export default function ProgramDetail() {
     // Text parts start hidden; they come in alongside the dots.
     const texts = [
       el.querySelector(".detail-rule"),
-      el.querySelector(".detail-squad"),
       ...el.querySelectorAll(".detail-facts > div"),
       el.querySelector(".detail-register"),
       el.querySelector(".detail-nav"),
@@ -638,12 +637,6 @@ export default function ProgramDetail() {
               {shown.name}
             </h2>
             <span className="detail-rule" aria-hidden="true" />
-            <p className="detail-squad">
-              <span className="badge">
-                <Emblem squad={shown.squad} />
-              </span>
-              {shown.squad} squad
-            </p>
             <dl className="detail-facts">
               {COPY.fields.map((f) => (
                 <div key={f.key}>
@@ -653,9 +646,9 @@ export default function ProgramDetail() {
               ))}
             </dl>
             {registrationLive() && livePrograms.find((p) => p.id === shown.id)?.open ? (
-              <a className="detail-register" href={`/register?program=${shown.id}`}>
+              <button type="button" className="detail-register" data-live="true" onClick={() => openRegister(shown.id)}>
                 {COPY.register}
-              </a>
+              </button>
             ) : (
               <button type="button" className="detail-register" disabled aria-disabled="true">
                 {COPY.register} <span>{COPY.registerSoon}</span>
