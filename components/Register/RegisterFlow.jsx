@@ -11,7 +11,7 @@
  * resumes it (same reference, same seat hold).
  */
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
-import { REGISTRATION_OPEN, site } from "@/data/site";
+import { REGISTRATION_OPEN } from "@/data/site";
 import { SQUADS } from "@/data/programs";
 import { useLivePrograms, reloadLivePrograms, rupees } from "@/lib/livePrograms";
 import { callRpc, messageFor } from "@/lib/supabase/client";
@@ -21,6 +21,8 @@ const STORE = "astra27-registration";
 const UPI_ID = process.env.NEXT_PUBLIC_UPI_ID ?? "";
 const UPI_PAYEE = process.env.NEXT_PUBLIC_UPI_PAYEE ?? "";
 const QR_SRC = "/payments/upi-qr.png";
+// Valid under the browser's "v" regex flag (a bare "-" inside [...] is not).
+const PHONE_PATTERN = String.raw`(\+?91|0)?[\s\-]*[6-9]([\s\-]*[0-9]){9}\s*`;
 const STEPS = ["program", "details", "college", "pay", "done"];
 
 const emptyForm = () => ({ name: "", phone: "", email: "", college: "", teamName: "", members: [], website: "" });
@@ -171,7 +173,7 @@ function Flow() {
       {!REGISTRATION_OPEN ? (
         <section className="reg-card" aria-labelledby="reg-closed">
           <h2 id="reg-closed" className="reg-h">{COPY.closedTitle}</h2>
-          <p className="reg-note">{site.status}. {COPY.closedNote}</p>
+          <p className="reg-note">{COPY.closedNote}</p>
         </section>
       ) : (
         <section className="reg-card" aria-labelledby="reg-step-h">
@@ -241,7 +243,7 @@ function Flow() {
             <form onSubmit={(e) => { e.preventDefault(); go("college"); }} className="reg-form" key="details">
               <p className="reg-note">{program.name} · {program.fee}</p>
               <Field label={COPY.name} value={form.name} onChange={set("name")} autoComplete="name" required minLength={2} maxLength={80} />
-              <Field label={COPY.phone} value={form.phone} onChange={set("phone")} type="tel" inputMode="tel" autoComplete="tel-national" required pattern="(\+?91[\s-]?|0)?[6-9][0-9\s-]{9,12}" hint={COPY.phoneHint} />
+              <Field label={COPY.phone} value={form.phone} onChange={set("phone")} type="tel" inputMode="tel" autoComplete="tel-national" required pattern={PHONE_PATTERN} hint={COPY.phoneHint} />
               <Field label={COPY.email} value={form.email} onChange={set("email")} type="email" autoComplete="email" required maxLength={254} />
               {program.isTeam && (
                 <fieldset className="reg-team">
@@ -262,7 +264,7 @@ function Flow() {
                         value={m.phone}
                         type="tel"
                         inputMode="tel"
-                        pattern="(\+?91[\s-]?|0)?[6-9][0-9\s-]{9,12}"
+                        pattern={PHONE_PATTERN}
                         onChange={(e) => setForm((f) => ({ ...f, members: f.members.map((x, j) => (j === i ? { ...x, phone: e.target.value } : x)) }))}
                       />
                       {form.members.length > minExtra && (
@@ -392,7 +394,7 @@ function PayStep({ pending, utr, setUtr, busy, onSubmit, onRestart }) {
         required
         inputMode="text"
         autoComplete="off"
-        pattern="\s*[A-Za-z0-9\s]{8,40}\s*"
+        pattern="[A-Za-z0-9\s]{8,40}"
         hint={COPY.utrHint}
       />
       <div className="reg-actions">
