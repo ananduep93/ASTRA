@@ -8,7 +8,9 @@
     "prebuild": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-shapes.mjs",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test:db": "node supabase/tests/db.local.test.mjs",
+    "test:live": "node --env-file=.env.local supabase/tests/live.test.mjs"
   },
   "dependencies": {
     "@gsap/react": "^2.1.2",
