@@ -5,7 +5,9 @@ import { ipOf } from "@/lib/server/request";
 
 export async function GET(request) {
   const data = await getPublicData(ipOf(request));
-  if (!data) return Response.json({ ok: false, error: "unavailable" }, { status: 503, headers: { "Cache-Control": "no-store" } });
+  // 200 with ok:false (not 503): the site simply falls back to "TBA", and a failed status would put
+  // an error in every visitor's browser console.
+  if (!data) return Response.json({ ok: false, error: "unavailable" }, { headers: { "Cache-Control": "no-store" } });
   return Response.json(
     { ok: true, ...data },
     // A few seconds of CDN caching is fine: seats are enforced in the database anyway.
