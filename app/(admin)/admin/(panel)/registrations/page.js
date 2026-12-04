@@ -6,7 +6,7 @@ import { requireAdmin, canWrite, inScope } from "@/lib/server/auth";
 import { readFilters, registrationsQuery, STATUSES, PAGE_SIZE } from "@/lib/server/adminQueries";
 import { setStatus, editContact, saveNotes, checkIn } from "../../actions";
 import { Gate, Loading, Notice, Empty, Badge, TestBadge, fmtDate, fmtMoney, hrefWith, one, statusText } from "@/components/AdminUI";
-import ConfirmButton from "@/components/AdminConfirm";
+import ConfirmButton, { SubmitButton } from "@/components/AdminConfirm";
 
 export const metadata = { title: "Registrations" };
 
@@ -25,9 +25,9 @@ async function List({ searchParams }) {
   const c = a.db();
   const f = readFilters(sp);
   let pq = c.from("programs").select("slug, name").order("name");
-  if (a.scope) pq = pq.in("id", a.scope);
-  const { data: programs } = await pq;
-  const { data: rows, count, error } = await registrationsQuery(c, a, f);
+  if (a.scope) pq = pq.in("slug", a.scope);
+  // Both queries at once (each is a round trip to the database).
+  const [{ data: programs }, { data: rows, count, error }] = await Promise.all([pq, registrationsQuery(c, a, f)]);
   if (error || !programs) return <Gate state="unavailable" />;
 
   const id = one(sp.id);
@@ -50,35 +50,39 @@ async function List({ searchParams }) {
       <Notice sp={sp} />
       <form className="adm-card adm-form" method="get" role="search" style={{ marginBottom: "1rem" }}>
         <div className="adm-row">
-          <label className="adm-field">Search<input name="q" defaultValue={f.q} placeholder="Reference, name, phone, email, college" maxLength={60} /></label>
-          <label className="adm-field">Program
-            <select name="program" defaultValue={f.program}>
-              <option value="">All</option>
-              {programs.map((p) => <option key={p.slug} value={p.slug}>{p.name}</option>)}
-            </select>
-          </label>
+          <label className="adm-field">Search<input name="q" defaultValue={f.q} placeholder="Name, phone, reference, college…" maxLength={60} /></label>
           <label className="adm-field">Status
             <select name="status" defaultValue={f.status}>
-              <option value="">All</option>
+              <option value="">Any</option>
               {STATUSES.map((s) => <option key={s} value={s}>{statusText(s)}</option>)}
             </select>
           </label>
-          <label className="adm-field">College<input name="college" defaultValue={f.college} maxLength={80} /></label>
-          <label className="adm-field">Test registrations
-            <select name="test" defaultValue={f.test}>
-              <option value="">Show (with TEST badge)</option>
-              <option value="hide">Hide</option>
-              <option value="only">Only test</option>
-            </select>
-          </label>
-          <label className="adm-field">From<input type="date" name="from" defaultValue={f.from} /></label>
-          <label className="adm-field">To<input type="date" name="to" defaultValue={f.to} /></label>
         </div>
+        <details className="adm-details" open={Boolean(f.program || f.college || f.from || f.to || f.test) || undefined}>
+          <summary>More filters</summary>
+          <div className="adm-row" style={{ marginTop: "0.75rem" }}>
+            <label className="adm-field">Program
+              <select name="program" defaultValue={f.program}>
+                <option value="">All</option>
+                {programs.map((p) => <option key={p.slug} value={p.slug}>{p.name}</option>)}
+              </select>
+            </label>
+            <label className="adm-field">College<input name="college" defaultValue={f.college} maxLength={80} /></label>
+            <label className="adm-field">From date<input type="date" name="from" defaultValue={f.from} /></label>
+            <label className="adm-field">To date<input type="date" name="to" defaultValue={f.to} /></label>
+            <label className="adm-field">Test registrations
+              <select name="test" defaultValue={f.test}>
+                <option value="">Show (with TEST badge)</option>
+                <option value="hide">Hide</option>
+                <option value="only">Only test</option>
+              </select>
+            </label>
+          </div>
+        </details>
         <div className="adm-actions">
-          <button className="adm-btn" type="submit">Apply</button>
+          <button className="adm-btn" type="submit">Search</button>
           <Link className="adm-btn adm-btn--ghost" href="/admin/registrations">Clear</Link>
-          {write && <a className="adm-btn adm-btn--ghost" href={exportHref}>Export CSV (real only)</a>}
-          {write && <a className="adm-btn adm-btn--ghost" href={hrefWith("/admin/export", sp, { id: null, page: null, kind: "test" })}>Export test rows</a>}
+          {write && <a className="adm-btn adm-btn--ghost" href={exportHref}>Download CSV</a>}
         </div>
       </form>
 
@@ -119,7 +123,7 @@ async function List({ searchParams }) {
               </table>
             </div>
             <div className="adm-pager">
-              {write ? <button className="adm-btn adm-btn--ghost" type="submit">Check in selected</button> : <span />}
+              {write ? <SubmitButton className="adm-btn adm-btn--ghost" pendingText="Checking in…">Check in selected</SubmitButton> : <span />}
               <span className="adm-actions">
                 {f.page > 1 && <Link className="adm-btn adm-btn--ghost" href={hrefWith("/admin/registrations", sp, { page: f.page - 1 })}>← Previous</Link>}
                 <span className="adm-sub">Page {f.page} of {pages}</span>
@@ -209,7 +213,7 @@ async function Detail({ a, id, here, closeHref }) {
         <input type="hidden" name="registration_id" value={r.id} />
         <input type="hidden" name="next" value={here} />
         <label className="adm-field"><span className="sr-only">Notes</span><textarea name="admin_notes" defaultValue={r.admin_notes ?? ""} maxLength={2000} disabled={!write} /></label>
-        {write && <div className="adm-actions"><button className="adm-btn adm-btn--ghost" type="submit">Save notes</button></div>}
+        {write && <div className="adm-actions"><SubmitButton className="adm-btn adm-btn--ghost" pendingText="Saving…">Save notes</SubmitButton></div>}
       </form>
 
       {write && !["cancelled", "expired"].includes(r.status) && (

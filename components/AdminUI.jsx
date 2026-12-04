@@ -5,7 +5,17 @@ import { rupeesText } from "@/lib/money";
 export const fmtDate = (iso) =>
   iso ? new Date(iso).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "–";
 export const fmtMoney = (paise) => (paise == null ? "–" : rupeesText(paise));
-export const statusText = (s) => String(s ?? "").replace(/_/g, " ");
+/** Plain words for each status (what an organiser needs to know). */
+export const STATUS_WORDS = {
+  held: "Seat held, not paid yet",
+  pending_payment: "Payment pending",
+  payment_submitted: "Paid, to check",
+  confirmed: "Confirmed",
+  rejected: "Rejected",
+  expired: "Expired",
+  cancelled: "Cancelled",
+};
+export const statusText = (s) => STATUS_WORDS[s] ?? String(s ?? "").replace(/_/g, " ");
 export const one = (v) => (Array.isArray(v) ? v[0] : v) ?? "";
 
 /** Marks a registration made in TEST MODE (is_test = true). */

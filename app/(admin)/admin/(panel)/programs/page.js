@@ -24,27 +24,27 @@ async function Programs({ searchParams }) {
   const sp = await searchParams;
   const a = await requireAdmin();
   if (a.state !== "ok") return <Gate state={a.state === "anon" ? "denied" : a.state} />;
+  const slug = one(sp.slug);
   let q = a.db().from("programs").select("*").order("name");
   if (a.scope) q = q.in("slug", a.scope);
-  const { data: programs, error } = await q;
+  // The list and the registration count at the same time (each is a round trip).
+  const [{ data: programs, error }, countRes] = await Promise.all([
+    q,
+    slug ? a.db().from("registrations").select("id", { count: "exact", head: true }).eq("program_slug", slug).eq("is_test", false) : Promise.resolve({ count: 0 }),
+  ]);
   if (error) return <Gate state="unavailable" />;
-  const slug = one(sp.slug);
   const p = programs.find((x) => x.slug === slug);
   const role = a.profile.role;
   const full = role === "super_admin";
   const canEdit = role !== "viewer" && p && inScope(a, p.slug);
-  let regCount = 0;
-  if (p) {
-    const { count } = await a.db().from("registrations").select("id", { count: "exact", head: true }).eq("program_slug", p.slug);
-    regCount = count ?? 0;
-  }
+  const regCount = countRes.count ?? 0;
   const here = `/admin/programs?slug=${slug}`;
 
   return (
     <>
       <div className="adm-head">
         <h1 className="adm-h1">Programs</h1>
-        <p className="adm-sub">Registration opens only when the program is open here AND the master switch is on (Settings).</p>
+        <p className="adm-sub">Pick a program to edit it. A program takes registrations only when it is open here AND the main switch in Settings is on.</p>
       </div>
       <Notice sp={sp} />
       <div className="adm-split">

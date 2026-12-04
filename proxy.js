@@ -35,9 +35,9 @@ export async function proxy(request) {
       },
     },
   });
-  const {
-    data: { user },
-  } = await sb.auth.getUser();
+  // Verifies the token locally (public key, cached) and refreshes the session cookies when needed.
+  const { data: claimsData } = await sb.auth.getClaims();
+  const user = claimsData?.claims?.sub ? { id: claimsData.claims.sub } : null;
 
   if (PUBLIC.has(path)) return finish(response);
 

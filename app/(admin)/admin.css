@@ -401,3 +401,176 @@ a {
 .adm-danger-zone {
   border-color: #8a1c1c;
 }
+
+/* ------------------------------------------------------------ simpler admin (2026-12-04) */
+.adm-more {
+  position: relative;
+}
+.adm-more summary {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  padding: 0 0.75rem;
+  border-radius: 999px;
+  font-size: 14px;
+  cursor: pointer;
+  list-style: none;
+}
+.adm-more summary::-webkit-details-marker {
+  display: none;
+}
+.adm-more summary::after {
+  margin-left: 0.3rem;
+  content: "▾";
+  font-size: 11px;
+}
+.adm-more summary[aria-current="page"],
+.adm-more[open] summary {
+  background: #eceeea;
+}
+.adm-more-menu {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 4px);
+  right: 0;
+  display: grid;
+  min-width: 12rem;
+  padding: 0.35rem;
+  border: 1px solid #d5dbd3;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.08);
+}
+.adm-more-menu a {
+  border-radius: 6px;
+}
+.adm-nav {
+  overflow: visible;
+}
+@media (max-width: 899px) {
+  .adm-nav {
+    flex-wrap: wrap;
+  }
+  .adm-more-menu {
+    right: auto;
+    left: 0;
+  }
+}
+.adm-big {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+}
+.adm-bigcard {
+  display: grid;
+  gap: 0.15rem;
+  text-decoration: none;
+}
+.adm-bigcard strong {
+  font-size: 2.2rem;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.adm-bigcard span {
+  color: #4a554c;
+}
+.adm-bigcard em {
+  margin-top: 0.35rem;
+  font-size: 14px;
+  font-style: normal;
+  font-weight: 600;
+}
+.adm-bigcard[data-attention] {
+  border-color: var(--astra-accent-deep);
+  box-shadow: inset 4px 0 0 var(--astra-accent-deep);
+}
+a.adm-bigcard:hover {
+  border-color: var(--astra-bone-ink);
+}
+.adm-details > summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+.adm-h3 {
+  margin-bottom: 0.4rem;
+  font-size: 0.95rem;
+}
+.adm-loading {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 2rem 0;
+  color: #4a554c;
+}
+.adm-spinner {
+  width: 18px;
+  height: 18px;
+  border: 2px solid #c3cbc1;
+  border-top-color: var(--astra-accent-deep);
+  border-radius: 50%;
+  animation: adm-spin 0.7s linear infinite;
+}
+@keyframes adm-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .adm-spinner {
+    animation: none;
+  }
+}
+.adm-btn[aria-busy="true"] {
+  cursor: progress;
+  opacity: 0.7;
+}
+.adm-help {
+  color: #4a554c;
+  font-size: 13px;
+  font-weight: 400;
+}
+fieldset.adm-section {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0.75rem 0 0;
+  border: 0;
+  border-top: 1px solid #e6e9e4;
+}
+fieldset.adm-section legend {
+  padding: 0 0.4rem 0 0;
+  font-weight: 700;
+}
+
+/* Phones: brand + name + sign out on one line, the menu wraps below; nothing wider than the screen. */
+@media (max-width: 899px) {
+  .adm-bar {
+    flex-wrap: wrap;
+  }
+  .adm-who {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .adm-nav {
+    flex: 1 1 100%;
+    order: 3;
+  }
+  .adm-nav a,
+  .adm-more summary {
+    padding: 0 0.6rem;
+  }
+}
+.adm-body {
+  overflow-x: hidden;
+}
+/* The frame's one column never grows past the screen (it sized itself to content before). */
+.adm-shell {
+  grid-template-columns: minmax(0, 1fr);
+}
+.adm-main,
+.adm-bar {
+  min-width: 0;
+}

@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { requireAdmin, canWrite } from "@/lib/server/auth";
 import { rpc } from "@/lib/server/db";
 import { checkIn } from "../../actions";
+import { SubmitButton } from "@/components/AdminConfirm";
 import { Gate, Loading, Notice, Empty, Badge, TestBadge, fmtDate, one } from "@/components/AdminUI";
 
 export const metadata = { title: "Check-in" };
@@ -61,9 +62,9 @@ async function CheckIn({ searchParams }) {
                   <input type="hidden" name="registration_id" value={r.id} />
                   <input type="hidden" name="next" value={here} />
                   {r.checked_in_at ? (
-                    <button className="adm-btn adm-btn--ghost" name="undo" value="1" type="submit">Undo check-in</button>
+                    <SubmitButton className="adm-btn adm-btn--ghost" name="undo" value="1" pendingText="Undoing…">Undo check-in</SubmitButton>
                   ) : (
-                    <button className="adm-btn" type="submit">Check in</button>
+                    <SubmitButton className="adm-btn" pendingText="Checking in…">Check in</SubmitButton>
                   )}
                 </form>
               )}
