@@ -70,11 +70,59 @@ Run-out holds are expired inside `create_registration` / `lookup_registration`, 
 
 ## 3. Payments: one interface (`lib/server/payments`)
 
-Today the only provider is `upi_qr`: participant pays the college UPI ID / QR, then enters UTR, the UPI ID they paid
-from and the account name (self-reported); an admin checks them against the bank statement. A gateway later is one
-more provider file + a webhook route that **verifies the signature** with a server-only secret and **re-checks the
-amount** against `registrations.amount_paise` (see the comment in `lib/server/payments/index.js`). The reserved
-columns already exist.
+```
+PaymentProvider {
+  id                                    -> stored in registrations.payment_provider ('test' | 'upi_qr' | later 'gateway')
+  createPayment(registration, ctx)      -> what the payment step shows (no secrets)
+  readProof(file)                       -> optional upload check before anything is recorded
+  confirmPayment(client, input, proof)  -> records the payment through a SECURITY DEFINER SQL function
+}
+```
+
+The SERVER picks the provider (`paymentProvider()`): `test` in TEST MODE, otherwise `upi_qr`.
+
+| Provider | Status | How it works |
+|---|---|---|
+| `test` | implemented, local dev only | "Simulate payment success" → fake UTR `TEST-XXXXXXXXXX`, payer `test@upi`, status `payment_submitted` (an admin still approves). "Simulate payment failure" → nothing recorded, hold keeps running. The database refuses it on non-test rows. |
+| `upi_qr` | implemented | Participant pays the college UPI ID / QR, then reports UTR + payer UPI ID + payer name (self-reported); optional screenshot in the private bucket. Admin verifies against the bank statement. |
+| `gateway` | **not built** (payment method not decided) | see below |
+
+### Adding a payment gateway later (what it needs)
+1. **Server-created order:** `createPayment(registration)` calls the gateway's API from the server with
+   `registration.amount_paise` read from the database (never from the browser) and the reference as the
+   receipt id; store `payment_provider = 'gateway'` and `provider_order_id` on the row. The browser only
+   gets the order id / checkout token.
+2. **Webhook route** (e.g. `app/api/payments/webhook/route.js`): verify the provider's **signature** with a
+   server-only secret (new env var, never `NEXT_PUBLIC_`), reject anything unsigned or stale.
+3. **Re-check on the server:** the paid amount and currency must equal `registrations.amount_paise` for that
+   `provider_order_id`; otherwise flag it, do not confirm.
+4. **Idempotent:** webhooks are retried; a SECURITY DEFINER SQL function should confirm only rows still in
+   `held` / `pending_payment`, key on `provider_payment_id` (make it unique when used) and return "already done"
+   on repeats.
+5. Then `status = 'confirmed'` (or `payment_submitted` for manual review), `payment_method = 'gateway'`,
+   `provider_payment_id`, `paid_at`; audit happens through the existing trigger.
+Columns that already exist for this: `payment_method`, `payment_provider`, `provider_order_id`,
+`provider_payment_id`, `paid_at`, `amount_paise`, `status`. No gateway library is installed.
+
+## 3b. TEST MODE (local testing on the main project)
+
+Turn on: add `ASTRA_TEST_MODE=true` to `.env.local` and run **`npm run dev`** (it is ignored by `npm start`,
+any production build and Vercel production: `lib/server/testMode.js`, tested in `npm run test:unit`).
+**Never add it to Vercel.** If it ever reaches a production run it is ignored and one warning is logged.
+
+What changes (only in that local dev run):
+- All 15 programs act as registration-open, showing their DRAFT fee marked "· TEST". The real
+  `registration_open` / `fee_confirmed` values in the database are NOT changed.
+- A "TEST MODE" ribbon on the registration sheet; the payment step is the `test` provider.
+- Registrations go through the same route, validation, capacity lock, holds, idempotency and duplicate-phone
+  rule, and are saved for real with **`is_test = true`**.
+- Team sizes that are not confirmed yet (NULL) are not enforced in test mode (a real program cannot open
+  without them).
+
+Admin: TEST badge everywhere, a Test filter (show / hide / only) on Registrations, test rows are excluded from
+the dashboard totals, revenue and the normal CSV export; "Export test rows" gives them separately; the super
+admin can **Delete all test registrations** (dashboard, type `DELETE TEST`): removes only `is_test = true`
+rows, each deletion audited.
 
 ## 4. Security
 
@@ -98,17 +146,20 @@ columns already exist.
 | `SUPABASE_PUBLISHABLE_KEY` | Admin login sessions (server side only) |
 | `SUPABASE_SECRET_KEY` | All data access + the admin idle-cookie signature. Never in the browser, chat, git or screenshots |
 | `UPI_ID`, `UPI_PAYEE` | Fallback for the payment step (the admin Settings value wins) |
+| `ASTRA_TEST_MODE` | `.env.local` ONLY, `true` turns on TEST MODE in `npm run dev`. Never in Vercel (ignored there anyway) |
+| `ALLOW_TEST_PROGRAMS` | Only when running `npm run test:live`: lets the API accept the hidden `zz-live-*` programs |
 
 Set them in `.env.local` and in Vercel → Project → Settings → Environment Variables (Production + Preview).
 
 ## 6. Migrations
 
 `supabase/migrations/` (apply in filename order; all re-runnable):
-`20261205000001_tables.sql`, `…002_functions.sql`, `…003_security.sql`, `…004_seed_programs.sql`.
+`20261205000001_tables.sql`, `…002_functions.sql`, `…003_security.sql`, `…004_seed_programs.sql`,
+`…005_program_details_2026.sql` (2026 fees/prizes/team sizes as drafts), `…006_test_mode.sql` (`is_test`, test payments).
 They are already applied to `calokrfipiopedzrtxeb` (via the Supabase MCP, `apply_migration`).
 For a new project: SQL Editor (paste each in order) or `npx supabase db push`.
 
-Tests: `npm run test:db` (63 checks on local Postgres), `npm run test:live` (needs the three env vars and a running site:
+Tests: `npm run test:unit` (test-mode guard, admin filters), `npm run test:db` (78 checks on local Postgres), `npm run test:live` (needs the three env vars and a running site:
 `npm run build && npm start`).
 
 ## 7. Change fees / open a program

@@ -51,6 +51,14 @@ or you set a new one there). Deactivate with the **Active** tick; nothing is del
 - **Settings**: master registration switch, UPI ID / payee for the payment step, public contacts, banner.
 - **Audit log**: every change with who, when, before/after and IP. It cannot be edited or deleted.
 
+## Test data (TEST MODE)
+
+Registrations made while testing locally carry a yellow **TEST** badge. They are left out of the dashboard
+numbers, revenue and the normal CSV export. Registrations → Test filter: show / hide / only.
+Dashboard → **Test data** card: "Export test rows (CSV)" and, for super admins, **Delete all test
+registrations** (type `DELETE TEST`, then confirm). It deletes only test rows; real registrations are never
+touched, and every deleted row is kept in the audit log.
+
 ## Opening registration (checklist)
 
 1. Coordinator confirms fee, team size, rules, date, venue, prizes → enter them in **Programs**, tick *Fee confirmed*, tick *Registration open*.
