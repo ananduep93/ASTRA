@@ -161,6 +161,34 @@ const dash = await asAdmin("sa", "select public.admin_dashboard(null) r");
 ok(dash.totals.confirmed === 1 && dash.revenue.confirmed_paise === 50000 && dash.programs.length === 18, "dashboard totals and revenue");
 ok((await asAdmin("co", "select public.admin_dashboard($1) r", [["test-other"]])).programs.length === 1, "dashboard scoped by program_slugs");
 
+console.log("\n# TEST MODE (is_test rows)");
+// photography is closed and its fee is a draft: a normal registration is refused ...
+ok((await register(reg({ phone: "9600000001", program_slug: "photography" }))).error === "closed", "real flow: closed program refused");
+// ... the server's test flag lets it through, same rules otherwise, row marked is_test
+const t1 = await register(reg({ phone: "9600000001", program_slug: "photography", test: "true" }));
+ok(t1.ok && t1.is_test === true && t1.amount_paise === 10000, "test flag: closed program accepted, is_test, draft fee charged");
+ok((await register(reg({ phone: "9600000001", program_slug: "photography", test: "true" }))).error === "duplicate", "test mode keeps the duplicate-phone rule");
+const tpay = (ref, phone, success) => server(async () => (await one("select public.submit_test_payment($1,$2,$3) r", [ref, phone, success])).r);
+ok((await tpay(t1.reference, "9600000001", false)).error === "payment_failed", "simulated failure: nothing recorded");
+ok((await one("select status from public.registrations where reference=$1", [t1.reference])).status === "held", "after failure the hold is still running");
+const ts = await tpay(t1.reference, "9600000001", true);
+ok(ts.ok && /^TEST-[0-9A-F]{10}$/.test(ts.utr), `simulated success: fake UTR ${ts.utr}`);
+const trow = await one("select status, payment_method, payment_provider, payer_upi_id, is_test from public.registrations where reference=$1", [t1.reference]);
+ok(trow.status === "payment_submitted" && trow.payment_method === "test" && trow.payment_provider === "test" && trow.payer_upi_id === "test@upi" && trow.is_test, "test payment columns stored");
+ok((await tpay(a.reference, "9000000001", true)).error === "not_found", "test payment refused on a real row");
+ok(!!(await tryq("update public.registrations set payment_method='test' where reference=$1", [a.reference])).err, "constraint: a real row can never carry a test payment");
+const team = await register(reg({ phone: "9600000002", program_slug: "face-painting", test: "true", team_name: "Painters", team_members: [{ name: "Member Two" }] }));
+ok(team.ok, "test mode: team program with unconfirmed size accepted (size not enforced while NULL)");
+const dReal = await asAdmin("sa", "select public.admin_dashboard(null) r");
+const dAll = await asAdmin("sa", "select public.admin_dashboard(null, true) r");
+ok(dReal.totals.all === dAll.totals.all - 2 && dReal.test_rows === 2 && dReal.revenue.pending_paise === dAll.revenue.pending_paise - 10000, `dashboard excludes test rows (real ${dReal.totals.all}, with test ${dAll.totals.all})`);
+const realBefore = (await one("select count(*)::int c from public.registrations where not is_test")).c;
+ok((await asAdmin("co", "select public.admin_delete_test_registrations() r")).error === "forbidden", "coordinator cannot delete test rows");
+const del = await asAdmin("sa", "select public.admin_delete_test_registrations() r");
+const after = await one("select count(*) filter (where is_test)::int t, count(*) filter (where not is_test)::int r from public.registrations");
+ok(del.ok && del.count === 2 && after.t === 0 && after.r === realBefore, `delete test: ${del.count} test rows gone, ${after.r} real rows untouched`);
+ok((await one("select count(*)::int c from public.audit_log where action in ('test.delete','test.delete_all')")).c === 3, "each deleted test row + the summary audited");
+
 console.log("\n# audit log is append-only");
 await server(async () => {
   ok(!!(await tryq("update public.audit_log set action='x'")).err, "server role cannot update audit_log");
