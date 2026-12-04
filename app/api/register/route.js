@@ -2,7 +2,8 @@
 // Price, capacity and status are decided in the database (public.create_registration), never here.
 import { db, rpc } from "@/lib/server/db";
 import { getUpi } from "@/lib/server/publicData";
-import { registerSchema, cleanExtra, codeFor } from "@/lib/server/validate";
+import { buildRegisterSchema, compactExtra, codeFor } from "@/lib/server/validate";
+import { programs } from "@/data/programs";
 import { ipOf, json } from "@/lib/server/request";
 
 export async function POST(request) {
@@ -15,11 +16,16 @@ export async function POST(request) {
   }
   if (body?.website) return json({ ok: false, error: "invalid" }, 400); // honeypot
 
-  const parsed = registerSchema.safeParse(body);
+  // One schema per program, generated from data/registration-forms.js: unknown fields are rejected.
+  const slug = typeof body?.program_slug === "string" ? body.program_slug : "";
+  // Hidden zz-live-* programs exist only for npm run test:live, and only when the server has
+  // ALLOW_TEST_PROGRAMS=1 (never set it in production).
+  const testSlug = process.env.ALLOW_TEST_PROGRAMS === "1" && /^zz-live-[a-z0-9-]+$/.test(slug);
+  if (!testSlug && !programs.some((p) => p.id === slug)) return json({ ok: false, error: "not_found" }, 400);
+  const parsed = buildRegisterSchema(slug).safeParse(body);
   if (!parsed.success) return json({ ok: false, error: codeFor(parsed.error) }, 400);
   const v = parsed.data;
-  const extra = cleanExtra(v.program_slug, v.extra);
-  if (!extra) return json({ ok: false, error: "invalid_extra" }, 400);
+  const extra = compactExtra(v.extra);
 
   const res = await rpc(db({ ip }), "create_registration", {
     p: {

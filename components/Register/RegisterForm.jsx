@@ -11,7 +11,7 @@
 import "./register.css";
 import { useEffect, useId, useRef, useState } from "react";
 import { useLivePrograms, reloadLivePrograms, rupees } from "@/lib/livePrograms";
-import { BASE_FIELDS, extraFieldsFor } from "@/data/registration-forms";
+import { BASE_FIELDS, formFor } from "@/data/registration-forms";
 import { messageFor, post } from "@/lib/messages";
 import { registerCopy as COPY, statusLabel } from "@/data/register";
 
@@ -20,7 +20,7 @@ const QR_SRC = "/payments/upi-qr.png";
 export const PHONE_PATTERN = String.raw`(\+?91|0)?[\s\-]*[6-9]([\s\-]*[0-9]){9}\s*`;
 const DRAFT = (slug) => `astra27-draft:${slug}`;
 const PENDING = "astra27-pending";
-const FIELD_OF = { invalid_phone: "phone", invalid_email: "email", invalid_name: "student_name", invalid_college: "college_name", invalid_student_id: "student_id", invalid_course: "course" };
+const FIELD_OF = { invalid_phone: "phone", invalid_email: "email", invalid_name: "student_name", invalid_college: "college_name", invalid_student_id: "student_id", invalid_course: "course", invalid_team_name: "team_name" };
 const DRAFT_KEYS = ["student_name", "college_name", "student_id", "course", "year", "team_name"]; // never phone / email
 
 const read = (k) => {
@@ -192,7 +192,9 @@ function Brief({ live, program, onNext, onBack }) {
 
 /* ------------------------------------------------------------ form */
 function DetailsForm({ program, onBack, onDone, onError }) {
-  const extra = extraFieldsFor(program.id);
+  const config = formFor(program.id); // this program's own form (data/registration-forms.js)
+  const extra = config.fields ?? [];
+  const extraKeys = extra.map((f) => f.key);
   const minExtra = program.isTeam ? Math.max(0, program.minTeam - 1) : 0;
   const maxExtra = program.isTeam ? Math.max(0, program.maxTeam - 1) : 0;
   const [form, setForm] = useState(() => {
@@ -213,7 +215,8 @@ function DetailsForm({ program, onBack, onDone, onError }) {
   useEffect(() => {
     write(DRAFT(program.id), {
       ...Object.fromEntries(DRAFT_KEYS.map((k) => [k, form[k]])),
-      extra: form.extra,
+      // never store phone numbers (the alternative phone is type "tel")
+      extra: Object.fromEntries((formFor(program.id).fields ?? []).filter((f) => f.type !== "tel").map((f) => [f.key, form.extra[f.key] ?? ""])),
       members: form.members.map((m) => ({ name: m.name, student_id: m.student_id })),
     });
   }, [form, program.id]);
@@ -238,7 +241,8 @@ function DetailsForm({ program, onBack, onDone, onError }) {
       year: form.year,
       team_name: form.team_name,
       team_members: form.members,
-      extra: form.extra,
+      // Only this program's own questions: the server rejects any other key.
+      extra: Object.fromEntries(extraKeys.map((k) => [k, form.extra[k] ?? ""])),
       website: form.website,
     });
     setBusy(false);
@@ -296,8 +300,12 @@ function DetailsForm({ program, onBack, onDone, onError }) {
           <Field
             key={f.key}
             label={f.label}
+            hint={f.hint}
             required={f.required}
-            maxLength={120}
+            type={f.type === "tel" ? "tel" : "text"}
+            inputMode={f.type === "tel" ? "tel" : undefined}
+            pattern={f.type === "tel" ? PHONE_PATTERN : undefined}
+            maxLength={f.type === "tel" ? 20 : f.max ?? 120}
             value={form.extra[f.key] ?? ""}
             onChange={(e) => setForm((x) => ({ ...x, extra: { ...x.extra, [f.key]: e.target.value } }))}
           />
@@ -306,7 +314,14 @@ function DetailsForm({ program, onBack, onDone, onError }) {
       {program.isTeam && (
         <fieldset className="reg-team">
           <legend>{COPY.teamOf(program.minTeam, program.maxTeam)} · {COPY.youAreFirst}</legend>
-          <Field label={COPY.teamName} value={form.team_name} onChange={set("team_name")} maxLength={80} />
+          <Field
+            label={config.teamNameRequired ? config.teamLabel ?? "Team name" : `${config.teamLabel ?? "Team name"} (optional)`}
+            value={form.team_name}
+            onChange={set("team_name")}
+            required={Boolean(config.teamNameRequired)}
+            maxLength={80}
+            invalid={bad === "team_name"}
+          />
           {form.members.map((m, i) => (
             <div className="reg-member" key={i}>
               <Field label={COPY.memberName(i + 2)} value={m.name} onChange={setMember(i, "name")} required minLength={2} maxLength={80} />

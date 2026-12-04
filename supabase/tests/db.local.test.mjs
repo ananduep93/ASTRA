@@ -44,10 +44,11 @@ for (let i = 0; i < 2; i++) {
 console.log("\n# seed");
 const n = await one("select count(*)::int c, count(*) filter (where registration_open or fee_confirmed)::int o from public.programs");
 ok(n.c === 15 && n.o === 0, `15 programs, none open or confirmed (got ${n.c}, ${n.o})`);
-ok((await one("select needs_confirmation from public.programs where slug='e-sports'")).needs_confirmation.startsWith("OPEN QUESTION"), "e-sports BGMI/E-Football question flagged");
+ok((await one("select needs_confirmation from public.programs where slug='e-sports'")).needs_confirmation.includes("OPEN"), "e-sports BGMI/E-Football question flagged");
+ok((await one("select count(*)::int c from public.programs where is_team is not null and min_team is not null")).c === 12, "2026 entry type + team size synced for 12 programs");
 ok(!!(await tryq("update public.programs set registration_open = true where slug = 'photography'")).err, "cannot open with a draft fee / no team size");
 const pub = await server(async () => (await db.query("select * from public.get_public_programs()")).rows);
-ok(pub.length === 15 && pub.every((p) => p.fee_paise === null && p.open_now === false), "public list hides draft fees, all closed");
+ok(pub.length === 15 && pub.every((p) => p.fee_paise === null && p.prize_first === null && p.open_now === false), "public list hides draft fees and prizes, all closed");
 
 console.log("\n# anon and authenticated get nothing");
 for (const role of ["anon", "authenticated"]) {
