@@ -1,5 +1,7 @@
 // LIVE test against the Supabase project and a running site (npm run build && npm start).
-// Needs SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, SUPABASE_SECRET_KEY in .env.local.
+// Needs SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, SUPABASE_SECRET_KEY in .env.local, and the site
+// started with ALLOW_TEST_PROGRAMS=1 (lets the API accept the hidden zz-live-* programs; never set
+// it in production).
 // Run: npm run test:live      (SITE=http://localhost:3000 by default)
 //
 // It creates two hidden test programs (slugs zz-live-*, not in data/programs.js, so the site never
@@ -81,8 +83,14 @@ try {
   ok((await post(body("zz-live-team", { student_id: "" , team_members: [{ name: "M Two" }] }))).error === "invalid_student_id", "missing college ID rejected");
   ok((await post(body("zz-live-team"))).error === "invalid_team", "team below minimum rejected");
   ok((await post(body("zz-live-team", { team_members: [1, 2, 3].map((i) => ({ name: `Member ${i}x` })) }))).error === "invalid_team", "team above maximum rejected");
-  const t = await post(body("zz-live-team", { team_members: [{ name: "M Two" }], amount_paise: 1, fee_paise: 1, amountPaise: 1, status: "confirmed" }));
-  ok(t.ok && t.amountPaise === 5000 && t.status === "held", "fee / status in the request ignored", `amount=${t.amountPaise} status=${t.status}`);
+  const t = await post(body("zz-live-team", { team_members: [{ name: "M Two" }], amount_paise: 1, fee_paise: 1, status: "confirmed" }));
+  ok(t.error === "unknown_field", "tampered fee / status in the request -> rejected (unknown field)", t.error);
+  const u = await post(body("zz-live-team", { team_members: [{ name: "M Two" }], extra: { shoe_size: "9" } }));
+  ok(u.error === "unknown_field", "question not in the program's form -> rejected", u.error);
+  const real = await post(body("photography", { team_members: [] , extra: { alt_phone: "", game: "BGMI" } }));
+  ok(real.error === "unknown_field", "real program: field from another program's form -> rejected", real.error);
+  const fee = await post(body("zz-live-team", { team_members: [{ name: "M Two" }] }));
+  ok(fee.ok && fee.amountPaise === 5000, "amount always the database fee", `amount=${fee.amountPaise}`);
   const { data: wide } = await admin.from("registrations").select("program_name, student_id, course, year, is_team, team_name, team_members, amount_paise").eq("idempotency_key", same.idempotency_key).single();
   ok(wide?.program_name === "TEST team" && wide.is_team && wide.team_members?.[0]?.student_id === "LT-002", "one wide row: student + team columns filled", JSON.stringify(wide));
 
