@@ -2,6 +2,7 @@
 // registration, the same columns as the table). Super admins and coordinators only
 // (coordinators: their programs). Cells starting with = + - @ are neutralised (spreadsheet
 // formula injection). The export itself is audited.
+// The normal export NEVER contains test rows. ?kind=test exports ONLY test rows (separate file).
 import { getAdmin } from "@/lib/server/auth";
 import { readFilters, registrationsQuery, csvCell } from "@/lib/server/adminQueries";
 
@@ -17,7 +18,9 @@ export async function GET(request) {
     return new Response("Not authorised", { status: 403, headers: { "Cache-Control": "no-store" } });
   }
   const c = a.db();
-  const f = readFilters(Object.fromEntries(new URL(request.url).searchParams));
+  const sp = Object.fromEntries(new URL(request.url).searchParams);
+  const testExport = sp.kind === "test";
+  const f = { ...readFilters(sp), test: testExport ? "only" : "hide" };
   const { data: rows, error } = await registrationsQuery(c, a, f, { paged: false, select: "*" }).limit(10000);
   if (error) return new Response("Could not load registrations", { status: 500, headers: { "Cache-Control": "no-store" } });
 
@@ -36,14 +39,14 @@ export async function GET(request) {
   );
 
   await c.from("audit_log").insert({
-    actor: a.user.id, actor_email: a.user.email, action: "registrations.export", entity: "registrations",
+    actor: a.user.id, actor_email: a.user.email, action: testExport ? "registrations.export_test" : "registrations.export", entity: "registrations",
     after: { filters: f, rows: rows.length }, ip: a.ip,
   });
 
   return new Response("﻿" + [COLUMNS.join(","), ...lines].join("\r\n"), {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": `attachment; filename="astra27-registrations.csv"`,
+      "Content-Disposition": `attachment; filename="${testExport ? "astra27-TEST-registrations.csv" : "astra27-registrations.csv"}"`,
       "Cache-Control": "no-store",
     },
   });

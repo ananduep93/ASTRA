@@ -76,6 +76,11 @@ export default function RegisterForm({ slug, onPick, headingId }) {
 
   return (
     <div className="reg-flow">
+      {live.testMode && (
+        <p className="reg-testribbon" role="status">
+          <strong>{COPY.testRibbon}</strong> {COPY.testRibbonNote}
+        </p>
+      )}
       <ol className="reg-steps" aria-label={COPY.progress}>
         {COPY.steps.map((s, i) => (
           <li key={s} data-state={i < stepIndex ? "done" : i === stepIndex ? "now" : "next"} aria-current={i === stepIndex ? "step" : undefined}>
@@ -144,6 +149,7 @@ function Picker({ live, onPick }) {
 
 /* ------------------------------------------------------------ brief */
 function teamText(p) {
+  if (p.isTeam && p.minTeam == null) return "Team (size TBA)";
   if (p.isTeam == null || p.minTeam == null) return "TBA";
   return p.isTeam ? COPY.teamOf(p.minTeam, p.maxTeam) : COPY.individual;
 }
@@ -195,8 +201,9 @@ function DetailsForm({ program, onBack, onDone, onError }) {
   const config = formFor(program.id); // this program's own form (data/registration-forms.js)
   const extra = config.fields ?? [];
   const extraKeys = extra.map((f) => f.key);
-  const minExtra = program.isTeam ? Math.max(0, program.minTeam - 1) : 0;
-  const maxExtra = program.isTeam ? Math.max(0, program.maxTeam - 1) : 0;
+  // Team size from the database. Not confirmed yet (NULL, test mode only) = not enforced: 0 to 19 extra members.
+  const minExtra = program.isTeam && program.minTeam != null ? Math.max(0, program.minTeam - 1) : 0;
+  const maxExtra = program.isTeam ? (program.maxTeam != null ? Math.max(0, program.maxTeam - 1) : 19) : 0;
   const [form, setForm] = useState(() => {
     const d = read(DRAFT(program.id)) ?? {};
     const members = Array.from({ length: Math.max(minExtra, Math.min(maxExtra, d.members?.length ?? 0)) }, (_, i) => ({
@@ -259,6 +266,8 @@ function DetailsForm({ program, onBack, onDone, onError }) {
       holdExpiresAt: res.holdExpiresAt,
       upiId: res.upiId,
       upiPayee: res.upiPayee,
+      provider: res.payment?.provider ?? "upi_qr", // chosen by the server
+      isTest: Boolean(res.isTest),
       phone: form.phone, // memory only: not written to storage below
       done: res.status !== "held",
       status: res.status,
@@ -398,6 +407,50 @@ function PayStep({ pending, onDone, onRestart, setError }) {
     );
   }
 
+  const mm = left == null ? "--:--" : `${String(Math.floor(left / 60)).padStart(2, "0")}:${String(left % 60).padStart(2, "0")}`;
+
+  // TEST MODE: no QR, no UTR. Two buttons; the server records a fake TEST- UTR (or nothing).
+  async function simulate(outcome) {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    const fd = new FormData();
+    fd.set("reference", pending.reference);
+    fd.set("phone", phone);
+    fd.set("simulate", outcome);
+    const res = await post("/api/register/payment", fd);
+    setBusy(false);
+    if (!res.ok) {
+      setError(res.error === "payment_failed" ? COPY.testFailed : messageFor(res.error));
+      if (res.error === "expired") onDone({ ...pending, expired: true });
+      return;
+    }
+    onDone({ ...pending, done: true, status: res.status, utr: res.utr });
+  }
+
+  if (pending.provider === "test") {
+    return (
+      <div className="reg-form">
+        <div className="reg-testpay" role="region" aria-label={COPY.testPayTitle}>
+          <p className="reg-testpay-title">{COPY.testPayTitle}</p>
+          <p className="reg-note">{COPY.testPayNote}</p>
+        </div>
+        <dl className="reg-facts">
+          <div><dt>{COPY.reference}</dt><dd className="reg-mono">{pending.reference}</dd></div>
+          <div><dt>{COPY.amount}</dt><dd>{rupees(pending.amountPaise)} · TEST</dd></div>
+          <div><dt>{COPY.holdLeft}</dt><dd className="reg-mono">{mm}</dd></div>
+        </dl>
+        {!pending.phone && (
+          <Field label={COPY.phoneAgain} value={phone} onChange={(e) => setPhone(e.target.value)} type="tel" inputMode="tel" autoComplete="tel-national" required pattern={PHONE_PATTERN} maxLength={20} />
+        )}
+        <div className="reg-actions">
+          <button type="button" className="reg-btn" disabled={busy || !phone} onClick={() => simulate("success")}>{COPY.testSuccess}</button>
+          <button type="button" className="reg-btn reg-btn--ghost" disabled={busy || !phone} onClick={() => simulate("failure")}>{COPY.testFailure}</button>
+        </div>
+      </div>
+    );
+  }
+
   async function submit(e) {
     e.preventDefault();
     if (busy) return;
@@ -425,7 +478,6 @@ function PayStep({ pending, onDone, onRestart, setError }) {
   const upiLink = pending.upiId
     ? `upi://pay?pa=${encodeURIComponent(pending.upiId)}&pn=${encodeURIComponent(pending.upiPayee ?? "")}&am=${amount}&cu=INR&tn=${encodeURIComponent(pending.reference)}`
     : null;
-  const mm = left == null ? "--:--" : `${String(Math.floor(left / 60)).padStart(2, "0")}:${String(left % 60).padStart(2, "0")}`;
 
   return (
     <form onSubmit={submit} className="reg-form" aria-busy={busy}>

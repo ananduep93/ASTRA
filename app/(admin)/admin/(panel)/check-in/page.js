@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { requireAdmin, canWrite } from "@/lib/server/auth";
 import { rpc } from "@/lib/server/db";
 import { checkIn } from "../../actions";
-import { Gate, Loading, Notice, Empty, Badge, fmtDate, one } from "@/components/AdminUI";
+import { Gate, Loading, Notice, Empty, Badge, TestBadge, fmtDate, one } from "@/components/AdminUI";
 
 export const metadata = { title: "Check-in" };
 
@@ -25,7 +25,7 @@ async function CheckIn({ searchParams }) {
   const digits = raw.replace(/\D/g, "").slice(-10);
   let rows = [];
   if (raw) {
-    let q = c.from("registrations").select("id, reference, status, student_name, phone, team_name, checked_in_at, program_slug, program_name").limit(20);
+    let q = c.from("registrations").select("id, reference, status, student_name, phone, team_name, checked_in_at, program_slug, program_name, is_test").limit(20);
     q = /^AST27-/.test(ref) || /[A-Z]/.test(ref) ? q.ilike("reference", `%${ref}%`) : digits.length >= 6 ? q.ilike("phone", `%${digits}%`) : q.eq("reference", "-");
     if (a.scope) q = q.in("program_slug", a.scope);
     const { data, error } = await q;
@@ -51,7 +51,7 @@ async function CheckIn({ searchParams }) {
           {rows.map((r) => (
             <div key={r.id} className="adm-card">
               <div className="adm-head" style={{ marginBottom: "0.25rem" }}>
-                <strong className="adm-mono">{r.reference}</strong>
+                <strong className="adm-mono">{r.reference}<TestBadge on={r.is_test} /></strong>
                 <Badge status={r.status} />
               </div>
               <p>{r.student_name}{r.team_name ? ` · ${r.team_name}` : ""} · {r.program_name}</p>

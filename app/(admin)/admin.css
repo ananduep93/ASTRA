@@ -390,3 +390,14 @@ a {
   margin: 12vh auto 0;
   padding: 0 1rem;
 }
+
+.adm-badge--test {
+  margin-left: 0.35rem;
+  border: 1px dashed #6b4b00;
+  background: #fff6d6;
+  color: #6b4b00;
+  letter-spacing: 0.08em;
+}
+.adm-danger-zone {
+  border-color: #8a1c1c;
+}

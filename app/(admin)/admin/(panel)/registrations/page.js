@@ -5,7 +5,7 @@ import Link from "next/link";
 import { requireAdmin, canWrite, inScope } from "@/lib/server/auth";
 import { readFilters, registrationsQuery, STATUSES, PAGE_SIZE } from "@/lib/server/adminQueries";
 import { setStatus, editContact, saveNotes, checkIn } from "../../actions";
-import { Gate, Loading, Notice, Empty, Badge, fmtDate, fmtMoney, hrefWith, one, statusText } from "@/components/AdminUI";
+import { Gate, Loading, Notice, Empty, Badge, TestBadge, fmtDate, fmtMoney, hrefWith, one, statusText } from "@/components/AdminUI";
 import ConfirmButton from "@/components/AdminConfirm";
 
 export const metadata = { title: "Registrations" };
@@ -64,13 +64,21 @@ async function List({ searchParams }) {
             </select>
           </label>
           <label className="adm-field">College<input name="college" defaultValue={f.college} maxLength={80} /></label>
+          <label className="adm-field">Test registrations
+            <select name="test" defaultValue={f.test}>
+              <option value="">Show (with TEST badge)</option>
+              <option value="hide">Hide</option>
+              <option value="only">Only test</option>
+            </select>
+          </label>
           <label className="adm-field">From<input type="date" name="from" defaultValue={f.from} /></label>
           <label className="adm-field">To<input type="date" name="to" defaultValue={f.to} /></label>
         </div>
         <div className="adm-actions">
           <button className="adm-btn" type="submit">Apply</button>
           <Link className="adm-btn adm-btn--ghost" href="/admin/registrations">Clear</Link>
-          {write && <a className="adm-btn adm-btn--ghost" href={exportHref}>Export CSV (these filters)</a>}
+          {write && <a className="adm-btn adm-btn--ghost" href={exportHref}>Export CSV (real only)</a>}
+          {write && <a className="adm-btn adm-btn--ghost" href={hrefWith("/admin/export", sp, { id: null, page: null, kind: "test" })}>Export test rows</a>}
         </div>
       </form>
 
@@ -99,7 +107,7 @@ async function List({ searchParams }) {
                       <td>
                         <input type="checkbox" name="registration_id" value={r.id} aria-label={`Select ${r.reference}`} disabled={!write || r.status !== "confirmed" || !!r.checked_in_at} />
                       </td>
-                      <td><Link className="adm-mono" href={hrefWith("/admin/registrations", sp, { id: r.id })}>{r.reference}</Link></td>
+                      <td><Link className="adm-mono" href={hrefWith("/admin/registrations", sp, { id: r.id })}>{r.reference}</Link><TestBadge on={r.is_test} /></td>
                       <td>{r.student_name}<br /><span className="adm-sub">{r.phone}</span></td>
                       <td>{r.program_name}</td>
                       <td><Badge status={r.status} />{r.checked_in_at ? " ✓ in" : ""}</td>
@@ -142,7 +150,7 @@ async function Detail({ a, id, here, closeHref }) {
   return (
     <section className="adm-card" aria-labelledby="reg-h">
       <div className="adm-head" style={{ marginBottom: "0.5rem" }}>
-        <h2 id="reg-h" className="adm-h2 adm-mono" style={{ marginTop: 0, fontSize: "1.2rem" }}>{r.reference}</h2>
+        <h2 id="reg-h" className="adm-h2 adm-mono" style={{ marginTop: 0, fontSize: "1.2rem" }}>{r.reference}<TestBadge on={r.is_test} /></h2>
         <Link href={closeHref} aria-label="Close details">Close</Link>
       </div>
       <dl className="adm-dl">
@@ -170,7 +178,7 @@ async function Detail({ a, id, here, closeHref }) {
       <h3 className="adm-h2">Payment</h3>
       {r.utr ? (
         <dl className="adm-dl">
-          <dt>Method</dt><dd>{r.payment_method === "upi_qr" ? "UPI QR" : r.payment_method}</dd>
+          <dt>Method</dt><dd>{r.payment_method === "upi_qr" ? "UPI QR" : r.payment_method === "test" ? "TEST payment (no money)" : r.payment_method}</dd>
           <dt>UTR</dt><dd className="adm-mono">{r.utr}</dd>
           <dt>Paid from</dt><dd className="adm-mono">{r.payer_upi_id}</dd>
           <dt>Payer name</dt><dd>{r.payer_name}</dd>

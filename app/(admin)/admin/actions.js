@@ -252,6 +252,15 @@ export async function updateSettings(fd) {
   back("/admin/settings", error ? { err: ERR.server } : { ok: "Settings saved." });
 }
 
+/* ------------------------------------------------------------ test data */
+/** Super admin only: removes every is_test row (and nothing else). Audited row by row in the database. */
+export async function deleteTestRegistrations(fd) {
+  const a = await actor(fd, { roles: ["super_admin"] });
+  if (str(fd, "confirm") !== "DELETE TEST") back("/admin", { err: 'Type DELETE TEST to confirm.' });
+  const res = await rpc(a.db(), "admin_delete_test_registrations", {});
+  back("/admin", res?.ok ? { ok: `${res.count} test registration(s) deleted. Real registrations were not touched.` } : { err: errText(res?.error) });
+}
+
 /* ------------------------------------------------------------ colleges */
 export async function mergeColleges(fd) {
   const a = await actor(fd, { roles: ["super_admin"] });

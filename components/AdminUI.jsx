@@ -8,6 +8,11 @@ export const fmtMoney = (paise) => (paise == null ? "–" : rupeesText(paise));
 export const statusText = (s) => String(s ?? "").replace(/_/g, " ");
 export const one = (v) => (Array.isArray(v) ? v[0] : v) ?? "";
 
+/** Marks a registration made in TEST MODE (is_test = true). */
+export function TestBadge({ on }) {
+  return on ? <span className="adm-badge adm-badge--test" title="Test registration (is_test)">TEST</span> : null;
+}
+
 export function Badge({ status }) {
   return <span className="adm-badge" data-s={status}>{statusText(status)}</span>;
 }

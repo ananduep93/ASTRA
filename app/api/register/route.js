@@ -1,7 +1,8 @@
 // POST /api/register: create a registration and hold a seat for 15 minutes.
 // Price, capacity and status are decided in the database (public.create_registration), never here.
 import { db, rpc } from "@/lib/server/db";
-import { getUpi } from "@/lib/server/publicData";
+import { paymentProvider } from "@/lib/server/payments";
+import { isTestMode } from "@/lib/server/testMode";
 import { buildRegisterSchema, compactExtra, codeFor } from "@/lib/server/validate";
 import { programs } from "@/data/programs";
 import { ipOf, json } from "@/lib/server/request";
@@ -42,17 +43,23 @@ export async function POST(request) {
       team_members: v.team_members.map((m) => ({ name: m.name, phone: m.phone || "", student_id: m.student_id || "" })),
       extra,
       website: "",
+      // Only this server can ask for a test registration, and only in test mode (never in production).
+      ...(isTestMode() ? { test: "true" } : {}),
     },
   });
   if (!res?.ok) return json({ ok: false, error: res?.error ?? "server" }, res?.error === "rate_limited" ? 429 : 400);
 
-  const upi = await getUpi(ip);
+  // What the payment step shows comes from the active provider (test or UPI QR).
+  const payment = await paymentProvider().createPayment({ reference: res.reference, amountPaise: res.amount_paise }, { ip });
   return json({
     ok: true,
     reference: res.reference,
     status: res.status,
     amountPaise: res.amount_paise,
     holdExpiresAt: res.held_until ?? null,
-    ...upi,
+    isTest: Boolean(res.is_test),
+    payment,
+    upiId: payment.upiId ?? null,
+    upiPayee: payment.upiPayee ?? null,
   });
 }

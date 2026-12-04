@@ -10,7 +10,8 @@
     "start": "next start",
     "lint": "eslint",
     "test:db": "node supabase/tests/db.local.test.mjs",
-    "test:live": "node --env-file=.env.local supabase/tests/live.test.mjs"
+    "test:live": "node --env-file=.env.local supabase/tests/live.test.mjs",
+    "test:unit": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./supabase/tests/stub-server-only.mjs supabase/tests/unit.test.mjs"
   },
   "dependencies": {
     "@gsap/react": "^2.1.2",

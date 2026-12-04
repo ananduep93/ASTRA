@@ -6,7 +6,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { requireAdmin, canWrite } from "@/lib/server/auth";
 import { reviewPayment } from "../../actions";
-import { Gate, Loading, Notice, Empty, Badge, fmtDate, fmtMoney, one } from "@/components/AdminUI";
+import { Gate, Loading, Notice, Empty, Badge, TestBadge, fmtDate, fmtMoney, one } from "@/components/AdminUI";
 import QueueKeys from "@/components/AdminQueueKeys";
 import ConfirmButton from "@/components/AdminConfirm";
 
@@ -34,7 +34,7 @@ async function Queue({ searchParams }) {
   // Payments are columns on the registration row: the queue is every registration awaiting verification.
   let q = c
     .from("registrations")
-    .select("id, reference, student_name, phone, email, college_name, student_id, program_slug, program_name, status, amount_paise, utr, payer_upi_id, payer_name, paid_at, payment_screenshot_path")
+    .select("id, reference, student_name, phone, email, college_name, student_id, program_slug, program_name, status, amount_paise, utr, payer_upi_id, payer_name, paid_at, payment_screenshot_path, is_test, payment_method")
     .eq("status", "payment_submitted")
     .order("paid_at", { ascending: true })
     .limit(200);
@@ -88,7 +88,7 @@ async function Queue({ searchParams }) {
                 {rows.map((p) => (
                   <tr key={p.id} aria-current={p.id === id ? "true" : undefined}>
                     <td>
-                      <Link href={`/admin/payments?id=${p.id}`} data-queue-item className="adm-mono">{p.reference}</Link>
+                      <Link href={`/admin/payments?id=${p.id}`} data-queue-item className="adm-mono">{p.reference}</Link><TestBadge on={p.is_test} />
                     </td>
                     <td>{p.program_name}</td>
                     <td>{fmtMoney(p.amount_paise)}</td>
@@ -104,7 +104,7 @@ async function Queue({ searchParams }) {
           </div>
           {sel ? (
             <section className="adm-card" aria-labelledby="pay-h">
-              <h2 id="pay-h" className="adm-h2" style={{ marginTop: 0 }}>{sel.reference}</h2>
+              <h2 id="pay-h" className="adm-h2" style={{ marginTop: 0 }}>{sel.reference}<TestBadge on={sel.is_test} /></h2>
               {flags(sel).length > 0 && <p style={{ margin: "0.5rem 0" }}>{flags(sel).map((f) => <span key={f} className="adm-flag">{f}</span>)}</p>}
               <dl className="adm-dl" style={{ marginTop: "0.5rem" }}>
                 <dt>Program</dt><dd>{sel.program_name}</dd>

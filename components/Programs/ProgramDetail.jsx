@@ -50,7 +50,6 @@ import { toProgress, programsScrollY, HERO_END } from "@/lib/journey";
 import { overlayUi, indexState, CARDS_HASH } from "@/lib/missionIndex";
 import ShapeArt from "./ShapeArt";
 import { useLivePrograms } from "@/lib/livePrograms";
-import { registrationLive } from "@/data/site";
 import { openRegister } from "@/lib/registerSheet";
 
 if (typeof window !== "undefined") gsap.registerPlugin(SplitText);
@@ -645,7 +644,7 @@ export default function ProgramDetail() {
                 </div>
               ))}
             </dl>
-            {registrationLive() && livePrograms.find((p) => p.id === shown.id)?.open ? (
+            {livePrograms.find((p) => p.id === shown.id)?.open ? (
               <button type="button" className="detail-register" data-live="true" onClick={() => openRegister(shown.id)}>
                 {COPY.register}
               </button>

@@ -433,3 +433,28 @@
     align-items: end;
   }
 }
+
+/* ------------------------------------------------------------ TEST MODE (local dev only) */
+.reg-testribbon {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.6rem;
+  margin-top: var(--astra-space-xs);
+  padding: 0.5rem 0.75rem;
+  border: 2px dashed var(--astra-white);
+  background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--astra-white) 10%, transparent) 0 10px, transparent 10px 20px);
+  font-size: var(--astra-text-small);
+}
+.reg-testribbon strong {
+  letter-spacing: 0.12em;
+}
+.reg-testpay {
+  padding: var(--astra-space-sm);
+  border: 2px dashed var(--astra-accent);
+  background: color-mix(in srgb, var(--astra-accent) 8%, transparent);
+}
+.reg-testpay-title {
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}

@@ -8,14 +8,14 @@
  *    link still goes to /register.
  * `variant` picks the size: "nav" (small, fixed bar) or "block" (footer).
  */
-import { site, REGISTRATION_OPEN, REGISTRATION_URL } from "@/data/site";
+import { site, REGISTRATION_URL } from "@/data/site";
 import { useLivePrograms } from "@/lib/livePrograms";
 import { openRegister } from "@/lib/registerSheet";
 
 export default function RegisterPill({ variant = "nav", className = "" }) {
   const { open } = useLivePrograms();
   const cls = `reg-pill reg-pill--${variant} ${className}`.trim();
-  if (REGISTRATION_OPEN && open) {
+  if (open) {
     return (
       <a
         className={cls}
