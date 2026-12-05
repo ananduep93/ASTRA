@@ -88,7 +88,7 @@ export const scrollCueCopy = {
 
 export const skipCopy = {
   label: "Skip intro",
-  sr: "Skip the intro and go to the mission index",
+  sr: "Skip intro", // the button is an icon: this is its name (during the intro: to the hero; after it: to the mission index)
 };
 
 /** Helpers: value or TBA; entries with content only. */

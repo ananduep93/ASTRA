@@ -916,17 +916,15 @@ button.squad-row:focus-visible .squad-name {
   bottom: calc(var(--hud-edge-b) + 18px);
   left: 50%;
   z-index: 12; /* outside #page-wrapper: above the page content (10), under the menu (55) */
-  min-height: 44px;
-  padding: 0 1.1rem;
-  border: 1px solid color-mix(in srgb, var(--astra-accent) 60%, transparent);
-  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  width: 44px; /* small sign, still a full 44px tap target */
+  height: 44px;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--astra-accent) 45%, transparent);
+  border-radius: 50%;
   background: color-mix(in srgb, var(--astra-black) 55%, transparent);
-  color: var(--astra-white);
-  font-family: var(--astra-font-body);
-  font-size: 0.875rem;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  color: color-mix(in srgb, var(--astra-white) 85%, transparent);
   cursor: pointer;
   opacity: 0;
   transform: translateX(-50%);
@@ -937,6 +935,7 @@ button.squad-row:focus-visible .squad-name {
 @media (hover: hover) {
   .skip-intro:hover {
     border-color: var(--astra-accent-hover);
+    color: var(--astra-white);
   }
 }
 .skip-intro:focus-visible {

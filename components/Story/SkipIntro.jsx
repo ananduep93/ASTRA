@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * "Skip intro": a quiet button at the bottom centre of the opening. It fades in
+ * "Skip intro": a small round sign (skip-forward icon, 44px tap target) at the bottom centre of the opening. It fades in
  * about 1s after load and stays while the visitor is still in the hero (before
  * the star-iris). Keyboard: a real <button> (Tab, Enter / Space).
  * Pressed DURING the emblem intro (lib/intro.js introActive, plan V2 phase A): a short
@@ -103,8 +103,12 @@ export default function SkipIntro() {
 
   return (
     <>
-      <button ref={btn} type="button" className="skip-intro" hidden aria-label={skipCopy.sr} onClick={skip}>
-        {skipCopy.label}
+      {/* A small round sign (skip forward); the name is for screen readers, the title a hover tooltip. */}
+      <button ref={btn} type="button" className="skip-intro" hidden aria-label={skipCopy.sr} title={skipCopy.label} onClick={skip}>
+        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">
+          <path d="M3 3.5 8.5 8 3 12.5Z M8 3.5 13.5 8 8 12.5Z" fill="currentColor" />
+          <path d="M14 3.5v9" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+        </svg>
       </button>
       <div ref={veil} className="skip-veil" aria-hidden="true" />
     </>
