@@ -11,8 +11,11 @@
  * emblemIntro.staticHold seconds, then the poster fades and the static hero is underneath.
  *
  * Controller (gsap.ticker, no re-renders):
- *  - locks scrolling for the intro (lib/scrollLock.js) and lifts it when the intro is
- *    done or skipped (phase B will move the unlock after the logo arrival);
+ *  - locks scrolling (lib/scrollLock.js) from the first frame until the logo arrival under
+ *    the hero has landed (Transmission: "done" or "skipped"), plan V2 phase B. It always lifts:
+ *    emblemIntro.lockTimeout seconds after the dots have formed, an absolute cap, the tab
+ *    coming back from hidden, a width or orientation change (these finish the opening at once);
+ *  - then shows the scroll cue (introStatus.lock -> components/Story/ScrollCue.jsx);
  *  - Skip / a menu jump / a programmatic trip end the intro (settled hero);
  *  - stall guards: the canvas never starts (emblemIntro.pendingLimit) or the intro time
  *    stops moving while the tab is visible (emblemIntro.stallSeconds) -> settled hero.
@@ -21,10 +24,20 @@ import { useEffect, useRef } from "react";
 import { preload } from "react-dom";
 import gsap from "gsap";
 import { emblemIntro as E, prefersReducedMotion } from "@/lib/motion";
-import { introStatus, introActive, readVariant, skipEmblemIntro, emblemMeta, installIntroDebug } from "@/lib/intro";
+import {
+  introStatus,
+  introActive,
+  introFormed,
+  timelineFor,
+  readVariant,
+  skipEmblemIntro,
+  emblemMeta,
+  installIntroDebug,
+} from "@/lib/intro";
 import { lockScroll, unlockScroll } from "@/lib/scrollLock";
 import { tripActive } from "@/lib/scrollStore";
-import { SKIP_EVENT } from "@/lib/siteUi";
+import { SKIP_EVENT, endIntro } from "@/lib/siteUi";
+import { storyStatus } from "@/lib/storyStatus";
 import { SCROLL_KEY } from "@/lib/introCss";
 
 const LOCK = "intro";
@@ -41,6 +54,7 @@ export default function IntroPoster() {
     if (new URLSearchParams(window.location.search).get("debug") === "1") installIntroDebug();
 
     introStatus.variant = readVariant();
+    let locked = false; // this load holds the intro scroll lock (plan V2 phase B)
     const playing = introStatus.variant === "full" || introStatus.variant === "short";
     if (!playing) introStatus.state = "done";
     else if (prefersReducedMotion()) {
@@ -50,9 +64,29 @@ export default function IntroPoster() {
       introStatus.state = "skipped"; // the browser restored a position down the page
     } else {
       lockScroll(LOCK);
+      locked = true;
     }
+    // The pre-paint lock (lib/introCss.js introScript) held until now: lib/scrollLock.js has it from
+    // here, or nothing does (reduced motion, restored position, no intro).
+    window.__astraEarlyUnlock?.();
 
     const mounted = performance.now();
+    let formedAt = 0;
+    const arrived = () =>
+      storyStatus.transmission === "done" || storyStatus.transmission === "skipped" || html.dataset.world === "static";
+    const release = (why) => {
+      if (!locked) return;
+      locked = false;
+      unlockScroll(LOCK);
+      // at: page time (ms since navigation) the scroll came back; why: what lifted it.
+      introStatus.lock = { at: Math.round(performance.now()), why };
+    };
+    // A safety net fired: finish the opening at once (settled hero, line, HUD mark), then unlock.
+    const finish = (why) => {
+      if (!locked) return;
+      if (introActive() || !arrived()) endIntro();
+      release(why);
+    };
     let gone = !playing;
     let lastT = -1;
     let lastMove = mounted;
@@ -93,9 +127,15 @@ export default function IntroPoster() {
         }
       }
       if (introStatus.state === "running" && introStatus.drawn) hide();
-      if (!introActive()) {
-        if (introStatus.variant !== "static") hide();
-        unlockScroll(LOCK);
+      if (!introActive() && introStatus.variant !== "static") hide();
+      if (locked) {
+        if (!introActive() && arrived()) release("arrival");
+        else {
+          if (!formedAt && introFormed()) formedAt = now;
+          if (formedAt && (now - formedAt) / 1000 > E.lockTimeout) finish("timeout");
+          else if ((now - mounted) / 1000 > E.pendingLimit + timelineFor(introStatus.variant).duration + E.lockTimeout)
+            finish("cap");
+        }
       }
     };
     gsap.ticker.add(tick);
@@ -103,9 +143,23 @@ export default function IntroPoster() {
     // Hidden tab: the intro clock pauses (HeroParticles), so the stall timer must too.
     const onVisibility = () => {
       if (document.hidden) hiddenSince = performance.now();
-      else if (hiddenSince) lastMove += performance.now() - hiddenSince;
+      else if (hiddenSince) {
+        lastMove += performance.now() - hiddenSince;
+        finish("visibility"); // back from another tab: never come back to a locked page
+      }
     };
     document.addEventListener("visibilitychange", onVisibility);
+    // A width change or a rotation (not the phone's address bar, which only changes the height).
+    let lastWidth = window.innerWidth;
+    const onResize = () => {
+      if (Math.abs(window.innerWidth - lastWidth) < 2) return;
+      lastWidth = window.innerWidth;
+      finish("resize");
+    };
+    const onOrientation = () => finish("orientation");
+    window.addEventListener("resize", onResize);
+    screen.orientation?.addEventListener?.("change", onOrientation);
+    window.addEventListener("orientationchange", onOrientation);
     const onSkip = () => skipEmblemIntro();
     window.addEventListener(SKIP_EVENT, onSkip);
     // Remember the position, so a reload down the page skips the intro (lib/introCss.js introScript).
@@ -125,6 +179,9 @@ export default function IntroPoster() {
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener(SKIP_EVENT, onSkip);
       window.removeEventListener("pagehide", onPageHide);
+      window.removeEventListener("resize", onResize);
+      screen.orientation?.removeEventListener?.("change", onOrientation);
+      window.removeEventListener("orientationchange", onOrientation);
       unlockScroll(LOCK);
     };
   }, []);

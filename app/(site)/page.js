@@ -17,6 +17,7 @@ import Menu from "@/components/Menu/Menu";
 import Footer from "@/components/Footer/Footer";
 import SkipIntro from "@/components/Story/SkipIntro";
 import IntroPoster from "@/components/Story/IntroPoster";
+import ScrollCue from "@/components/Story/ScrollCue";
 import RegisterSheet from "@/components/Register/RegisterSheet";
 import { PROGRAMS_AT } from "@/lib/journey";
 import { finale as FIN, touchScroll } from "@/lib/motion";
@@ -39,6 +40,8 @@ export default function Home() {
       <SkipIntro />
       {/* The emblem intro's first paint (dark page + emblem) until the canvas takes over. Outside #page-wrapper. */}
       <IntroPoster />
+      {/* "Scroll" hint once the intro lock lifts; gone on the first scroll. Outside #page-wrapper. */}
+      <ScrollCue />
       <Menu />
       {/* The registration sheet (portal into <body>, nothing rendered until a Register button opens it). */}
       <RegisterSheet />

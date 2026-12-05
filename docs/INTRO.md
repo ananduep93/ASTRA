@@ -17,6 +17,7 @@ so the dots that form the title are the dots that were the emblem.
 | Dissolve | 2.98 – 4.15 | Dots break away, outline first, with a drift and a soft brightness pulse |
 | Form | 3.7 – 5.7 | Dots travel into "ASTRA 2027" (staggered, left side of the emblem goes left) |
 | Settle | 5.7 – 6.5 | Title holds; fog is gone |
+| Arrival | 5.7 – ~8.8 | The line types under the title, the logo crosses as a comet and lands on the HUD mark (`components/Story/Transmission.jsx`); then scrolling unlocks and the scroll cue shows |
 
 Every value the layers draw comes from ONE pure function, `introFrame(t, variant)` in
 `lib/intro.js`. Change a range in `lib/motion.js` and the canvas, the CSS poster and the
@@ -45,7 +46,8 @@ written to `<html data-intro="...">`:
 | `lib/emblem-meta.json` | Aspect ratio, solid share (`fill`), image size, dot count (written by the script) |
 | `lib/intro.js` | Shared state (`introStatus`), the timeline function, points loader |
 | `lib/introCss.js` | Pre-paint script and the poster's CSS (keyframes sampled from the timeline) |
-| `lib/scrollLock.js` | Blocks wheel, touch and scroll keys while the intro plays |
+| `lib/scrollLock.js` | Blocks wheel, touch and scroll keys while the intro and the logo arrival play |
+| `components/Story/ScrollCue.jsx` | The quiet "Scroll" hint once the lock lifts; gone on the first scroll |
 | `components/Story/IntroPoster.jsx` | The still emblem in the first HTML, the scroll lock, the stall guards |
 | `components/World/IntroLayer.jsx` | Fog, embers, emblem image, sweep and glow (one full-screen shader) |
 | `components/World/HeroParticles.jsx` | The dots: emblem → dissolve → "ASTRA 2027" |
@@ -75,9 +77,25 @@ soften and brighten to the letters' dots as each one starts its flight.
 for 2.5 s while the tab is visible, the intro is skipped to the settled hero. If
 JavaScript never runs, there is no poster at all. A hidden tab pauses the intro clock.
 
-**Skip.** The Skip button appears with the poster. During the intro it ends the intro and
-moves focus to the settled hero (`#top`). After the intro it keeps its old job (jump to
-the program index).
+**Scroll lock (phase B).** Scrolling is locked from the first paint until the logo has
+landed on the HUD mark: wheel, trackpad, touch swipes and the scroll keys (Space, Page Up/Down,
+arrows, Home/End) do nothing, and nothing is queued for later.
+- Before React has loaded, a few lines in the pre-paint script (`lib/introCss.js`) hold the lock;
+  `lib/scrollLock.js` takes over when the page mounts.
+- A gesture still running when the lock lifts (finger still down, trackpad momentum) is swallowed
+  to its end; the next gesture scrolls normally.
+- Lenis is not stopped (that flashes the scrollbar); the gestures never reach it instead.
+- It always lifts: 8 s after the dots have formed (`lockTimeout`), an absolute cap
+  (`pendingLimit` + intro + `lockTimeout`), the tab coming back from hidden, a width change or a
+  rotation. These finish the opening at once (settled hero, line, HUD mark), then unlock.
+- A reload or back/forward while scrolled down plays no intro and never locks.
+- Measured: the lock lifts ~3.1 s after the dots finish (~8.9 s after load) on the full intro.
+
+**Skip.** A small round skip-forward sign at the bottom centre, shown with the poster.
+- During the emblem intro: ends it and moves focus to the settled hero (`#top`).
+- During the logo arrival: the rest of the arrival plays in 0.35 s (`transmission.quickFinish`),
+  then scrolling unlocks.
+- After that: its old job (jump to the program index).
 
 ## Swapping in the SVG emblem
 
@@ -100,10 +118,13 @@ The script prefers the SVG automatically. Nothing else changes.
 - `emblemDots`: dot size (`cover`, in dot spacings), edge (`hardness`) and size cap on the emblem.
 - `calmFrames`, `calmFrameMs`: how calm the page must be before the canvas takes over.
 - `staticHold`, `stallSeconds`, `pendingLimit`: the fallbacks.
+- `lockTimeout`: the scroll lock's safety net (seconds after the dots have formed).
+- `scrollCue` (its own block): the cue's fade times and the light's loop.
+- `transmission.cometStart`, `cometDuration`, `quickFinish`: the arrival's pace.
 
 ## Testing hooks
 
 - `?intro=full|short|none|stars` forces a variant.
 - `?debug=1` installs `window.__astraIntro` with `status()`, `frame(t)`, `seek(t)`,
-  `pause()`, `play()`, `stall()` and `replay(variant)`. The phase A tests used these to
+  `pause()`, `play()`, `stall()`, `replay(variant)` and `lockTimeout(seconds)`. The phase A tests used these to
   capture exact frames.

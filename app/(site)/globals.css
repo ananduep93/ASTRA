@@ -943,6 +943,61 @@ button.squad-row:focus-visible .squad-name {
   outline: 2px solid var(--astra-accent);
   outline-offset: 3px;
 }
+/* The scroll cue (components/Story/ScrollCue.jsx): above the Skip button, once the intro lock lifts.
+   A word and a thin line with a light running down it. Opacity in/out from GSAP; no bounce. */
+.scroll-cue {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--hud-edge-b) + 18px + 44px + 20px); /* clear of the Skip button (44px tall) */
+  z-index: 11;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding-left: 0.32em; /* balances the letter-spacing after the last letter */
+  color: color-mix(in srgb, var(--astra-white) 70%, transparent);
+  font-family: var(--astra-font-body);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+.scroll-cue[hidden] {
+  display: none;
+}
+.scroll-cue-line {
+  position: relative;
+  width: 1px;
+  height: 40px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--astra-white) 18%, transparent);
+}
+.scroll-cue-line i {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, transparent, var(--astra-accent));
+  transform: translateY(-100%);
+  animation: astra-cue-travel var(--cue-travel, 2.4s) var(--astra-ease-inOut) infinite;
+}
+@keyframes astra-cue-travel {
+  0% {
+    transform: translateY(-100%);
+  }
+  65%,
+  100% {
+    transform: translateY(100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scroll-cue-line i {
+    animation: none;
+    transform: none;
+    opacity: 0.5;
+  }
+}
 /* The jump's short black veil (above the page and HUD, under the menu). */
 .skip-veil {
   position: fixed;

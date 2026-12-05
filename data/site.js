@@ -81,6 +81,11 @@ export const footerCopy = {
 };
 
 /** The intro skip button. */
+// The quiet hint under the hero once the intro has finished (components/Story/ScrollCue.jsx).
+export const scrollCueCopy = {
+  label: "Scroll", // EDITABLE
+};
+
 export const skipCopy = {
   label: "Skip intro",
   sr: "Skip the intro and go to the mission index",

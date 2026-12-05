@@ -8,7 +8,9 @@
  *     points and settles top left, exactly on the HUD mark,
  *  3. the HUD mark takes over (components/HUD/Hud.jsx); the comet hides.
  * Scrolling back never replays it. Reloaded mid-page: skipped, mark shown at once.
- * Skip intro (components/Story/SkipIntro.jsx) or a menu jump ends it at once (SKIP_EVENT).
+ * A menu jump ends it at once (SKIP_EVENT). The Skip button during the arrival plays the rest
+ * quickly (transmission.quickFinish), so the comet still lands on the mark (plan V2 phase B:
+ * the page stays locked until then, components/Story/IntroPoster.jsx).
  * Already seen in this tab session (lib/siteUi.js introSeen): no typing or comet, the
  * line and the mark simply appear once the (shorter) headline intro has formed.
  * Then the line fades with scroll as the camera starts its flight.
@@ -29,7 +31,7 @@ import { scrollState, rangeSmooth } from "@/lib/scrollStore";
 import { storyStatus } from "@/lib/storyStatus";
 import { heroProgress, toVh } from "@/lib/journey";
 import { SKIP_EVENT, introSeen, markIntroSeen } from "@/lib/siteUi";
-import { introSettled } from "@/lib/intro";
+import { introFormed } from "@/lib/intro";
 
 const isStatic = () => document.documentElement.dataset.world === "static";
 
@@ -132,8 +134,9 @@ export default function Transmission() {
         }
         if (storyStatus.transmission === "waiting") {
           if (storyStatus.heroRunning && storyStatus.heroSkipped) skip();
-          // After the emblem intro has fully settled (lib/motion.js emblemIntro: the "settle" beat).
-          else if (storyStatus.heroForm >= 1 && introSettled()) (seen ? skip : play)();
+          // As soon as the dots have formed ASTRA 2027 (plan V2 phase B: the page is locked until the
+          // comet lands, so it no longer waits for the intro's settle beat).
+          else if (storyStatus.heroForm >= 1 && introFormed()) (seen ? skip : play)();
         }
         // The line fades as the camera starts its flight (scroll-linked, reverses on scroll back).
         if (storyStatus.transmission !== "waiting") {
@@ -148,10 +151,16 @@ export default function Transmission() {
       };
       window.addEventListener("resize", onResize);
 
-      // Skip intro / a menu jump: stop the typing and the comet where they are, show the end state.
-      const onSkip = () => {
+      // A menu jump / the safety nets: stop the typing and the comet where they are, show the end state.
+      // The Skip button ({ finish: true }) during the arrival: play the rest quickly instead.
+      const onSkip = (e) => {
         const t = storyStatus.transmission;
         if (t === "done" || t === "skipped") return;
+        if (e.detail?.finish && tl) {
+          const left = tl.duration() - tl.time();
+          if (left > T.quickFinish) tl.timeScale(left / T.quickFinish);
+          return;
+        }
         tl?.kill();
         tl = null;
         split?.revert();

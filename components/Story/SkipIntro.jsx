@@ -6,7 +6,9 @@
  * the star-iris). Keyboard: a real <button> (Tab, Enter / Space).
  * Pressed DURING the emblem intro (lib/intro.js introActive, plan V2 phase A): a short
  * black veil, the settled hero behind it (ASTRA 2027 formed, line and HUD mark shown,
- * scrolling unlocked), then the veil lifts. Pressed after the intro: as before, the page
+ * scrolling unlocked), then the veil lifts. Pressed during the logo arrival that follows (the
+ * page is still locked, plan V2 phase B): no veil, the arrival plays out quickly
+ * (transmission.quickFinish) and scrolling unlocks when the comet lands. Pressed after that: as before, the page
  * and the scene jump to the start of the mission index behind the veil.
  * Live story only (the static page has no intro). Opacity only.
  */
@@ -19,6 +21,7 @@ import { toVh, heroProgress } from "@/lib/journey";
 import { jumpTo, endIntro, indexStart } from "@/lib/siteUi";
 import { overlayUi } from "@/lib/missionIndex";
 import { introActive } from "@/lib/intro";
+import { scrollLocked } from "@/lib/scrollLock";
 
 export default function SkipIntro() {
   const btn = useRef(null);
@@ -65,6 +68,12 @@ export default function SkipIntro() {
     busy.current = true;
     const v = veil.current;
     const toHero = introActive(); // during the intro: skip to the settled hero, not the index
+    if (!toHero && scrollLocked()) {
+      // The logo arrival is playing (the intro lock is still on): let it land quickly, stay on the hero.
+      endIntro({ finish: true });
+      busy.current = false;
+      return;
+    }
     const go = () => {
       if (toHero) {
         endIntro(); // lib/intro.js ends the emblem intro on this event; the line and the HUD mark show
