@@ -28,7 +28,7 @@ const fragmentShader = /* glsl */ `
   uniform vec2 uResolution;
   uniform sampler2D uTex;
   uniform float uAspect, uEmblemH, uScale;
-  uniform float uImage, uEmerge, uSweep, uSweepW, uSweepK, uSweepHalo, uLevel, uGlow, uGlowK;
+  uniform float uImage, uEmerge, uFaint, uSweep, uSweepW, uSweepK, uSweepHalo, uLevel, uGlow, uGlowK;
   uniform float uFog, uFogK, uEmbers, uEmberRows, uEmberShare, uDpr, uTime;
   uniform vec3 uTint, uAccent, uAccentHi, uDeep;
 
@@ -74,7 +74,7 @@ const fragmentShader = /* glsl */ `
       // Out of the fog: a soft noise threshold sweeps from 0 (nothing) to 1 (all of it).
       // (smoky noise, biased so it materialises from the centre outward)
       float n = 0.62 * fbm(uv * vec2(uAspect, 1.0) * 2.2 + 3.7) + 0.38 * length((uv - 0.5) * vec2(uAspect, 1.0)) / 0.8;
-      float reveal = smoothstep(n - 0.24, n + 0.24, uEmerge * 1.5 - 0.25);
+      float reveal = max(uFaint, smoothstep(n - 0.24, n + 0.24, uEmerge * 1.5 - 0.25)); // a faint silhouette from frame one
       col += uTint * tex.rgb * tex.a * reveal * uImage * uLevel;
       // The light sweep: a narrow band along the emblem's diagonal (tail -> star tip).
       float s = (uv.x * uAspect * 0.8 + uv.y * 0.6) / (uAspect * 0.8 + 0.6);
@@ -110,6 +110,10 @@ export default function IntroLayer() {
           uScale: { value: 1 },
           uImage: { value: 0 },
           uEmerge: { value: 0 },
+          // The poster's faint emblem is a CSS opacity (screen colour); this shader adds light in LINEAR
+          // colour, so the same look needs the floor converted (exponent 1.8: measured against the poster
+          // over this backdrop, test-results/intro/faint-poster-vs-canvas.png).
+          uFaint: { value: Math.pow(E.faint * E.imageLevel, 1.8) / E.imageLevel },
           uSweep: { value: -9 },
           uSweepW: { value: E.sweepWidth },
           uSweepK: { value: E.sweepStrength },
