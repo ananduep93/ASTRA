@@ -12,10 +12,11 @@ so the dots that form the title are the dots that were the emblem.
 | Fog | 0 – 0.9 | Dark green fog and a few ember specks fade in |
 | Emerge | 1.0 – 2.4 | Emblem appears out of the fog, slow push-in (5%), glow behind it |
 | Sweep | 1.4 – 2.45 | A band of light crosses the emblem |
-| Swap | 2.6 – 2.78 | The crisp emblem image hands over to dots on the same pixels |
-| Dissolve | 2.7 – 3.9 | Dots break away, outline first, with a drift and a brightness pulse |
-| Form | 3.6 – 5.6 | Dots travel into "ASTRA 2027" (staggered, left side of the emblem goes left) |
-| Settle | 5.6 – 6.5 | Title holds; fog is gone; scroll unlocks at 6.5 |
+| Swap | 2.5 – 2.88 | Cross-fade on the same pixels: dots fade in over the image (2.5 – 2.72), then the image fades out under them (2.62 – 2.88) |
+| Hold | 2.88 – ~3.1 | The full emblem, now made of dots, holds still |
+| Dissolve | 2.98 – 4.15 | Dots break away, outline first, with a drift and a soft brightness pulse |
+| Form | 3.7 – 5.7 | Dots travel into "ASTRA 2027" (staggered, left side of the emblem goes left) |
+| Settle | 5.7 – 6.5 | Title holds; fog is gone |
 
 Every value the layers draw comes from ONE pure function, `introFrame(t, variant)` in
 `lib/intro.js`. Change a range in `lib/motion.js` and the canvas, the CSS poster and the
@@ -41,7 +42,7 @@ written to `<html data-intro="...">`:
 | `scripts/build-emblem-points.mjs` | Turns the logo into the dots file and the emblem image |
 | `public/intro/emblem-points.bin` | 14,000 dots, 55 KB (format at the top of the script) |
 | `public/intro/emblem.webp` | Crisp emblem image (poster and canvas), 56 KB |
-| `lib/emblem-meta.json` | Aspect ratio, image size, dot count (written by the script) |
+| `lib/emblem-meta.json` | Aspect ratio, solid share (`fill`), image size, dot count (written by the script) |
 | `lib/intro.js` | Shared state (`introStatus`), the timeline function, points loader |
 | `lib/introCss.js` | Pre-paint script and the poster's CSS (keyframes sampled from the timeline) |
 | `lib/scrollLock.js` | Blocks wheel, touch and scroll keys while the intro plays |
@@ -50,8 +51,25 @@ written to `<html data-intro="...">`:
 | `components/World/HeroParticles.jsx` | The dots: emblem → dissolve → "ASTRA 2027" |
 
 **Poster.** The server HTML already contains the emblem (no blank screen while three.js
-loads). Its CSS animation copies the timeline, and the canvas picks up at the poster's own
-time (at most 2.2 s in), then the poster fades out over 0.35 s.
+loads). Its CSS animation copies the timeline and runs on the compositor, so it keeps moving
+while the page starts up. The canvas picks up at the poster's own time (at most 2.4 s in),
+then the poster fades out over 0.35 s. On slow devices the poster can reach 2.4 s first: the
+emblem then holds its pose while a soft glow breathes behind it until the canvas is ready.
+
+**Warm before the takeover.** The canvas only takes over when everything is ready AND the
+main thread is calm (4 frames in a row under 25 ms):
+- every shader is compiled in the background (`renderer.compileAsync`, IntroLayer);
+- the emblem image is decoded off the main thread (`ImageBitmapLoader`) and uploaded with
+  its mipmaps (`renderer.initTexture`);
+- the dots are already placed on the emblem.
+So nothing is compiled, decoded or uploaded while the intro plays (measured: 0 compiles,
+0 uploads, at most 3 draw calls per frame from the takeover to the end).
+
+**The swap.** The dots start exactly on the image's pixels (same box, same push-in scale,
+no swirl at the start of their path), each sized from the emblem's solid area
+(`lib/emblem-meta.json` → `fill`, `emblemDots.cover`) with a firmer edge and the image's
+brightness in their colour, so the dot emblem reads as solid as the image. They shrink,
+soften and brighten to the letters' dots as each one starts its flight.
 
 **Safety nets.** If the canvas never starts within 9 s, or the intro time stops moving
 for 2.5 s while the tab is visible, the intro is skipped to the settled hero. If
@@ -79,6 +97,8 @@ The script prefers the SVG automatically. Nothing else changes.
   scene, so 0.1 already reads as very bright.
 - `imageLevel`: emblem brightness (0.84, so the sweep shows on top of it).
 - `dissolve`, `path`: how loose and swirly the dots are on their way.
+- `emblemDots`: dot size (`cover`, in dot spacings), edge (`hardness`) and size cap on the emblem.
+- `calmFrames`, `calmFrameMs`: how calm the page must be before the canvas takes over.
 - `staticHold`, `stallSeconds`, `pendingLimit`: the fallbacks.
 
 ## Testing hooks

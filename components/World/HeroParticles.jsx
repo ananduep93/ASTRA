@@ -33,6 +33,7 @@ import {
   posterTime,
   loadEmblemPoints,
   emblemHeightPx,
+  emblemMeta,
 } from "@/lib/intro";
 
 const WHITE = new THREE.Color(colors.white);
@@ -105,8 +106,9 @@ function fillEmblem(attrs, target, pts, count) {
     emb[i * 3 + 2] = 0;
     edge[i] = pts.edge[j % M];
     bright[i] = pts.bright[j % M];
-    // Stream order: mostly left -> right along the emblem, a little random so it never marches.
-    delay[i] = 0.8 * pts.u[j % M] + 0.2 * seed[i];
+    // Stream order: mostly left -> right along the emblem, with enough randomness that the
+    // leaving front is soft (no hard edge or hole marching across the emblem).
+    delay[i] = 0.7 * pts.u[j % M] + 0.3 * seed[i];
   };
   for (let r = 0; r < L; r++) place(letters[r], order[r]);
   ambient.forEach((i, a) => place(i, L + a));
@@ -165,9 +167,14 @@ const vertexShader = /* glsl */ `
   uniform float uDissolve;    // 0..1 the emblem dots breaking away
   uniform float uDrift, uTurb, uPulse, uEdgeFirst;
   uniform float uIntroTime;   // the intro clock (seekable), drives the dissolve flow
+  uniform float uEmblemPx;    // dot size (device px) while on the emblem: covers it like the solid image
+  uniform float uEmblemLevel; // dot brightness while on the emblem: the image's level
+  uniform float uEmblemEdge;  // dot's solid core radius on the emblem (0.12 = the soft letter dot, 0.5 = a hard disc)
 
   varying float vAlpha;
   varying float vRed;
+  varying float vHard;
+  varying float vLevel;
 
   float easeInOutCubic(float t) {
     return t < 0.5 ? 4.0 * t * t * t : 1.0 - pow(-2.0 * t + 2.0, 3.0) / 2.0;
@@ -196,9 +203,12 @@ const vertexShader = /* glsl */ `
     float local = clamp((uForm - order * uStagger) / (1.0 - uStagger), 0.0, 1.0);
     float e = easeInOutCubic(local);
 
-    // Spiral in: rotate the "still to travel" vector as it shrinks.
+    // Spiral in: rotate the "still to travel" vector as it shrinks. From the stars the rotation is
+    // largest at the start (they are scattered anyway); from the emblem it must be ZERO at the start,
+    // or every dot would sit off its emblem pixel at the swap: there it rises and falls mid-flight.
     vec3 away = start - aTarget;
-    float ang = (1.0 - e) * uSwirl * (aSeed - 0.5) * 2.0;
+    float turn = mix(1.0 - e, 0.6 * sin(3.14159265 * e), uEmblemMix);
+    float ang = turn * uSwirl * (aSeed - 0.5) * 2.0;
     float c = cos(ang), s = sin(ang);
     away.xy = vec2(c * away.x - s * away.y, s * away.x + c * away.y);
     vec3 pos = aTarget + away * (1.0 - e);
@@ -223,18 +233,25 @@ const vertexShader = /* glsl */ `
 
     // Letter particles stay small and dim while scattered, so the opening sky is calm.
     float isLetter = 1.0 - step(1.5, aKind);
-    // (On the emblem every dot is already full size and brightness.)
+    // (From the emblem every dot starts at full brightness: the emblem terms below take over.)
     float grow = mix(mix(1.0, mix(uScatterSize, 1.0, e), isLetter), 1.0, uEmblemMix);
     float glow = mix(mix(1.0, mix(uScatterAlpha, 1.0, e), isLetter), 1.0, uEmblemMix);
-    // Emblem stage: the source brightness, and a brightness pulse as each dot breaks away.
+    // Emblem stage: while a dot still belongs to the emblem (it fades as its own flight eases in),
+    // it has the emblem's size, brightness and hard edge; a soft pulse as it breaks away.
     float onEmblem = uEmblemMix * (1.0 - e);
     float pulse = sin(3.14159265 * de) * uPulse * onEmblem;
-    glow *= mix(1.0, 0.55 + 0.45 * aBright, onEmblem) * (1.0 + pulse);
+    glow *= 1.0 + pulse;
+    // The emblem's brightness goes into the dot's COLOUR (an opaque dot at the image's level), not its
+    // opacity: an opaque dot over the crisp image then shows exactly the image, no brighter.
+    vLevel = mix(1.0, uEmblemLevel * (0.8 + 0.2 * aBright), onEmblem);
 
     vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
     float dist = -mvPosition.z;
-    gl_PointSize = clamp(aSize * grow * (1.0 + 0.3 * pulse) * uScale / max(dist, 0.001), 1.0, uMaxPx);
+    float px = aSize * grow * uScale / max(dist, 0.001);
+    px = mix(px, uEmblemPx * uEmblemScale, onEmblem) * (1.0 + 0.15 * pulse);
+    gl_PointSize = clamp(px, 1.0, uMaxPx);
     gl_Position = projectionMatrix * mvPosition;
+    vHard = onEmblem;
 
     float twinkle = 1.0 - uShimmer * e * 0.25 * (0.5 + 0.5 * sin(t * 2.3 + aSeed * 60.0));
     float nearFade = smoothstep(0.3, 2.0, dist);                // fade points right at the lens
@@ -251,15 +268,18 @@ const fragmentShader = /* glsl */ `
   uniform float uRedMix;
   varying float vAlpha;
   varying float vRed;
+  varying float vHard;
+  varying float vLevel;
+  uniform float uEmblemEdge;
   ${bgMaskGLSL}
 
   void main() {
     float d = length(gl_PointCoord - 0.5);
-    float a = smoothstep(0.5, 0.12, d) * vAlpha; // soft round dot
+    float a = smoothstep(0.5, mix(0.12, uEmblemEdge, vHard), d) * vAlpha; // soft round dot (firmer on the emblem)
     if (a < 0.01) discard;
     // Always the opposite of the background right behind this dot.
     vec3 col = mix(uLight, uDark, bgWhite(gl_FragCoord.xy));
-    col = mix(col, uRedColor, vRed * uRedMix);
+    col = mix(col, uRedColor, vRed * uRedMix) * vLevel;
     gl_FragColor = vec4(col, a);
     #include <colorspace_fragment>
   }
@@ -308,6 +328,9 @@ export default function HeroParticles({ count }) {
           uPulse: { value: EI.dissolve.pulse },
           uEdgeFirst: { value: EI.dissolve.edgeFirst },
           uIntroTime: { value: 0 },
+          uEmblemPx: { value: 2 },
+          uEmblemLevel: { value: EI.imageLevel },
+          uEmblemEdge: { value: EI.emblemDots.hardness },
         },
         transparent: true,
         depthWrite: false,
@@ -320,7 +343,7 @@ export default function HeroParticles({ count }) {
   // loop starts the intro: the emblem intro (mode "emblem", lib/intro.js), or the star
   // assemble (mode "stars": menu Home, ?intro=stars, the points file failed), or none
   // (reloaded mid-page, Skip, repeat visit set to "none": fade in settled).
-  const intro = useRef({ phase: "waiting", start: 0, skip: false, mode: "stars", waitFrom: 0, emblemReady: false });
+  const intro = useRef({ phase: "waiting", start: 0, skip: false, mode: "stars", waitFrom: 0, emblemReady: false, calm: 0 });
   const emblem = useRef(null); // decoded emblem points, or "failed"
 
   // Sample the headline into letter positions; again after a resize.
@@ -418,10 +441,14 @@ export default function HeroParticles({ count }) {
       const emblemWanted = (v === "full" || v === "short") && introStatus.state === "pending";
       const scrolledDown = scrollState.progress > hero.intro.skipAbove;
       if (emblemWanted && !scrolledDown) {
-        // Wait (dots hidden, the poster still shows) for the points and the image plane, but not forever.
+        // Wait (dots hidden, the poster still plays on the compositor) until the canvas is WARM (points
+        // placed, emblem image decoded + uploaded, every shader compiled: IntroLayer) and the main thread
+        // is CALM (a few short frames in a row: start-up work such as the page's own layout pass is
+        // over), then take over. Nothing is compiled, uploaded or decoded once the intro runs.
         if (!it.waitFrom) it.waitFrom = now;
-        const ready = it.emblemReady && introStatus.texReady;
-        if (ready) {
+        const warm = it.emblemReady && introStatus.texReady && introStatus.glReady;
+        it.calm = warm && delta * 1000 < EI.calmFrameMs ? it.calm + 1 : 0;
+        if (it.calm >= EI.calmFrames) {
           it.phase = "running";
           it.mode = "emblem";
           introStatus.state = "running";
@@ -503,6 +530,12 @@ export default function HeroParticles({ count }) {
       u.uStagger.value = EI.path.stagger;
       u.uCurl.value = EI.path.curl;
       u.uSwirl.value = EI.path.swirl;
+      // Dot size on the emblem: N dots over the emblem's solid area (device px), each `cover`
+      // spacings wide, so at the swap the dots read as solid as the image they replace.
+      const dpr = state.viewport.dpr;
+      const eh = emblemHeightPx(state.size.width, state.size.height) * dpr;
+      const spacing = Math.sqrt((eh * eh * emblemMeta.aspect * emblemMeta.fill) / count);
+      u.uEmblemPx.value = Math.min(EI.emblemDots.maxPx * dpr, Math.max(1.5, spacing * EI.emblemDots.cover));
       introStatus.drawn = true; // this frame shows the intro: the poster may fade
     } else {
       const elapsed = running ? now - it.start : 0;

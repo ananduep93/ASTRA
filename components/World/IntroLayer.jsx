@@ -12,7 +12,7 @@
  * image -> dots swap lands on the same pixels. Hidden (zero cost) outside the intro.
  */
 import { useEffect, useMemo, useRef } from "react";
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { colors } from "@/lib/theme";
 import { emblemIntro as E } from "@/lib/motion";
@@ -137,16 +137,35 @@ export default function IntroLayer() {
     []
   );
 
-  // The emblem texture (the same crop as the dots, scripts/build-emblem-points.mjs).
+  const gl = useThree((s) => s.gl);
+  const scene = useThree((s) => s.scene);
+  const camera = useThree((s) => s.camera);
+
+  // Warm-up, all BEFORE the canvas takes over from the poster (HeroParticles waits for both flags),
+  // so nothing is compiled, decoded or uploaded while the intro plays:
+  //  - every shader in the scene, this one included (it is still hidden), compiled in the
+  //    background (KHR_parallel_shader_compile where the browser has it);
+  //  - the emblem image decoded off the main thread (ImageBitmap) and uploaded with its mipmaps now.
   useEffect(() => {
     let tex = null;
-    new THREE.TextureLoader().load(
+    let alive = true;
+    gl.compileAsync(scene, camera).then(
+      () => (introStatus.glReady = true),
+      () => (introStatus.glReady = true) // could not pre-compile: the first frame compiles instead
+    );
+    const loader = new THREE.ImageBitmapLoader();
+    loader.setOptions({ imageOrientation: "flipY", premultiplyAlpha: "none" }); // = a normal texture's defaults
+    loader.load(
       emblemMeta.texture.src,
-      (t) => {
-        tex = t;
-        t.colorSpace = THREE.SRGBColorSpace;
-        t.anisotropy = 4;
-        material.uniforms.uTex.value = t;
+      (bitmap) => {
+        if (!alive) return bitmap.close?.();
+        tex = new THREE.Texture(bitmap);
+        tex.flipY = false; // already flipped by createImageBitmap
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = 4;
+        tex.needsUpdate = true;
+        gl.initTexture(tex); // upload + mipmaps now, not on the first frame that draws it
+        material.uniforms.uTex.value = tex;
         introStatus.texReady = true;
       },
       undefined,
@@ -156,10 +175,12 @@ export default function IntroLayer() {
       }
     );
     return () => {
+      alive = false;
+      tex?.image?.close?.();
       tex?.dispose();
       material.dispose();
     };
-  }, [material]);
+  }, [material, gl, scene, camera]);
 
   // Runs AFTER HeroParticles (mounted after it in Scene.jsx), which advances the intro clock.
   useFrame((state) => {
@@ -176,7 +197,7 @@ export default function IntroLayer() {
     const H = state.size.height;
     m.visible = fr.fog > 0.001 || fr.image > 0.001 || fr.glow > 0.001 || fr.embers > 0.001;
     // The reveal itself is uEmerge (noise threshold); uImage only hands the emblem over to the dots.
-    u.uImage.value = u.uTex.value ? 1 - fr.dots : 0;
+    u.uImage.value = u.uTex.value ? fr.keep : 0; // fades out under the dots (imageOut), after they are in
     u.uEmerge.value = fr.emerge;
     u.uScale.value = fr.scale;
     u.uSweep.value = fr.sweep;

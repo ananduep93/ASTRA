@@ -7,7 +7,7 @@
  * Outputs (all committed; regenerate after the logo changes):
  *   public/intro/emblem-points.bin   the dots the emblem dissolves into (format below)
  *   public/intro/emblem.webp         the crisp emblem image plane (same crop as the points)
- *   lib/emblem-meta.json             aspect ratio, texture size, point count (read by the site)
+ *   lib/emblem-meta.json             aspect ratio, solid share (fill), texture size, point count (read by the site)
  *   test-results/intro/points-*.png  previews of each tier (local only, gitignored)
  *
  * Run:  node scripts/build-emblem-points.mjs
@@ -185,9 +185,16 @@ const tex = await cropped()
   .toBuffer({ resolveWithObject: true });
 write("public/intro/emblem.webp", tex.data);
 
+// Share of the emblem box that is solid emblem: the site sizes the dots from it so that, at the
+// image -> dots swap, N dots cover the shape like the solid image does (HeroParticles).
+let solid = 0;
+for (let i = 0; i < W * H; i++) solid += alpha[i];
+const fill = solid / (W * H);
+
 const meta = {
   source,
   aspect: +aspect.toFixed(5),
+  fill: +fill.toFixed(4),
   sourceCrop: [crop.width, crop.height],
   texture: { src: "/intro/emblem.webp", width: tex.info.width, height: tex.info.height },
   points: { src: "/intro/emblem-points.bin", count: COUNT },

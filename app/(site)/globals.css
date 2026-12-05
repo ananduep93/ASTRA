@@ -889,7 +889,19 @@ button.squad-row:focus-visible .squad-name {
 .intro-poster[data-gone] {
   opacity: 0;
 }
+/* Waiting glow: if the canvas is still starting up when the poster's emblem animation ends (slow
+   devices), a soft glow keeps breathing behind the still emblem so the screen never looks frozen.
+   Opacity and scale only (runs on the compositor); its animation is set in lib/introCss.js. */
+.intro-poster::before {
+  content: "";
+  grid-area: 1 / 1;
+  width: calc(var(--emblem-box-w) * 0.9);
+  height: calc(var(--emblem-box-h) * 1.1);
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--astra-accent) 22%, transparent), transparent);
+  opacity: 0;
+}
 .intro-poster-emblem {
+  grid-area: 1 / 1;
   width: auto;
   height: min(var(--emblem-box-h), calc(var(--emblem-box-w) / var(--emblem-aspect)));
   max-width: none;
