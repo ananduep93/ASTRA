@@ -446,7 +446,7 @@ export default function MissionIndex() {
                     className="index-row"
                     data-id={p.id}
                     aria-haspopup="dialog"
-                    aria-label={`${p.name}, ${p.squad} squad, mission ${i + 1} of ${TOTAL}. ${COPY.open}`}
+                    aria-label={`${p.name}, ${p.squad}, mission ${i + 1} of ${TOTAL}. ${COPY.open}`}
                     style={{ "--squad": `var(--squad-${p.squad})` }}
                     onClick={(e) => openDetail(p.id, IDS, e.currentTarget)}
                   >

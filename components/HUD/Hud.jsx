@@ -5,7 +5,7 @@
  *  - thin corner brackets
  *  - the logo mark top left (the opening comet lands here)
  *  - status top right: signal, then "Mission files" in the programs,
- *    "All squads: ..." in the finale
+ *    "All missions: ..." in the finale
  *  - a slim progress line on the right edge, with one tick per part of the
  *    story (an ordered list for screen readers: "Programs, 2 of 3")
  *  - decorative coordinates bottom left (wide screens only), from scroll progress

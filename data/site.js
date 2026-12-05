@@ -64,8 +64,8 @@ export const site = {
 export const menuCopy = {
   label: "Menu", // the word next to the icon (desktop)
   closeLabel: "Close",
-  squads: "Squads",
-  squadJump: (squad) => `Jump to the ${squad} squad in the mission index`,
+  squads: "The roster",
+  squadJump: (squad) => `Jump to ${squad} in the mission index`,
   count: (n) => `${n} ${n === 1 ? "program" : "programs"}`,
 };
 
