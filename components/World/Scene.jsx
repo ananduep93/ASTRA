@@ -43,6 +43,7 @@ import { indexState } from "@/lib/missionIndex";
 import { perfStats } from "@/lib/perf";
 import { menuUi } from "@/lib/siteUi";
 import HeroParticles from "./HeroParticles";
+import IntroLayer from "./IntroLayer";
 import ProgramField from "./ProgramField";
 import { worldUniforms, bgMaskGLSL, heroStatus } from "./worldUniforms";
 
@@ -267,6 +268,8 @@ export default function Scene({ tier = "high", debug = false, perf = false }) {
         <WorldRig />
         <Backdrop />
         <HeroParticles count={cfg.particles} />
+        {/* After HeroParticles: it reads the intro clock HeroParticles advances this frame. Drawn under the dots. */}
+        <IntroLayer />
         <ProgramField count={cfg.particles} detailCount={cfg.detailParticles} />
         {debug && <DebugStats tier={tier} count={cfg.particles} />}
         {perf && <PerfFeed tier={tier} count={cfg.particles} />}

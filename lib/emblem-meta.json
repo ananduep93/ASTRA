@@ -1,0 +1,17 @@
+{
+  "source": "public/brand/astra-logo-white.png",
+  "aspect": 1.24353,
+  "sourceCrop": [
+    3554,
+    2858
+  ],
+  "texture": {
+    "src": "/intro/emblem.webp",
+    "width": 1536,
+    "height": 1235
+  },
+  "points": {
+    "src": "/intro/emblem-points.bin",
+    "count": 14000
+  }
+}

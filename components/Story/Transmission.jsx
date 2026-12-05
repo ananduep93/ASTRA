@@ -29,6 +29,7 @@ import { scrollState, rangeSmooth } from "@/lib/scrollStore";
 import { storyStatus } from "@/lib/storyStatus";
 import { heroProgress, toVh } from "@/lib/journey";
 import { SKIP_EVENT, introSeen, markIntroSeen } from "@/lib/siteUi";
+import { introSettled } from "@/lib/intro";
 
 const isStatic = () => document.documentElement.dataset.world === "static";
 
@@ -131,7 +132,8 @@ export default function Transmission() {
         }
         if (storyStatus.transmission === "waiting") {
           if (storyStatus.heroRunning && storyStatus.heroSkipped) skip();
-          else if (storyStatus.heroForm >= 1) (seen ? skip : play)();
+          // After the emblem intro has fully settled (lib/motion.js emblemIntro: the "settle" beat).
+          else if (storyStatus.heroForm >= 1 && introSettled()) (seen ? skip : play)();
         }
         // The line fades as the camera starts its flight (scroll-linked, reverses on scroll back).
         if (storyStatus.transmission !== "waiting") {

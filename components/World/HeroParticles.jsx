@@ -6,21 +6,34 @@
  * a size. ALL movement happens in the vertex shader, driven by a few uniforms
  * computed from the shared smoothed scroll value. No per-particle JavaScript
  * runs per frame.
+ *
+ * Emblem intro (plan V2, phase A): the same particles can start on the ASTRA emblem
+ * instead (aEmblem: one pixel of public/intro/emblem-points.bin each), break away from
+ * it edges first and stream into the letters (left of the emblem to left of the text,
+ * so paths do not cross). uEmblemMix picks the start: 0 = scattered stars (reload, menu
+ * Home, fallback), 1 = the emblem. The timeline is lib/intro.js introFrame; the clock
+ * lives here (capped per frame, paused with the tab, seekable with ?debug=1).
  */
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import gsap from "gsap";
 import { colors } from "@/lib/theme";
-import { hero } from "@/lib/motion";
+import { hero, scrollSmoothing } from "@/lib/motion";
 import { scrollState, rangeLinear, rangeSmooth, snapSmooth } from "@/lib/scrollStore";
 import { waitForFont, sampleWords, fillTargets, seededRandom } from "@/lib/textTargets";
 import { worldUniforms, bgMaskGLSL, heroStatus } from "./worldUniforms";
 import { heroProgress, toVh } from "@/lib/journey";
 import { storyStatus } from "@/lib/storyStatus";
-import { introSeen } from "@/lib/siteUi";
-import { skipIntro } from "@/lib/motion";
+import { emblemIntro as EI } from "@/lib/motion";
 import { detailUi } from "@/lib/detail";
+import {
+  introStatus,
+  introFrame,
+  posterTime,
+  loadEmblemPoints,
+  emblemHeightPx,
+} from "@/lib/intro";
 
 const WHITE = new THREE.Color(colors.white);
 const BLACK = new THREE.Color(colors.black);
@@ -47,11 +60,68 @@ function fillScatter(out, aspect) {
   }
 }
 
+/**
+ * Place every particle on an emblem pixel and give it its stream order.
+ * Letter particles and emblem points are both sorted along the same screen direction
+ * (mostly left -> right) and paired rank to rank: the emblem's tail feeds the "A",
+ * its star tip the "7", so paths flow side by side instead of crossing.
+ * Background-star particles take the remaining points and fly out into the sky.
+ */
+const KEY_Y = 0.35; // sort key = x + KEY_Y * y (world units)
+function fillEmblem(attrs, target, pts, count) {
+  const W = window.innerWidth;
+  const H = window.innerHeight;
+  const k = worldPerPx();
+  const hpx = emblemHeightPx(W, H);
+  const sx = hpx * pts.aspect * k;
+  const sy = hpx * k;
+  const M = pts.count;
+  const ex = new Float32Array(count);
+  const ey = new Float32Array(count);
+  for (let j = 0; j < count; j++) {
+    ex[j] = (pts.u[j % M] - 0.5) * sx;
+    ey[j] = -(pts.v[j % M] - 0.5) * sy;
+  }
+  const letters = [];
+  const ambient = [];
+  for (let i = 0; i < count; i++) (isAmbient(i) ? ambient : letters).push(i);
+  const L = letters.length;
+  const tKey = new Float32Array(count);
+  for (const i of letters) tKey[i] = target[i * 3] + KEY_Y * target[i * 3 + 1];
+  letters.sort((a, b) => tKey[a] - tKey[b]);
+  const order = Array.from({ length: L }, (_, j) => j);
+  const eKey = new Float32Array(L);
+  for (let j = 0; j < L; j++) eKey[j] = ex[j] + KEY_Y * ey[j];
+  order.sort((a, b) => eKey[a] - eKey[b]);
+
+  const emb = attrs.aEmblem.array;
+  const delay = attrs.aDelay.array;
+  const edge = attrs.aEdge.array;
+  const bright = attrs.aBright.array;
+  const seed = attrs.aSeed.array;
+  const place = (i, j) => {
+    emb[i * 3] = ex[j];
+    emb[i * 3 + 1] = ey[j];
+    emb[i * 3 + 2] = 0;
+    edge[i] = pts.edge[j % M];
+    bright[i] = pts.bright[j % M];
+    // Stream order: mostly left -> right along the emblem, a little random so it never marches.
+    delay[i] = 0.8 * pts.u[j % M] + 0.2 * seed[i];
+  };
+  for (let r = 0; r < L; r++) place(letters[r], order[r]);
+  ambient.forEach((i, a) => place(i, L + a));
+  for (const name of ["aEmblem", "aDelay", "aEdge", "aBright"]) attrs[name].needsUpdate = true;
+}
+
 /** All per-particle data. Targets start equal to scatter until the font is sampled. */
 function buildParticles(count) {
   const scatter = new Float32Array(count * 3);
   fillScatter(scatter, window.innerWidth / window.innerHeight);
   const target = scatter.slice();
+  const emblem = new Float32Array(count * 3); // filled once the emblem points have loaded
+  const delay = new Float32Array(count);
+  const edge = new Float32Array(count);
+  const bright = new Float32Array(count).fill(1);
   const seed = new Float32Array(count);
   const size = new Float32Array(count);
   const kind = new Float32Array(count); // 0 letter, 1 red letter, 2 background star
@@ -64,7 +134,7 @@ function buildParticles(count) {
     else size[i] = P.size * (0.8 + r * 0.4);
     kind[i] = isAmbient(i) ? 2 : isRed(i) ? 1 : 0;
   }
-  return { scatter, target, seed, size, kind };
+  return { scatter, target, seed, size, kind, emblem, delay, edge, bright };
 }
 
 const vertexShader = /* glsl */ `
@@ -73,6 +143,10 @@ const vertexShader = /* glsl */ `
   attribute float aSeed;
   attribute float aSize;
   attribute float aKind;    // 0 letter, 1 red letter, 2 background star
+  attribute vec3 aEmblem;   // emblem intro: this particle's pixel of the emblem
+  attribute float aDelay;   // emblem intro: stream order (0 leaves first)
+  attribute float aEdge;    // emblem intro: 0 on the outline .. 1 deep inside (dissolve order)
+  attribute float aBright;  // emblem intro: the source pixel's brightness
 
   uniform float uTime;
   uniform float uFogNear, uFogFar;
@@ -86,6 +160,11 @@ const vertexShader = /* glsl */ `
   uniform float uStagger, uCurl, uSwirl;
   uniform float uDriftAmp, uDriftSpeed, uShimmerAmp, uShimmerSpeed;
   uniform float uSpread, uDepth;
+  uniform float uEmblemMix;   // 0 start from the scattered stars, 1 start from the emblem
+  uniform float uEmblemScale; // the emblem's slow push-in (same as the image plane)
+  uniform float uDissolve;    // 0..1 the emblem dots breaking away
+  uniform float uDrift, uTurb, uPulse, uEdgeFirst;
+  uniform float uIntroTime;   // the intro clock (seekable), drives the dissolve flow
 
   varying float vAlpha;
   varying float vRed;
@@ -94,13 +173,31 @@ const vertexShader = /* glsl */ `
     return t < 0.5 ? 4.0 * t * t * t : 1.0 - pow(-2.0 * t + 2.0, 3.0) / 2.0;
   }
 
+  // Divergence-free 2D flow (the curl of a sum of sines): drifting dots swirl, never clump.
+  vec2 curl2(vec2 p, float t) {
+    float a = 1.3 * p.x + 0.6 * t, b = 1.1 * p.y - 0.4 * t, c = 2.3 * p.y + 0.5 * t + 1.7, d = 2.1 * p.x;
+    float dpdy = -1.1 * sin(a) * sin(b) + 1.15 * cos(c) * cos(d);
+    float dpdx = 1.3 * cos(a) * cos(b) - 1.05 * sin(c) * sin(d);
+    return vec2(dpdy, -dpdx);
+  }
+
   void main() {
-    // 1. Gather: each particle leaves at its own moment (stagger by seed).
-    float local = clamp((uForm - aSeed * uStagger) / (1.0 - uStagger), 0.0, 1.0);
+    // 0. Emblem intro start: the dot sits on its emblem pixel, then breaks away, edges first.
+    float dl = clamp((uDissolve - aEdge * uEdgeFirst) / (1.0 - uEdgeFirst), 0.0, 1.0);
+    float de = dl * dl * (3.0 - 2.0 * dl);
+    vec3 emb = vec3(aEmblem.xy * uEmblemScale, aEmblem.z);
+    emb.xy += curl2(aEmblem.xy * 0.8 + aSeed * 3.0, uIntroTime) * de * uDrift;
+    emb.xy += vec2(sin(uIntroTime * 2.1 + aSeed * 30.0), cos(uIntroTime * 1.7 + aSeed * 20.0)) * uTurb * de;
+    emb.z += (aSeed - 0.5) * 0.6 * de * uDrift;
+    vec3 start = mix(aScatter, emb, uEmblemMix);
+    float order = mix(aSeed, aDelay, uEmblemMix);
+
+    // 1. Gather: each particle leaves at its own moment (stagger by seed, or stream order).
+    float local = clamp((uForm - order * uStagger) / (1.0 - uStagger), 0.0, 1.0);
     float e = easeInOutCubic(local);
 
     // Spiral in: rotate the "still to travel" vector as it shrinks.
-    vec3 away = aScatter - aTarget;
+    vec3 away = start - aTarget;
     float ang = (1.0 - e) * uSwirl * (aSeed - 0.5) * 2.0;
     float c = cos(ang), s = sin(ang);
     away.xy = vec2(c * away.x - s * away.y, s * away.x + c * away.y);
@@ -113,7 +210,7 @@ const vertexShader = /* glsl */ `
     // Idle: scattered stars float (almost invisible), letters shimmer during the hold.
     float t = uTime;
     pos += vec3(sin(t * uDriftSpeed + aSeed * 6.2832), cos(t * uDriftSpeed * 0.8 + aSeed * 12.566), 0.0)
-           * uDriftAmp * (1.0 - e);
+           * uDriftAmp * (1.0 - e) * (1.0 - uEmblemMix); // the emblem holds still until it dissolves
     pos += vec3(sin(t * uShimmerSpeed + aSeed * 40.0), cos(t * uShimmerSpeed * 0.8 + aSeed * 23.0), 0.0)
            * uShimmerAmp * e * uShimmer;
 
@@ -126,12 +223,17 @@ const vertexShader = /* glsl */ `
 
     // Letter particles stay small and dim while scattered, so the opening sky is calm.
     float isLetter = 1.0 - step(1.5, aKind);
-    float grow = mix(1.0, mix(uScatterSize, 1.0, e), isLetter);
-    float glow = mix(1.0, mix(uScatterAlpha, 1.0, e), isLetter);
+    // (On the emblem every dot is already full size and brightness.)
+    float grow = mix(mix(1.0, mix(uScatterSize, 1.0, e), isLetter), 1.0, uEmblemMix);
+    float glow = mix(mix(1.0, mix(uScatterAlpha, 1.0, e), isLetter), 1.0, uEmblemMix);
+    // Emblem stage: the source brightness, and a brightness pulse as each dot breaks away.
+    float onEmblem = uEmblemMix * (1.0 - e);
+    float pulse = sin(3.14159265 * de) * uPulse * onEmblem;
+    glow *= mix(1.0, 0.55 + 0.45 * aBright, onEmblem) * (1.0 + pulse);
 
     vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
     float dist = -mvPosition.z;
-    gl_PointSize = clamp(aSize * grow * uScale / max(dist, 0.001), 1.0, uMaxPx);
+    gl_PointSize = clamp(aSize * grow * (1.0 + 0.3 * pulse) * uScale / max(dist, 0.001), 1.0, uMaxPx);
     gl_Position = projectionMatrix * mvPosition;
 
     float twinkle = 1.0 - uShimmer * e * 0.25 * (0.5 + 0.5 * sin(t * 2.3 + aSeed * 60.0));
@@ -198,6 +300,14 @@ export default function HeroParticles({ count }) {
           uRedColor: { value: new THREE.Color(colors.accent) },
           uRedMix: { value: 0 },
           uAlpha: { value: 0 },
+          uEmblemMix: { value: 0 },
+          uEmblemScale: { value: 1 },
+          uDissolve: { value: 0 },
+          uDrift: { value: EI.dissolve.drift },
+          uTurb: { value: EI.dissolve.turbulence },
+          uPulse: { value: EI.dissolve.pulse },
+          uEdgeFirst: { value: EI.dissolve.edgeFirst },
+          uIntroTime: { value: 0 },
         },
         transparent: true,
         depthWrite: false,
@@ -207,8 +317,11 @@ export default function HeroParticles({ count }) {
   useEffect(() => () => material.dispose(), [material]);
 
   // Intro state. "waiting" until the letter shapes are sampled, then the frame
-  // loop starts the time-based assemble (or skips it if reloaded mid-page).
-  const intro = useRef({ phase: "waiting", start: 0, skip: false });
+  // loop starts the intro: the emblem intro (mode "emblem", lib/intro.js), or the star
+  // assemble (mode "stars": menu Home, ?intro=stars, the points file failed), or none
+  // (reloaded mid-page, Skip, repeat visit set to "none": fade in settled).
+  const intro = useRef({ phase: "waiting", start: 0, skip: false, mode: "stars", waitFrom: 0, emblemReady: false });
+  const emblem = useRef(null); // decoded emblem points, or "failed"
 
   // Sample the headline into letter positions; again after a resize.
   useEffect(() => {
@@ -218,6 +331,16 @@ export default function HeroParticles({ count }) {
     let timer;
     let lastW = window.innerWidth;
     let lastH = window.innerHeight;
+    let sampled = false;
+
+    // Emblem dots follow the letters (they are paired by position), so they are placed after every sample.
+    const placeEmblem = () => {
+      const pts = emblem.current;
+      if (!sampled || !pts || pts === "failed" || !points.current) return;
+      const geo = points.current.geometry;
+      fillEmblem(geo.attributes, geo.attributes.aTarget.array, pts, count);
+      intro.current.emblemReady = true;
+    };
 
     async function resample() {
       const words = [...document.querySelectorAll("[data-hero-word]")];
@@ -236,7 +359,24 @@ export default function HeroParticles({ count }) {
       fillTargets(target, sample, worldPerPx(), seededRandom(11), isAmbient);
       geo.attributes.aScatter.needsUpdate = true;
       geo.attributes.aTarget.needsUpdate = true;
+      sampled = true;
+      placeEmblem();
       if (intro.current.phase === "waiting") intro.current.phase = "sampled"; // first time only
+    }
+
+    // The emblem points (preloaded with the HTML by IntroPoster), only if an emblem intro can play.
+    if (introStatus.variant === "full" || introStatus.variant === "short") {
+      loadEmblemPoints().then(
+        (pts) => {
+          if (cancelled) return;
+          emblem.current = pts;
+          placeEmblem();
+        },
+        (err) => {
+          console.warn("[intro] emblem points unavailable, using the star intro:", err);
+          emblem.current = "failed";
+        }
+      );
     }
 
     resample();
@@ -257,9 +397,9 @@ export default function HeroParticles({ count }) {
       window.removeEventListener("resize", onResize);
       delete html.dataset.world;
     };
-  }, []);
+  }, [count]);
 
-  useFrame((state) => {
+  useFrame((state, delta) => {
     const field = points.current;
     if (!field) return;
     // A program detail raises the canvas above the page: only its own shape may draw then,
@@ -272,30 +412,110 @@ export default function HeroParticles({ count }) {
     const now = state.clock.elapsedTime;
     const it = intro.current;
 
-    // Start the intro on the first frame after the letters are sampled.
+    // Start on the first frame after the letters are sampled.
     if (it.phase === "sampled") {
-      it.phase = "running";
-      it.start = now;
-      // Reloaded while already scrolled down: skip the assemble, just fade in.
-      it.skip = scrollState.progress > hero.intro.skipAbove;
-      if (it.skip) snapSmooth(); // show the exact state for this position, no glide
+      const v = introStatus.variant;
+      const emblemWanted = (v === "full" || v === "short") && introStatus.state === "pending";
+      const scrolledDown = scrollState.progress > hero.intro.skipAbove;
+      if (emblemWanted && !scrolledDown) {
+        // Wait (dots hidden, the poster still shows) for the points and the image plane, but not forever.
+        if (!it.waitFrom) it.waitFrom = now;
+        const ready = it.emblemReady && introStatus.texReady;
+        if (ready) {
+          it.phase = "running";
+          it.mode = "emblem";
+          introStatus.state = "running";
+          // Pick the timeline up where the first-paint poster is (no jump), never past the handoff point.
+          introStatus.t = Math.min(EI.handoffMax[v], Math.max(0, posterTime() ?? 0));
+        } else if (emblem.current === "failed" || now - it.waitFrom > EI.assetWait) {
+          introStatus.variant = "stars"; // the old star assemble instead; the poster fades out
+          introStatus.state = "done";
+        }
+      } else {
+        it.phase = "running";
+        it.start = now;
+        it.mode = "stars";
+        // Reloaded while scrolled down, Skip / a stall already ended the intro, or no intro this visit:
+        // skip the assemble, just fade in. (The star assemble only plays for ?intro=stars / a failed file.)
+        it.skip = scrolledDown || v === "none" || introStatus.state === "skipped";
+        if (introStatus.state === "pending") introStatus.state = it.skip ? "skipped" : "done";
+        if (it.skip) snapSmooth(); // show the exact state for this position, no glide
+      }
     }
+
+    // Debug replay (?debug=1: window.__astraIntro.replay()).
+    if (introStatus.restart && it.phase === "running" && it.emblemReady) {
+      introStatus.variant = introStatus.restart;
+      introStatus.restart = null;
+      introStatus.state = "running";
+      introStatus.t = 0;
+      it.mode = "emblem";
+      it.skip = false;
+      it.replay = false;
+    }
+
     // Menu Home: form the headline again from the stars (time-based), at full brightness.
+    // Ignored while the emblem intro itself is still playing.
     if (storyStatus.replayHero && it.phase === "running") {
       storyStatus.replayHero = false;
-      it.start = now;
-      it.skip = false;
-      it.replay = true;
+      if (it.mode !== "emblem") {
+        it.start = now;
+        it.skip = false;
+        it.replay = true;
+        it.mode = "stars";
+      }
     }
-    const running = it.phase === "running";
-    const elapsed = running ? now - it.start : 0;
-    // Already seen in this tab session: the same assemble, compressed (lib/motion.js skipIntro.seenIntro).
-    const introDuration = it.replay ? hero.intro.replayDuration : introSeen() ? skipIntro.seenIntro : hero.intro.duration;
-    const timeIntro = it.skip ? 1 : Math.min(1, elapsed / introDuration);
-    // Scrolling through the hold also finishes the assemble, so it is never left half-built.
-    const form = running ? Math.max(timeIntro, rangeLinear(p, tl.hold)) : 0;
 
-    u.uAlpha.value = !running ? 0 : it.replay ? 1 : Math.min(1, elapsed / (it.skip ? hero.intro.skipFadeIn : hero.intro.fadeIn));
+    // The emblem intro: the clock and the timeline.
+    let fr = null;
+    if (it.mode === "emblem") {
+      if (introStatus.state === "skipped") {
+        it.mode = "stars"; // Skip / a stall / a menu jump: the settled hero, at once (behind the veil)
+        it.skip = true;
+        it.start = now - 10;
+      } else {
+        if (introStatus.seek != null) {
+          introStatus.t = Math.max(0, introStatus.seek);
+          introStatus.seek = null;
+        } else if (!introStatus.paused && !introStatus.frozen) {
+          introStatus.t += Math.min(delta, scrollSmoothing.maxDelta); // a long frame or a hidden tab never jumps ahead
+        }
+        fr = introFrame(introStatus.t, introStatus.variant);
+        if (fr.done && !introStatus.paused) {
+          introStatus.state = "done";
+          it.mode = "stars"; // every dot is on its letter: the star-mode uniforms draw the same picture
+          it.skip = true;
+          it.start = now - 10;
+          fr = null;
+        }
+      }
+    }
+
+    const running = it.phase === "running";
+    let form;
+    if (fr) {
+      form = fr.form;
+      u.uAlpha.value = fr.dots;
+      u.uEmblemMix.value = 1;
+      u.uEmblemScale.value = fr.scale;
+      u.uDissolve.value = fr.dissolve;
+      u.uIntroTime.value = introStatus.t;
+      u.uStagger.value = EI.path.stagger;
+      u.uCurl.value = EI.path.curl;
+      u.uSwirl.value = EI.path.swirl;
+      introStatus.drawn = true; // this frame shows the intro: the poster may fade
+    } else {
+      const elapsed = running ? now - it.start : 0;
+      const introDuration = it.replay ? hero.intro.replayDuration : hero.intro.duration;
+      const timeIntro = it.skip ? 1 : Math.min(1, elapsed / introDuration);
+      // Scrolling through the hold also finishes the assemble, so it is never left half-built.
+      form = running ? Math.max(timeIntro, rangeLinear(p, tl.hold)) : 0;
+      u.uAlpha.value = !running ? 0 : it.replay ? 1 : Math.min(1, elapsed / (it.skip ? hero.intro.skipFadeIn : hero.intro.fadeIn));
+      u.uEmblemMix.value = 0;
+      u.uStagger.value = hero.path.stagger;
+      u.uCurl.value = hero.path.curl;
+      u.uSwirl.value = hero.path.swirl;
+    }
     u.uTime.value = now;
     u.uForm.value = form;
     u.uShimmer.value = rangeSmooth(form, hero.intro.shimmerIn) * (1 - rangeSmooth(p, tl.shimmerOut));
@@ -307,7 +527,7 @@ export default function HeroParticles({ count }) {
     // For the DOM story beats (opening transmission, HUD): no three.js needed there.
     storyStatus.heroForm = form;
     storyStatus.heroRunning = running;
-    storyStatus.heroSkipped = it.skip;
+    storyStatus.heroSkipped = it.skip && !it.replay && introStatus.state !== "done";
     u.uScale.value = (state.size.height * state.viewport.dpr * 0.5) / Math.tan(HALF_FOV);
     u.uMaxPx.value = P.maxPointPx * state.viewport.dpr;
   });
@@ -321,6 +541,10 @@ export default function HeroParticles({ count }) {
         <bufferAttribute attach="attributes-aSeed" args={[data.seed, 1]} />
         <bufferAttribute attach="attributes-aSize" args={[data.size, 1]} />
         <bufferAttribute attach="attributes-aKind" args={[data.kind, 1]} />
+        <bufferAttribute attach="attributes-aEmblem" args={[data.emblem, 3]} />
+        <bufferAttribute attach="attributes-aDelay" args={[data.delay, 1]} />
+        <bufferAttribute attach="attributes-aEdge" args={[data.edge, 1]} />
+        <bufferAttribute attach="attributes-aBright" args={[data.bright, 1]} />
       </bufferGeometry>
     </points>
   );

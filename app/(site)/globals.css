@@ -866,6 +866,38 @@ button.squad-row:focus-visible .squad-name {
   color: inherit;
 }
 
+/* ---------------------------------------------------------- intro poster */
+/* components/Story/IntroPoster.jsx: the dark page + emblem in the first paint, until the
+   canvas takes over (or, with no canvas, a short hold then a fade). Keyframes, sizes and
+   timings come from lib/introCss.js (lib/motion.js emblemIntro). Fixed: no layout shift.
+   The box is measured in container units of this full-screen box, the same box the canvas fills. */
+.intro-poster {
+  position: fixed;
+  inset: 0;
+  z-index: 11; /* over the page content (10) and the canvas, under Skip (12) and the nav (54+) */
+  display: grid;
+  place-items: center;
+  container-type: size;
+  pointer-events: none;
+  background:
+    radial-gradient(60% 46% at 50% 54%, color-mix(in srgb, var(--astra-accent-deep) 16%, transparent), transparent 72%),
+    var(--astra-black);
+  /* Opacity only (it also survives the reduced-motion rule at the end of this file); IntroPoster
+     sets visibility: hidden itself once the fade is over. */
+  transition: opacity var(--poster-fade) var(--astra-ease-out);
+}
+.intro-poster[data-gone] {
+  opacity: 0;
+}
+.intro-poster-emblem {
+  width: auto;
+  height: min(var(--emblem-box-h), calc(var(--emblem-box-w) / var(--emblem-aspect)));
+  max-width: none;
+  opacity: 0;
+  transform-origin: 50% 50%;
+  user-select: none;
+}
+
 /* ------------------------------------------------------------ skip intro */
 .skip-intro {
   position: fixed;

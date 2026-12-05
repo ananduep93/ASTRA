@@ -3,9 +3,11 @@
 /**
  * "Skip intro": a quiet button at the bottom centre of the opening. It fades in
  * about 1s after load and stays while the visitor is still in the hero (before
- * the star-iris). Pressed: a short black veil, the page and the scene jump to
- * the start of the mission index behind it, the opening ends (HUD mark shown),
- * then the veil lifts. Keyboard: a real <button> (Tab, Enter / Space).
+ * the star-iris). Keyboard: a real <button> (Tab, Enter / Space).
+ * Pressed DURING the emblem intro (lib/intro.js introActive, plan V2 phase A): a short
+ * black veil, the settled hero behind it (ASTRA 2027 formed, line and HUD mark shown,
+ * scrolling unlocked), then the veil lifts. Pressed after the intro: as before, the page
+ * and the scene jump to the start of the mission index behind the veil.
  * Live story only (the static page has no intro). Opacity only.
  */
 import { useEffect, useRef } from "react";
@@ -16,6 +18,7 @@ import { scrollState } from "@/lib/scrollStore";
 import { toVh, heroProgress } from "@/lib/journey";
 import { jumpTo, endIntro, indexStart } from "@/lib/siteUi";
 import { overlayUi } from "@/lib/missionIndex";
+import { introActive } from "@/lib/intro";
 
 export default function SkipIntro() {
   const btn = useRef(null);
@@ -29,13 +32,14 @@ export default function SkipIntro() {
     let tw = null;
     const tick = () => {
       const live = document.documentElement.dataset.world === "live";
+      const intro = introActive(); // the emblem intro (also before the canvas exists: the poster)
       const p = heroProgress(toVh(scrollState.smooth));
       // Hidden while the menu is up AND while it closes (the page is still swinging back).
       const menuOpen = document.querySelector(".menu-overlay")?.style.visibility === "visible";
       const want =
         live && !busy.current && !overlayUi.open && !menuOpen &&
         (performance.now() - start) / 1000 >= S.showAfter &&
-        p < hero.timeline.invert[0] * 0.9; // gone before the star-iris
+        (intro || (live && p < hero.timeline.invert[0] * 0.9)); // gone before the star-iris
       if (want === shown) return;
       shown = want;
       tw?.kill();
@@ -60,7 +64,13 @@ export default function SkipIntro() {
     if (busy.current) return;
     busy.current = true;
     const v = veil.current;
+    const toHero = introActive(); // during the intro: skip to the settled hero, not the index
     const go = () => {
+      if (toHero) {
+        endIntro(); // lib/intro.js ends the emblem intro on this event; the line and the HUD mark show
+        document.getElementById("top")?.focus({ preventScroll: true }); // the button is gone: focus the hero
+        return;
+      }
       const { y, scene } = indexStart();
       endIntro();
       jumpTo(y, scene);
