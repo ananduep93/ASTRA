@@ -2,6 +2,8 @@
   "source": "public/brand/astra-logo-white.png",
   "aspect": 1.24353,
   "fill": 0.2242,
+  "rasterHeight": 1647,
+  "edgeDepth": 48,
   "sourceCrop": [
     3554,
     2858

@@ -73,6 +73,16 @@ no swirl at the start of their path), each sized from the emblem's solid area
 brightness in their colour, so the dot emblem reads as solid as the image. They shrink,
 soften and brighten to the letters' dots as each one starts its flight.
 
+**Matching the image at the swap.** The image is drawn by an additive layer, so its white
+sits on top of the green-black backdrop and the backdrop's tint shows through. The dots are
+opaque and would hide that tint, so the dot shader adds the backdrop colour back in (screen
+values, after the colour-space step) and also adds the same centre glow the image layer
+uses. Outline dots are sized from their distance to the emblem's edge
+(`emblem-meta.json` → `edgeDepth`, `rasterHeight`) and may reach only
+`emblemDots.edgeOver` CSS px past it, so the outline is as thin as the image's on a phone.
+Measured at the swap: core tint G−R 14.5 (image) vs 14.5–15.1 (dots), core brightness
+within about 3%, spill outside the edge 1.9–3.1% desktop and 5.9–6.9% at 390 px.
+
 **Safety nets.** If the canvas never starts within 9 s, or the intro time stops moving
 for 2.5 s while the tab is visible, the intro is skipped to the settled hero. If
 JavaScript never runs, there is no poster at all. A hidden tab pauses the intro clock.
@@ -115,7 +125,7 @@ The script prefers the SVG automatically. Nothing else changes.
   scene, so 0.1 already reads as very bright.
 - `imageLevel`: emblem brightness (0.84, so the sweep shows on top of it).
 - `dissolve`, `path`: how loose and swirly the dots are on their way.
-- `emblemDots`: dot size (`cover`, in dot spacings), edge (`hardness`) and size cap on the emblem.
+- `emblemDots`: dot size (`cover`, in dot spacings), edge (`hardness`), size cap (`maxPx`) and how far an outline dot may reach past the edge (`edgeOver`, CSS px).
 - `calmFrames`, `calmFrameMs`: how calm the page must be before the canvas takes over.
 - `staticHold`, `stallSeconds`, `pendingLimit`: the fallbacks.
 - `lockTimeout`: the scroll lock's safety net (seconds after the dots have formed).

@@ -195,6 +195,10 @@ const meta = {
   source,
   aspect: +aspect.toFixed(5),
   fill: +fill.toFixed(4),
+  // The sampling raster's height (px) and the depth (raster px) at which a point's edge depth is 1:
+  // the site turns edge depth into screen px with these (HeroParticles: outline dots stay inside).
+  rasterHeight: H,
+  edgeDepth: EDGE_DEPTH,
   sourceCrop: [crop.width, crop.height],
   texture: { src: "/intro/emblem.webp", width: tex.info.width, height: tex.info.height },
   points: { src: "/intro/emblem-points.bin", count: COUNT },

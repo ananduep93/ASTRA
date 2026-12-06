@@ -38,6 +38,9 @@ import {
 
 const WHITE = new THREE.Color(colors.white);
 const BLACK = new THREE.Color(colors.black);
+const GLOW = new THREE.Color(colors.accent); // the intro glow's colour (IntroLayer uAccent)
+// The page black as SCREEN values (0..1, not linear): the image layer ADDS its light onto this backdrop.
+const BACK_SCREEN = new THREE.Vector3(...[1, 3, 5].map((i) => parseInt(colors.black.slice(i, i + 2), 16) / 255));
 const { particles: P, camera: CAM } = hero;
 const HALF_FOV = THREE.MathUtils.degToRad(CAM.fov / 2);
 
@@ -170,11 +173,18 @@ const vertexShader = /* glsl */ `
   uniform float uEmblemPx;    // dot size (device px) while on the emblem: covers it like the solid image
   uniform float uEmblemLevel; // dot brightness while on the emblem: the image's level
   uniform float uEmblemEdge;  // dot's solid core radius on the emblem (0.12 = the soft letter dot, 0.5 = a hard disc)
+  uniform float uEdgeDepthPx; // device px from the outline at aEdge = 1 (lib/emblem-meta.json edgeDepth, on screen)
+  uniform float uEdgeOver;    // device px an outline dot may reach past the emblem's edge
+  uniform vec3 uGlowCol;      // the intro glow behind the emblem (IntroLayer: accent x glow x glowStrength), linear
+  uniform float uEmblemHalfH; // half the emblem box height / screen height (IntroLayer's box)
+  uniform float uEmblemAspect;
+  uniform vec2 uResolution;
 
   varying float vAlpha;
   varying float vRed;
   varying float vHard;
   varying float vLevel;
+  varying vec3 vGlow;
 
   float easeInOutCubic(float t) {
     return t < 0.5 ? 4.0 * t * t * t : 1.0 - pow(-2.0 * t + 2.0, 3.0) / 2.0;
@@ -243,15 +253,25 @@ const vertexShader = /* glsl */ `
     glow *= 1.0 + pulse;
     // The emblem's brightness goes into the dot's COLOUR (an opaque dot at the image's level), not its
     // opacity: an opaque dot over the crisp image then shows exactly the image, no brighter.
-    vLevel = mix(1.0, uEmblemLevel * (0.8 + 0.2 * aBright), onEmblem);
+    // Exactly the image's level (no per-dot variation): at the swap the dots match the image's brightness.
+    vLevel = mix(1.0, uEmblemLevel, onEmblem);
 
     vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
     float dist = -mvPosition.z;
     float px = aSize * grow * uScale / max(dist, 0.001);
-    px = mix(px, uEmblemPx * uEmblemScale, onEmblem) * (1.0 + 0.15 * pulse);
+    // On the emblem a dot is at most its depth inside the shape + uEdgeOver in radius, so the outline
+    // dots (denser there) stay on the emblem's own pixels instead of thickening its edge.
+    float rFull = 0.5 * uEmblemPx * uEmblemScale;
+    float rDot = clamp(aEdge * uEdgeDepthPx * uEmblemScale + uEdgeOver, 0.75, rFull);
+    px = mix(px, 2.0 * rDot, onEmblem) * (1.0 + 0.15 * pulse);
     gl_PointSize = clamp(px, 1.0, uMaxPx);
     gl_Position = projectionMatrix * mvPosition;
     vHard = onEmblem;
+    // The image layer adds a soft glow over the emblem (IntroLayer, same formula and box). An opaque dot
+    // hides it, so the dot carries it while it is still on the emblem: same tint as the image at the swap.
+    vec2 sp = gl_Position.xy / gl_Position.w * 0.5 * vec2(uResolution.x / uResolution.y, 1.0);
+    vec2 q = sp / (vec2(uEmblemAspect, 1.0) * uEmblemHalfH * uEmblemScale);
+    vGlow = uGlowCol * exp(-dot(q, q) * 1.1) * onEmblem;
 
     float twinkle = 1.0 - uShimmer * e * 0.25 * (0.5 + 0.5 * sin(t * 2.3 + aSeed * 60.0));
     float nearFade = smoothstep(0.3, 2.0, dist);                // fade points right at the lens
@@ -270,7 +290,9 @@ const fragmentShader = /* glsl */ `
   varying float vRed;
   varying float vHard;
   varying float vLevel;
+  varying vec3 vGlow;
   uniform float uEmblemEdge;
+  uniform vec3 uBackScreen; // the backdrop under the emblem (screen values); zero outside the emblem intro
   ${bgMaskGLSL}
 
   void main() {
@@ -279,9 +301,12 @@ const fragmentShader = /* glsl */ `
     if (a < 0.01) discard;
     // Always the opposite of the background right behind this dot.
     vec3 col = mix(uLight, uDark, bgWhite(gl_FragCoord.xy));
-    col = mix(col, uRedColor, vRed * uRedMix) * vLevel;
+    col = mix(col, uRedColor, vRed * uRedMix) * vLevel + vGlow;
     gl_FragColor = vec4(col, a);
     #include <colorspace_fragment>
+    // The image layer adds its light onto the backdrop (screen values), so the image reads backdrop + light.
+    // An opaque dot replaces the backdrop instead: while on the emblem it adds it back, same as the image.
+    gl_FragColor.rgb += uBackScreen * vHard;
   }
 `;
 
@@ -331,6 +356,12 @@ export default function HeroParticles({ count }) {
           uEmblemPx: { value: 2 },
           uEmblemLevel: { value: EI.imageLevel },
           uEmblemEdge: { value: EI.emblemDots.hardness },
+          uEdgeDepthPx: { value: 0 },
+          uEdgeOver: { value: 1 },
+          uGlowCol: { value: new THREE.Color(0, 0, 0) },
+          uBackScreen: { value: new THREE.Vector3() },
+          uEmblemHalfH: { value: 0.23 },
+          uEmblemAspect: { value: emblemMeta.aspect },
         },
         transparent: true,
         depthWrite: false,
@@ -536,6 +567,11 @@ export default function HeroParticles({ count }) {
       const eh = emblemHeightPx(state.size.width, state.size.height) * dpr;
       const spacing = Math.sqrt((eh * eh * emblemMeta.aspect * emblemMeta.fill) / count);
       u.uEmblemPx.value = Math.min(EI.emblemDots.maxPx * dpr, Math.max(1.5, spacing * EI.emblemDots.cover));
+      u.uEdgeDepthPx.value = (emblemMeta.edgeDepth * eh) / emblemMeta.rasterHeight;
+      u.uEdgeOver.value = EI.emblemDots.edgeOver * dpr;
+      u.uEmblemHalfH.value = (0.5 * eh) / (state.size.height * dpr);
+      u.uGlowCol.value.copy(GLOW).multiplyScalar(fr.glow * EI.glowStrength); // = IntroLayer's glow term
+      u.uBackScreen.value.copy(BACK_SCREEN);
       introStatus.drawn = true; // this frame shows the intro: the poster may fade
     } else {
       const elapsed = running ? now - it.start : 0;
@@ -545,6 +581,8 @@ export default function HeroParticles({ count }) {
       form = running ? Math.max(timeIntro, rangeLinear(p, tl.hold)) : 0;
       u.uAlpha.value = !running ? 0 : it.replay ? 1 : Math.min(1, elapsed / (it.skip ? hero.intro.skipFadeIn : hero.intro.fadeIn));
       u.uEmblemMix.value = 0;
+      u.uGlowCol.value.setRGB(0, 0, 0);
+      u.uBackScreen.value.set(0, 0, 0);
       u.uStagger.value = hero.path.stagger;
       u.uCurl.value = hero.path.curl;
       u.uSwirl.value = hero.path.swirl;
