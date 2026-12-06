@@ -41,7 +41,7 @@ import { storyStatus } from "@/lib/storyStatus";
 import { detailState, detailUi } from "@/lib/detail";
 import { indexState } from "@/lib/missionIndex";
 import { perfStats } from "@/lib/perf";
-import { menuUi } from "@/lib/siteUi";
+import { menuUi, footerUi } from "@/lib/siteUi";
 import HeroParticles from "./HeroParticles";
 import IntroLayer from "./IntroLayer";
 import ProgramField from "./ProgramField";
@@ -65,6 +65,7 @@ function TickerDriver() {
     const tick = (time) => {
       if (document.hidden) return; // pause rendering when the tab is hidden
       if (menuUi.paused) return; // the menu is open: the page (and its last frame) is tilted away
+      if (footerUi.top <= 0) return; // the opaque footer covers the whole screen: nothing of the scene shows
       advance(time);
     };
     gsap.ticker.add(tick);
@@ -78,7 +79,22 @@ function WorldRig() {
   const look = useMemo(() => new THREE.Vector3(), []);
   const dir = useMemo(() => new THREE.Vector3(), []);
   const ahead = useMemo(() => new THREE.Vector3(0, 0, -1), []);
+  const viewKey = useRef("1");
   useFrame((state) => {
+    // The finale receding under the footer: the same picture scaled about (50%, originY) of the
+    // screen, as a camera view offset (no DOM transform on the full-screen canvas: cheaper on phones).
+    const k = footerUi.scale;
+    const { width: W, height: H } = state.size;
+    const key = k >= 1 ? "1" : `${k}|${W}|${H}`;
+    if (key !== viewKey.current) {
+      viewKey.current = key;
+      if (k >= 1) state.camera.clearViewOffset();
+      else {
+        const ox = W / 2;
+        const oy = H * footerUi.originY;
+        state.camera.setViewOffset(W, H, ox - ox / k, oy - oy / k, W / k, H / k);
+      }
+    }
     const s = toVh(scrollState.smooth);
     const cam = cameraAt(s);
     const pos = state.camera.position;
