@@ -64,8 +64,8 @@ export const site = {
 export const menuCopy = {
   label: "Menu", // the word next to the icon (desktop)
   closeLabel: "Close",
-  squads: "Squads",
-  squadJump: (squad) => `Jump to the ${squad} squad in the mission index`,
+  squads: "The roster",
+  squadJump: (squad) => `Jump to ${squad} in the mission index`,
   count: (n) => `${n} ${n === 1 ? "program" : "programs"}`,
 };
 
@@ -81,9 +81,14 @@ export const footerCopy = {
 };
 
 /** The intro skip button. */
+// The quiet hint under the hero once the intro has finished (components/Story/ScrollCue.jsx).
+export const scrollCueCopy = {
+  label: "Scroll", // EDITABLE
+};
+
 export const skipCopy = {
   label: "Skip intro",
-  sr: "Skip the intro and go to the mission index",
+  sr: "Skip intro", // the button is an icon: this is its name (during the intro: to the hero; after it: to the mission index)
 };
 
 /** Helpers: value or TBA; entries with content only. */

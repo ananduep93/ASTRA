@@ -26,6 +26,8 @@ import { toVh, finaleTextAt } from "@/lib/journey";
 import { stateReveal, isJump } from "@/lib/reveal";
 
 const isStatic = () => document.documentElement.dataset.world === "static";
+// The streak's box (.finale-sweep-clip) is 1 / 0.55 streak widths wide (.finale-sweep width: 55%).
+const SWEEP_BOX = 1 / 0.55;
 
 export default function Finale() {
   const root = useRef(null);
@@ -52,7 +54,11 @@ export default function Finale() {
         const jumped = isJump(prevS, s);
         prevS = s;
         const t = live ? finaleTextAt(s) : { visible: true, cta: 1, sweep: 0 };
-        if (t.visible !== last.visible) el.style.visibility = t.visible ? "visible" : "hidden";
+        if (t.visible !== last.visible) {
+          el.style.visibility = t.visible ? "visible" : "hidden";
+          // Its own layer only while it can move (drawn upright, the compositor tilts it: see .finale-sweep).
+          sweep.style.willChange = t.visible ? "transform, opacity" : "auto";
+        }
         // Text: shown / hidden by state (never rests half-clipped); the sweep stays tied to scroll.
         if (live) {
           ctaR.set(t.cta > 0.5, jumped);
@@ -63,8 +69,12 @@ export default function Finale() {
         }
         if (t.sweep !== last.sweep) {
           // Streak travels along the logo's own comet angle; bright in the middle of its run.
-          sweep.style.transform = `translate3d(${-60 + t.sweep * 220}%, 0, 0)`;
-          sweep.style.opacity = String(Math.sin(Math.PI * t.sweep));
+          // No clipping box (a rotated clip cost a 300 ms GPU stall the first time it was drawn,
+          // docs/FOOTER.md): the streak fades by the share of it still inside the logo's box instead.
+          const x = -0.6 + t.sweep * 2.2; // left end, in streak widths (the box is SWEEP_BOX widths)
+          const inside = Math.min(1, Math.max(0, Math.min(x + 1, SWEEP_BOX) - Math.max(x, 0)));
+          sweep.style.transform = `translate3d(${x * 100}%, 0, 0)`;
+          sweep.style.opacity = String(Math.sin(Math.PI * t.sweep) * inside);
         }
         last = t;
       };

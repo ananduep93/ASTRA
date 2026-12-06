@@ -399,7 +399,7 @@ export default function Programs() {
                     className="card"
                     data-id={p.id}
                     aria-haspopup="dialog"
-                    aria-label={`${p.name}, ${p.squad} squad, mission ${numberOf(p.id)} of ${TOTAL}. ${COPY.open}`}
+                    aria-label={`${p.name}, ${p.squad}, mission ${numberOf(p.id)} of ${TOTAL}. ${COPY.open}`}
                     style={squadVars(p.squad)}
                     onClick={(e) => openDetail(p.id, ids, e.currentTarget)}
                   >

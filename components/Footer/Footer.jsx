@@ -10,21 +10,33 @@
  * so the logo is fully formed under it. The nav switches to dark-on-light as the
  * edge passes it (lib/siteUi.js footerUi / chromeTone).
  *
+ * THE ENTRANCE (phase G, docs/FOOTER.md), all from one per-frame read of the
+ * footer's top (a cached page offset minus the shared scroll: no layout reads):
+ *  - the finale RECEDES as the edge rises (live world only): the canvas and the
+ *    finale scale down, a veil darkens them, and a bone mat with rounded corners
+ *    closes in around them, so the last screen becomes a card on the footer's paper;
+ *  - the top edge is SHAPED (cut corners and a centre notch, a static clip-path);
+ *    its two lines draw outward from the notch and a dot lights in it;
+ *  - then the content (emblem, wordmark, blocks) enters with a short stagger.
+ * Once the footer covers the screen, the canvas stops rendering (Scene.jsx).
+ *
  * Content (all text from data/site.js; unconfirmed facts are TBA, empty contacts
- * and socials hidden): wordmark, the line, the squads with their program counts,
+ * and socials hidden): emblem, wordmark, the line, the roster with program counts,
  * date / venue / fee, contacts, socials, sponsors, Register, back to top, credits.
  * Reveals are state-based (lib/reveal.js): transform and opacity only.
  */
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
+import Image from "next/image";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
 import { site, footerCopy as COPY, orTBA, filled, registrationLive } from "@/data/site";
 import { SQUADS, programsBySquad } from "@/data/programs";
-import { ease, footerMotion as FM, tripDuration, prefersReducedMotion } from "@/lib/motion";
+import { ease, duration, footerMotion as FM, tripDuration, prefersReducedMotion } from "@/lib/motion";
+import { brand } from "@/lib/theme";
 import { setFinaleEnd, toVh } from "@/lib/journey";
 import { scrollState, getLenis, startTrip } from "@/lib/scrollStore";
-import { stateReveal } from "@/lib/reveal";
+import { stateReveal, isJump } from "@/lib/reveal";
 import { footerUi, menuUi } from "@/lib/siteUi";
 import RegisterPill from "@/components/Nav/RegisterPill";
 
@@ -46,143 +58,321 @@ function backToTop() {
   document.getElementById("top")?.focus({ preventScroll: true });
 }
 
+const RC = FM.recede;
+const isLive = () => document.documentElement.dataset.world === "live";
+
+/**
+ * The finale receding under the rising footer. Returns update(p), p = how far the footer
+ * has risen (0: its top at the bottom of the screen, 1: at the top). Transform and opacity
+ * only; the mat is one static ring (border + radius) that is only scaled, so it is drawn once.
+ */
+function makeRecede(veil, mat) {
+  const curve = gsap.parseEase(RC.curve);
+  const ORIGIN = `50% ${RC.originY * 100}%`;
+  let targets = [];
+  let on = false;
+  let lastP = -1; // the last progress written (writes are skipped while it does not change)
+  let extra = 0; // how much bigger than the content the hole starts (its corners start off screen)
+
+  const layout = () => {
+    const W = window.innerWidth;
+    const H = window.innerHeight;
+    const s = RC.scale;
+    const ox = W / 2;
+    const oy = H * RC.originY;
+    const r = W < 640 ? RC.radius.phone : RC.radius.desktop;
+    // The hole fits the content at the end: the screen scaled by s about (ox, oy).
+    const holeL = ox * (1 - s);
+    const holeT = oy * (1 - s);
+    // A ring wide enough to reach every screen edge and corner around the hole.
+    const B = Math.ceil(Math.max(W, H) * (1 - s) + 2 * r + 8);
+    Object.assign(mat.style, {
+      left: `${holeL - B}px`,
+      top: `${holeT - B}px`,
+      width: `${W * s + 2 * B}px`,
+      height: `${H * s + 2 * B}px`,
+      borderWidth: `${B}px`,
+      borderRadius: `${r + B}px`,
+      transformOrigin: `${ox - holeL + B}px ${oy - holeT + B}px`,
+    });
+    // Start: every edge of the hole half a radius past the screen, so no corner shows; then they slide in.
+    extra = r / Math.min(ox, oy);
+  };
+
+  const set = (active) => {
+    on = active;
+    lastP = -1;
+    if (active) {
+      // The 3D scene scales itself (footerUi.scale, a camera view offset in Scene.jsx); the finale's
+      // DOM (the streak and the button) follows with a plain transform (it is a fixed layer already).
+      targets = [document.querySelector(".finale")].filter(Boolean);
+      layout();
+    }
+    for (const t of targets) {
+      t.style.transformOrigin = active ? ORIGIN : "";
+      if (!active) t.style.transform = "";
+    }
+    mat.style.willChange = active ? "transform" : "";
+    veil.style.willChange = active ? "opacity" : "";
+    footerUi.originY = RC.originY;
+    if (!active) footerUi.scale = 1;
+    mat.parentElement.style.visibility = active ? "visible" : "hidden";
+  };
+
+  const update = (p) => {
+    if (p <= 0 || !isLive() || prefersReducedMotion()) {
+      if (on) set(false);
+      return;
+    }
+    p = Math.min(1, p);
+    if (on && Math.abs(p - lastP) < 1e-4) return; // the scroll did not move: no style writes this frame
+    if (!on) set(true);
+    lastP = p;
+    const e = curve(p);
+    const s = 1 - (1 - RC.scale) * e;
+    footerUi.scale = s;
+    for (const t of targets) t.style.transform = `scale(${s})`;
+    mat.style.transform = `scale(${(s + extra * (1 - e)) / RC.scale})`;
+    veil.style.opacity = String(RC.dim * e);
+  };
+  update.layout = () => {
+    if (!on) return;
+    layout();
+    lastP = -1; // redraw at the new size
+  };
+  update.off = () => on && set(false);
+  return update;
+}
+
 export default function Footer() {
   const root = useRef(null);
-
-  // Where the finale ends (the footer's top at the bottom of the screen), and the edge position for the nav tone.
-  useEffect(() => {
-    const el = root.current;
-    const st = ScrollTrigger.create({
-      trigger: el,
-      start: "top bottom",
-      onRefresh: (self) => setFinaleEnd(self.start),
-    });
-    setFinaleEnd(st.start);
-    const tick = () => {
-      if (menuUi.frozen) return; // the page is tilted away under the menu: rects are not real
-      const top = el.getBoundingClientRect().top;
-      footerUi.top = top < window.innerHeight ? top : Infinity;
-    };
-    gsap.ticker.add(tick);
-    return () => {
-      gsap.ticker.remove(tick);
-      st.kill();
-      footerUi.top = Infinity;
-    };
-  }, []);
 
   useGSAP(
     () => {
       const el = root.current;
       const reduced = prefersReducedMotion();
+
+      // Where the finale ends (the footer's top at the bottom of the screen = st.start), and the
+      // footer's top on the page, both measured at refresh only: per frame it is pure arithmetic.
+      let docTop = 0;
+      const measure = (self) => {
+        setFinaleEnd(self.start);
+        docTop = self.start + window.innerHeight;
+      };
+      const st = ScrollTrigger.create({
+        trigger: el,
+        start: "top bottom",
+        onRefresh: measure,
+      });
+      measure(st);
+
+      // The shaped edge: lines draw outward from the notch, then the dot lights.
+      const lines = el.querySelectorAll(".footer-edge-line");
+      const beacon = el.querySelector(".footer-edge-beacon");
+      const edgeTl = gsap.timeline({ paused: true });
+      if (reduced)
+        edgeTl.from([...lines, beacon], {
+          opacity: 0,
+          duration: duration.fast,
+          ease: ease.out,
+        });
+      else {
+        edgeTl.from(lines, {
+          scaleX: 0,
+          duration: FM.edge.draw,
+          ease: ease.expo,
+        });
+        edgeTl.from(beacon, { scale: 0, opacity: 0, duration: duration.fast, ease: ease.out }, FM.edge.beaconAt);
+      }
+
+      // The content, after the edge: emblem, the wordmark out of its mask, then the blocks.
+      const emblem = el.querySelector(".footer-emblem");
       const word = el.querySelectorAll(".footer-word-in");
       const blocks = el.querySelectorAll(".footer-reveal");
       const tl = gsap.timeline({ paused: true });
-      if (reduced) tl.from([...word, ...blocks], { opacity: 0, duration: FM.rise * 0.5, ease: ease.out });
+      if (reduced)
+        tl.from([emblem, ...word, ...blocks], {
+          opacity: 0,
+          duration: FM.rise * 0.5,
+          ease: ease.out,
+        });
       else {
-        tl.from(word, { yPercent: 105, duration: FM.rise, ease: ease.expo, stagger: FM.stagger });
-        tl.from(blocks, { opacity: 0, y: 16, duration: FM.rise * 0.6, ease: ease.out, stagger: FM.stagger }, 0.15);
+        const d = FM.edge.contentDelay;
+        tl.from(
+          emblem,
+          {
+            opacity: 0,
+            y: 24,
+            scale: 0.92,
+            duration: duration.base,
+            ease: ease.out,
+          },
+          d,
+        );
+        tl.from(
+          word,
+          {
+            yPercent: 105,
+            duration: FM.rise,
+            ease: ease.expo,
+            stagger: FM.stagger,
+          },
+          d + 0.1,
+        );
+        tl.from(
+          blocks,
+          {
+            opacity: 0,
+            y: 16,
+            duration: FM.rise * 0.6,
+            ease: ease.out,
+            stagger: FM.stagger,
+          },
+          d + 0.25,
+        );
       }
+      const edgeR = stateReveal(() => edgeTl);
       const r = stateReveal(() => tl);
+      const recede = makeRecede(
+        el.parentElement.querySelector(".footer-recede-veil"),
+        el.parentElement.querySelector(".footer-recede-mat"),
+      );
+      const onResize = () => recede.layout();
+      window.addEventListener("resize", onResize);
+
+      let prev = null;
       const tick = () => {
-        if (menuUi.frozen) return;
-        const top = el.getBoundingClientRect().top;
-        r.set(top < window.innerHeight * FM.revealAt);
+        if (menuUi.frozen) return; // the page is tilted away under the menu: leave everything as it is
+        const vh = window.innerHeight;
+        const top = docTop - scrollState.scroll;
+        footerUi.top = top < vh ? top : Infinity;
+        const jumped = prev !== null && Math.abs(top - prev) > vh; // menu trip / reload: no leftover animation
+        prev = top;
+        edgeR.set(top < vh * FM.edgeAt, jumped);
+        r.set(top < vh * FM.revealAt, jumped);
+        recede(1 - top / vh);
       };
       gsap.ticker.add(tick);
-      return () => gsap.ticker.remove(tick);
+      return () => {
+        gsap.ticker.remove(tick);
+        window.removeEventListener("resize", onResize);
+        recede.off();
+        st.kill();
+        footerUi.top = Infinity;
+      };
     },
-    { scope: root }
+    { scope: root },
   );
 
   return (
-    <footer ref={root} className="site-footer" aria-labelledby="footer-title">
-      <div className="footer-inner">
-        <p className="footer-kicker footer-reveal">{COPY.label}</p>
-        <h2 id="footer-title" className="footer-word">
-          <span className="footer-word-mask">
-            <span className="footer-word-in">ASTRA</span>
-          </span>
-          <span className="footer-word-mask">
-            <span className="footer-word-in">2027</span>
-          </span>
-        </h2>
-        <p className="footer-tagline footer-reveal">{site.tagline}</p>
-
-        <div className="footer-grid">
-          <section className="footer-col footer-reveal" aria-labelledby="footer-roster">
-            <h3 id="footer-roster" className="footer-h">
-              {COPY.squads}
-            </h3>
-            {/* The same plain index as the menu's squad list (no dots, no pills). */}
-            <ul className="squad-index squad-index--plain">
-              {SQUADS.map((squad, i) => (
-                <li key={squad} className="squad-row">
-                  <span className="squad-num" aria-hidden="true">
-                    {String(i + 1).padStart(2, "0")}
-                  </span>
-                  <span className="squad-name">{squad}</span>
-                  <span className="squad-count">{COPY.count(programsBySquad(squad).length)}</span>
-                </li>
-              ))}
-            </ul>
-          </section>
-
-          <section className="footer-col footer-reveal" aria-labelledby="footer-details">
-            <h3 id="footer-details" className="footer-h">
-              {COPY.details}
-            </h3>
-            <dl className="footer-facts">
-              {site.facts.map((f) => (
-                <div key={f.label}>
-                  <dt>{f.label}</dt>
-                  <dd>{orTBA(f.value)}</dd>
-                </div>
-              ))}
-            </dl>
-            <p className="footer-sponsors">{site.sponsors.length ? `Sponsors: ${site.sponsors.join(", ")}` : site.sponsorsSoon}</p>
-          </section>
-
-          <section className="footer-col footer-col--cta footer-reveal" aria-label={site.register.label}>
-            {CONTACTS.length > 0 && (
-              <div>
-                <h3 className="footer-h">{COPY.contact}</h3>
-                <ul className="footer-links">
-                  {CONTACTS.map((c) => (
-                    <li key={c.label}>
-                      {c.label}: {c.href ? <a href={c.href}>{c.value}</a> : c.value}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-            {SOCIALS.length > 0 && (
-              <div>
-                <h3 className="footer-h">{COPY.follow}</h3>
-                <ul className="footer-links">
-                  {SOCIALS.map((s) => (
-                    <li key={s.label}>
-                      <a href={s.href} target="_blank" rel="noopener noreferrer">
-                        {s.label}
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-            {!registrationLive() && <p className="footer-status">{site.status}</p>}
-            <RegisterPill variant="block" />
-          </section>
-        </div>
-
-        <div className="footer-bottom">
-          <p>{site.credits}</p>
-          <button type="button" className="footer-top" onClick={backToTop}>
-            {COPY.backToTop}
-            <span aria-hidden="true">↑</span>
-          </button>
-        </div>
+    <>
+      {/* The finale receding under the rising footer (scaled and faded by makeRecede above). */}
+      <div className="footer-recede" aria-hidden="true">
+        <div className="footer-recede-veil" />
+        <div className="footer-recede-mat" />
       </div>
-    </footer>
+      <footer ref={root} className="site-footer" aria-labelledby="footer-title">
+        {/* The shaped top edge: cut corners and a centre notch; lines draw out from the notch. */}
+        <div className="footer-edge" aria-hidden="true">
+          <span className="footer-edge-shape" />
+          <span className="footer-edge-line footer-edge-line--l" />
+          <span className="footer-edge-line footer-edge-line--r" />
+          <span className="footer-edge-beacon" />
+        </div>
+        <div className="footer-inner">
+          {/* The wrapper moves; the darkening filter stays on the still image inside it (drawn once).
+              An animated element WITH a filter cost 45-126 ms GPU stalls per frame (docs/FOOTER.md). */}
+          <div className="footer-emblem">
+            <Image src={brand.mark} width={brand.markSize[0]} height={brand.markSize[1]} alt="" unoptimized />
+          </div>
+          <p className="footer-kicker footer-reveal">{COPY.label}</p>
+          <h2 id="footer-title" className="footer-word">
+            <span className="footer-word-mask">
+              <span className="footer-word-in">ASTRA</span>
+            </span>
+            <span className="footer-word-mask">
+              <span className="footer-word-in">2027</span>
+            </span>
+          </h2>
+          <p className="footer-tagline footer-reveal">{site.tagline}</p>
+
+          <div className="footer-grid">
+            <section className="footer-col footer-reveal" aria-labelledby="footer-roster">
+              <h3 id="footer-roster" className="footer-h">
+                {COPY.squads}
+              </h3>
+              {/* The same plain index as the menu's squad list (no dots, no pills). */}
+              <ul className="squad-index squad-index--plain">
+                {SQUADS.map((squad, i) => (
+                  <li key={squad} className="squad-row">
+                    <span className="squad-num" aria-hidden="true">
+                      {String(i + 1).padStart(2, "0")}
+                    </span>
+                    <span className="squad-name">{squad}</span>
+                    <span className="squad-count">{COPY.count(programsBySquad(squad).length)}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+
+            <section className="footer-col footer-reveal" aria-labelledby="footer-details">
+              <h3 id="footer-details" className="footer-h">
+                {COPY.details}
+              </h3>
+              <dl className="footer-facts">
+                {site.facts.map((f) => (
+                  <div key={f.label}>
+                    <dt>{f.label}</dt>
+                    <dd>{orTBA(f.value)}</dd>
+                  </div>
+                ))}
+              </dl>
+              <p className="footer-sponsors">
+                {site.sponsors.length ? `Sponsors: ${site.sponsors.join(", ")}` : site.sponsorsSoon}
+              </p>
+            </section>
+
+            <section className="footer-col footer-col--cta footer-reveal" aria-label={site.register.label}>
+              {CONTACTS.length > 0 && (
+                <div>
+                  <h3 className="footer-h">{COPY.contact}</h3>
+                  <ul className="footer-links">
+                    {CONTACTS.map((c) => (
+                      <li key={c.label}>
+                        {c.label}: {c.href ? <a href={c.href}>{c.value}</a> : c.value}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {SOCIALS.length > 0 && (
+                <div>
+                  <h3 className="footer-h">{COPY.follow}</h3>
+                  <ul className="footer-links">
+                    {SOCIALS.map((s) => (
+                      <li key={s.label}>
+                        <a href={s.href} target="_blank" rel="noopener noreferrer">
+                          {s.label}
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {!registrationLive() && <p className="footer-status">{site.status}</p>}
+              <RegisterPill variant="block" />
+            </section>
+          </div>
+
+          <div className="footer-bottom">
+            <p>{site.credits}</p>
+            <button type="button" className="footer-top" onClick={backToTop}>
+              {COPY.backToTop}
+              <span aria-hidden="true">↑</span>
+            </button>
+          </div>
+        </div>
+      </footer>
+    </>
   );
 }

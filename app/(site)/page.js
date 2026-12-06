@@ -16,6 +16,8 @@ import SceneLoader from "@/components/World/SceneLoader";
 import Menu from "@/components/Menu/Menu";
 import Footer from "@/components/Footer/Footer";
 import SkipIntro from "@/components/Story/SkipIntro";
+import IntroPoster from "@/components/Story/IntroPoster";
+import ScrollCue from "@/components/Story/ScrollCue";
 import RegisterSheet from "@/components/Register/RegisterSheet";
 import { PROGRAMS_AT } from "@/lib/journey";
 import { finale as FIN, touchScroll } from "@/lib/motion";
@@ -36,6 +38,10 @@ export default function Home() {
     <>
       {/* First in the tab order: Skip intro, then the nav (Register, Menu). Outside <main>, which goes inert under the menu. */}
       <SkipIntro />
+      {/* The emblem intro's first paint (dark page + emblem) until the canvas takes over. Outside #page-wrapper. */}
+      <IntroPoster />
+      {/* "Scroll" hint once the intro lock lifts; gone on the first scroll. Outside #page-wrapper. */}
+      <ScrollCue />
       <Menu />
       {/* The registration sheet (portal into <body>, nothing rendered until a Register button opens it). */}
       <RegisterSheet />
