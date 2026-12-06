@@ -142,6 +142,48 @@ html[data-world="live"] .hero-title-wrap {
   }
 }
 
+/* --------------------------------------------------------- hero sheet */
+/* Plan V2 phase C: with JavaScript (html[data-intro], set before the first paint) the hero is a
+   fixed SHEET over the mission index and takes no scroll room; the first scroll plays the hero ->
+   index transition (lib/heroExit.js): it tilts away about its bottom-left corner like the menu's
+   page sheet (components/Story/HeroExit.jsx writes transform + opacity). Live it is see-through
+   (the canvas dots are the headline); on the static page it is an opaque black page.
+   Without JavaScript (no data-intro) the hero stays a plain section in the flow. */
+:root:root:root[data-intro] .hero-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  height: auto;
+  pointer-events: none;
+  transform-origin: 0% 100%;
+}
+:root:root:root[data-intro]:not([data-world="live"]) .hero-stage {
+  background: var(--astra-black);
+}
+.hero-sheet-frame {
+  position: absolute;
+  inset: 0;
+  border: 1px solid color-mix(in srgb, var(--astra-white) 22%, transparent);
+  opacity: 0;
+  pointer-events: none;
+}
+.transmission {
+  transform-origin: 0% 100%;
+}
+/* The index sits under the hero sheet from y 0: hidden until the gate (components/Story/HeroExit.jsx,
+   html[data-hero]) and the canvas have decided what shows (live, the rows then wait in their masks). */
+:root[data-intro]:not([data-hero]) .mindex,
+:root[data-hero="hero"]:not([data-world]) .mindex {
+  visibility: hidden;
+}
+/* Static page with JavaScript: the transmission line rides the sheet (bottom of the screen). */
+:root:root:root[data-intro][data-world="static"] .transmission {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 5;
+  padding: 0 var(--astra-space-gutter) 14svh;
+}
+
 /* --------------------------------------------------------------- journey */
 /* Scroll room for the hero (before the programs) and the finale (after).
    Present from the first HTML (so a reload can restore the scroll position exactly). */

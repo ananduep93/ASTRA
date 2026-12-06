@@ -1,6 +1,6 @@
-// One continuous scroll: stars form ASTRA 2027, a transmission goes out, the
-// camera flies through the letters, the star-iris turns the world white, the
-// mission index (a normal page section) follows while the scene holds, then
+// One continuous story: the emblem dots form ASTRA 2027, a transmission goes out; the first
+// scroll plays the hero -> index transition (the hero page tilts away, its dots flow into the
+// first program's shape), the mission index (a normal page section) follows while the scene holds, then
 // the finale, where the dots gather into the logo, then the off-white footer. The 3D canvas behind is fixed; this page provides the
 // real text, the buttons and the scroll length.
 import HeroTitle from "@/components/Hero/HeroTitle";
@@ -18,8 +18,8 @@ import Footer from "@/components/Footer/Footer";
 import SkipIntro from "@/components/Story/SkipIntro";
 import IntroPoster from "@/components/Story/IntroPoster";
 import ScrollCue from "@/components/Story/ScrollCue";
+import HeroExit from "@/components/Story/HeroExit";
 import RegisterSheet from "@/components/Register/RegisterSheet";
-import { PROGRAMS_AT } from "@/lib/journey";
 import { finale as FIN, touchScroll } from "@/lib/motion";
 
 /** Scroll room for a fixed part of the story (removed in static mode). Touch screens get more (CSS, no reload jump). */
@@ -42,6 +42,7 @@ export default function Home() {
       <IntroPoster />
       {/* "Scroll" hint once the intro lock lifts; gone on the first scroll. Outside #page-wrapper. */}
       <ScrollCue />
+      <HeroExit />
       <Menu />
       {/* The registration sheet (portal into <body>, nothing rendered until a Register button opens it). */}
       <RegisterSheet />
@@ -57,9 +58,10 @@ export default function Home() {
           <SceneLoader />
           <div className="relative z-10">
             <main>
+              {/* The hero: a fixed sheet over the index (no scroll room); the first scroll plays the
+                  hero -> index transition (components/Story/HeroExit.jsx, lib/heroExit.js). */}
               <HeroTitle />
               <Transmission />
-              <Spacer vh={PROGRAMS_AT} />
               <MissionIndex />
               <Spacer vh={FIN.vh} />
               <Finale />

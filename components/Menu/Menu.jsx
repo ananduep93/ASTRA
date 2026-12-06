@@ -56,6 +56,7 @@ import { ease, menuMotion as M, tripDuration } from "@/lib/motion";
 import { scrollState, getLenis, startTrip } from "@/lib/scrollStore";
 import { storyStatus } from "@/lib/storyStatus";
 import { toVh, toProgress, partAt, scrollAtStory, HERO_END } from "@/lib/journey";
+import { snapHero, snapIndex } from "@/lib/heroExit";
 import { finale as FIN } from "@/lib/motion";
 import { overlayUi, setCards, CARDS_HASH, indexState } from "@/lib/missionIndex";
 import { chromeTone, jumpTo, endIntro, footerUi, menuUi } from "@/lib/siteUi";
@@ -125,6 +126,9 @@ function travelTo(item) {
   const el = item.el();
   const goal = live ? item.go() : null;
   const y = goal ? goal.y : el ? el.getBoundingClientRect().top + window.scrollY : 0;
+  // Leaving the hero for somewhere down the page: the hero -> index transition is done at once
+  // (behind the menu), so the trip starts from the index and never replays the hero's old flight.
+  if (y > 2) snapIndex();
   const lenis = getLenis();
   if (!lenis || !live) {
     window.scrollTo(0, y); // static page / reduced motion: instant
@@ -142,6 +146,7 @@ function travelTo(item) {
 
 /** Home: page and scene jump to the top; the stars form ASTRA 2027 again. */
 function jumpHome() {
+  snapHero(); // the hero sheet back in place (lib/heroExit.js), page at the top
   jumpTo(0, 0);
   storyStatus.replayHero = true;
 }
@@ -156,6 +161,7 @@ function jumpToSquad(id) {
     return;
   }
   endIntro(); // the opening never plays on behind the index
+  snapIndex();
   jumpTo(y, toProgress(HERO_END));
 }
 

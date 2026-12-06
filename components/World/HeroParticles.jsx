@@ -19,7 +19,7 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import gsap from "gsap";
 import { colors } from "@/lib/theme";
-import { hero, scrollSmoothing } from "@/lib/motion";
+import { hero, scrollSmoothing, journey, heroExit as HX } from "@/lib/motion";
 import { scrollState, rangeLinear, rangeSmooth, snapSmooth } from "@/lib/scrollStore";
 import { waitForFont, sampleWords, fillTargets, seededRandom } from "@/lib/textTargets";
 import { worldUniforms, bgMaskGLSL, heroStatus } from "./worldUniforms";
@@ -27,6 +27,9 @@ import { heroProgress, toVh } from "@/lib/journey";
 import { storyStatus } from "@/lib/storyStatus";
 import { emblemIntro as EI } from "@/lib/motion";
 import { detailUi } from "@/lib/detail";
+import { exitState } from "@/lib/heroExit";
+import { indexState } from "@/lib/missionIndex";
+import { indexShape } from "./ProgramField";
 import {
   introStatus,
   introFrame,
@@ -37,6 +40,10 @@ import {
 } from "@/lib/intro";
 
 const WHITE = new THREE.Color(colors.white);
+const SHAPE_DOT = new THREE.Color(colors.shapeDot);
+// The index shape lives on a plane journey.viewDistance in front of the camera; the letters on a plane
+// hero.camera.startZ in front of it. A point drawn at the same screen spot is this much bigger in world units here.
+const PLANE_K = hero.camera.startZ / journey.viewDistance;
 const BLACK = new THREE.Color(colors.black);
 const GLOW = new THREE.Color(colors.accent); // the intro glow's colour (IntroLayer uAccent)
 // The page black as SCREEN values (0..1, not linear): the image layer ADDS its light onto this backdrop.
@@ -118,6 +125,70 @@ function fillEmblem(attrs, target, pts, count) {
   for (const name of ["aEmblem", "aDelay", "aEdge", "aBright"]) attrs[name].needsUpdate = true;
 }
 
+/**
+ * Phase C: give every letter dot its point of the first program's shape (the index shape,
+ * ProgramField's own sample, converted from the index plane to the letter plane: same screen spot).
+ * Letters and shape points are both sorted along the direction of travel (text centre -> shape
+ * centre, with a little of the cross direction) and paired rank to rank, so the paths run side by
+ * side instead of crossing. With more letter dots than shape points, the extra ones (keep 0) fade
+ * on the way. Lead: the dots nearest the shape leave first, so the text unspools into the shape.
+ */
+function placeShape(attrs, count, shapePts, n, seed) {
+  const target = attrs.aTarget.array;
+  const shape = attrs.aShape.array;
+  const lead = attrs.aLead.array;
+  const keep = attrs.aKeep.array;
+  const letters = [];
+  let mx = 0;
+  let my = 0;
+  for (let i = 0; i < count; i++) {
+    if (isAmbient(i)) continue;
+    letters.push(i);
+    mx += target[i * 3];
+    my += target[i * 3 + 1];
+  }
+  const L = letters.length;
+  if (!L || !n) return false;
+  mx /= L;
+  my /= L;
+  let sx = 0;
+  let sy = 0;
+  for (let j = 0; j < n; j++) {
+    sx += shapePts[j * 3] * PLANE_K;
+    sy += shapePts[j * 3 + 1] * PLANE_K;
+  }
+  sx /= n;
+  sy /= n;
+  let dx = sx - mx;
+  let dy = sy - my;
+  const dl = Math.hypot(dx, dy) || 1;
+  dx /= dl;
+  dy /= dl;
+  const key = (x, y) => x * dx + y * dy + KEY_Y * (-x * dy + y * dx);
+  const lk = new Float32Array(count);
+  for (const i of letters) lk[i] = key(target[i * 3], target[i * 3 + 1]);
+  letters.sort((a, b) => lk[a] - lk[b]);
+  const order = Array.from({ length: n }, (_, j) => j);
+  const sk = new Float32Array(n);
+  for (let j = 0; j < n; j++) sk[j] = key(shapePts[j * 3], shapePts[j * 3 + 1]);
+  order.sort((a, b) => sk[a] - sk[b]);
+  let prev = -1;
+  for (let r = 0; r < L; r++) {
+    const i = letters[r];
+    const j = Math.min(n - 1, Math.floor((r * n) / L));
+    const q = order[j];
+    shape[i * 3] = shapePts[q * 3] * PLANE_K;
+    shape[i * 3 + 1] = shapePts[q * 3 + 1] * PLANE_K;
+    shape[i * 3 + 2] = shapePts[q * 3 + 2] * PLANE_K;
+    keep[i] = j !== prev ? 1 : 0;
+    prev = j;
+    // Rank r runs from the far side of the text (0) to the side facing the shape (L - 1).
+    lead[i] = 0.8 * (1 - r / Math.max(1, L - 1)) + 0.2 * seed[i];
+  }
+  for (const name of ["aShape", "aLead", "aKeep"]) attrs[name].needsUpdate = true;
+  return true;
+}
+
 /** All per-particle data. Targets start equal to scatter until the font is sampled. */
 function buildParticles(count) {
   const scatter = new Float32Array(count * 3);
@@ -130,6 +201,9 @@ function buildParticles(count) {
   const seed = new Float32Array(count);
   const size = new Float32Array(count);
   const kind = new Float32Array(count); // 0 letter, 1 red letter, 2 background star
+  const shape = new Float32Array(count * 3); // phase C: this dot's point of the first program's shape
+  const lead = new Float32Array(count).fill(1); // phase C: departure order (0 leaves first)
+  const keep = new Float32Array(count); // phase C: 1 = this dot ends as its shape point's own dot, 0 = a duplicate (fades)
   const rand = seededRandom(31);
   for (let i = 0; i < count; i++) {
     seed[i] = rand();
@@ -139,7 +213,7 @@ function buildParticles(count) {
     else size[i] = P.size * (0.8 + r * 0.4);
     kind[i] = isAmbient(i) ? 2 : isRed(i) ? 1 : 0;
   }
-  return { scatter, target, seed, size, kind, emblem, delay, edge, bright };
+  return { scatter, target, seed, size, kind, emblem, delay, edge, bright, shape, lead, keep };
 }
 
 const vertexShader = /* glsl */ `
@@ -152,6 +226,9 @@ const vertexShader = /* glsl */ `
   attribute float aDelay;   // emblem intro: stream order (0 leaves first)
   attribute float aEdge;    // emblem intro: 0 on the outline .. 1 deep inside (dissolve order)
   attribute float aBright;  // emblem intro: the source pixel's brightness
+  attribute vec3 aShape;    // phase C: this dot's point of the first program's shape (letter plane)
+  attribute float aLead;    // phase C: departure order (0 leaves first)
+  attribute float aKeep;    // phase C: 1 = ends as its shape point's dot, 0 = a duplicate that fades
 
   uniform float uTime;
   uniform float uFogNear, uFogFar;
@@ -179,8 +256,21 @@ const vertexShader = /* glsl */ `
   uniform float uEmblemHalfH; // half the emblem box height / screen height (IntroLayer's box)
   uniform float uEmblemAspect;
   uniform vec2 uResolution;
+  // Phase C, hero -> index (lib/heroExit.js): the page sheet's pose (rotate uSheetA about uSheetO,
+  // scale uSheetK, then move uSheetT: world units on the letter plane), its opacity, and the flight.
+  uniform float uExit;        // the transition's progress p
+  uniform float uFlow;        // 1: the dots fly into the shape; 0 (tilt / fade): they ride the sheet
+  uniform float uShapeReady;  // the shape points are placed
+  uniform vec3 uRelease;      // start, spread (by aLead), flight length: shares of p
+  uniform float uArc;
+  uniform vec2 uSheetO, uSheetT;
+  uniform float uSheetA, uSheetK, uSheetFade;
+  uniform float uHand;        // 0..1 the index's own dots take over (cross-fade on the same points)
+  uniform float uShapeDy;     // the shape box's offset from its stuck place (world units)
+  uniform float uShapeSize;   // the index dots' size, in letter-plane units
 
   varying float vAlpha;
+  varying float vShape;
   varying float vRed;
   varying float vHard;
   varying float vLevel;
@@ -256,9 +346,29 @@ const vertexShader = /* glsl */ `
     // Exactly the image's level (no per-dot variation): at the swap the dots match the image's brightness.
     vLevel = mix(1.0, uEmblemLevel, onEmblem);
 
+    // 3. Hero -> index: the dot rides the hero page as it tilts away, then (letters only, flow mode)
+    // peels off and flies on an arc into its point of the first program's shape.
+    float isLetterK = 1.0 - step(1.5, aKind);
+    vec2 sr = pos.xy - uSheetO;
+    float sca = cos(uSheetA), ssa = sin(uSheetA);
+    vec2 onSheet = uSheetO + uSheetK * vec2(sca * sr.x - ssa * sr.y, ssa * sr.x + sca * sr.y) + uSheetT;
+    float fl = uFlow * uShapeReady * isLetterK * clamp((uExit - uRelease.x - aLead * uRelease.y) / uRelease.z, 0.0, 1.0);
+    float fe = easeInOutCubic(fl);
+    vec3 a0 = vec3(onSheet, pos.z);
+    vec3 b0 = vec3(aShape.x, aShape.y + uShapeDy, aShape.z);
+    vec2 dd = b0.xy - a0.xy;
+    vec2 ctrl = 0.5 * (a0.xy + b0.xy) + vec2(-dd.y, dd.x) * uArc * (0.55 + 0.9 * fract(aSeed * 7.31));
+    float u1 = 1.0 - fe;
+    pos = vec3(u1 * u1 * a0.xy + 2.0 * u1 * fe * ctrl + fe * fe * b0.xy, mix(a0.z, b0.z, fe));
+    // Still on the sheet: fades with it. In flight: the duplicates fade, and all hand over at the end.
+    float riding = 1.0 - smoothstep(0.0, 0.2, fl);
+    float exitA = mix(1.0 - uHand, uSheetFade, riding) * mix(1.0, aKeep, smoothstep(0.35, 0.95, fl));
+    vShape = fe;
+
     vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
     float dist = -mvPosition.z;
     float px = aSize * grow * uScale / max(dist, 0.001);
+    px = mix(px, uShapeSize * uScale / max(dist, 0.001), fe); // on arrival: the index dots' size
     // On the emblem a dot is at most its depth inside the shape + uEdgeOver in radius, so the outline
     // dots (denser there) stay on the emblem's own pixels instead of thickening its edge.
     float rFull = 0.5 * uEmblemPx * uEmblemScale;
@@ -276,7 +386,7 @@ const vertexShader = /* glsl */ `
     float twinkle = 1.0 - uShimmer * e * 0.25 * (0.5 + 0.5 * sin(t * 2.3 + aSeed * 60.0));
     float nearFade = smoothstep(0.3, 2.0, dist);                // fade points right at the lens
     float farFade = 1.0 - smoothstep(uFogNear, uFogFar, dist);  // fog: fade out, works on any background
-    vAlpha = nearFade * farFade * twinkle * glow * uAlpha;
+    vAlpha = nearFade * farFade * twinkle * glow * uAlpha * exitA;
     vRed = step(0.5, aKind) * (1.0 - step(1.5, aKind));
   }
 `;
@@ -291,6 +401,8 @@ const fragmentShader = /* glsl */ `
   varying float vHard;
   varying float vLevel;
   varying vec3 vGlow;
+  varying float vShape;
+  uniform vec3 uShapeCol;
   uniform float uEmblemEdge;
   uniform vec3 uBackScreen; // the backdrop under the emblem (screen values); zero outside the emblem intro
   ${bgMaskGLSL}
@@ -301,7 +413,8 @@ const fragmentShader = /* glsl */ `
     if (a < 0.01) discard;
     // Always the opposite of the background right behind this dot.
     vec3 col = mix(uLight, uDark, bgWhite(gl_FragCoord.xy));
-    col = mix(col, uRedColor, vRed * uRedMix) * vLevel + vGlow;
+    col = mix(col, uRedColor, vRed * uRedMix * (1.0 - vShape)) * vLevel + vGlow;
+    col = mix(col, uShapeCol, vShape); // on arrival: the index dots' colour
     gl_FragColor = vec4(col, a);
     #include <colorspace_fragment>
     // The image layer adds its light onto the backdrop (screen values), so the image reads backdrop + light.
@@ -310,8 +423,10 @@ const fragmentShader = /* glsl */ `
   }
 `;
 
-export default function HeroParticles({ count }) {
+export default function HeroParticles({ count, detailCount = count }) {
   const points = useRef();
+  // Phase C: the shape points' state (placed for `key`), and the stars fading back in after the transition.
+  const exitRef = useRef({ key: "", pending: false, version: 0, starsIn: 1, wasExit: false });
   const data = useMemo(() => buildParticles(count), [count]);
 
   const material = useMemo(
@@ -362,6 +477,20 @@ export default function HeroParticles({ count }) {
           uBackScreen: { value: new THREE.Vector3() },
           uEmblemHalfH: { value: 0.23 },
           uEmblemAspect: { value: emblemMeta.aspect },
+          uExit: { value: 0 },
+          uFlow: { value: 0 },
+          uShapeReady: { value: 0 },
+          uRelease: { value: new THREE.Vector3(HX.release.start, HX.release.spread, HX.release.flight) },
+          uArc: { value: HX.arc },
+          uSheetO: { value: new THREE.Vector2() },
+          uSheetT: { value: new THREE.Vector2() },
+          uSheetA: { value: 0 },
+          uSheetK: { value: 1 },
+          uSheetFade: { value: 1 },
+          uHand: { value: 0 },
+          uShapeDy: { value: 0 },
+          uShapeSize: { value: journey.field.size * PLANE_K },
+          uShapeCol: { value: SHAPE_DOT },
         },
         transparent: true,
         depthWrite: false,
@@ -414,6 +543,7 @@ export default function HeroParticles({ count }) {
       geo.attributes.aScatter.needsUpdate = true;
       geo.attributes.aTarget.needsUpdate = true;
       sampled = true;
+      exitRef.current.version += 1; // the shape points are paired with the letters: place them again
       placeEmblem();
       if (intro.current.phase === "waiting") intro.current.phase = "sampled"; // first time only
     }
@@ -601,6 +731,68 @@ export default function HeroParticles({ count }) {
     storyStatus.heroSkipped = it.skip && !it.replay && introStatus.state !== "done";
     u.uScale.value = (state.size.height * state.viewport.dpr * 0.5) / Math.tan(HALF_FOV);
     u.uMaxPx.value = P.maxPointPx * state.viewport.dpr;
+
+    /* ---- phase C: hero -> index (lib/heroExit.js) ---- */
+    const ex = exitState;
+    const xr = exitRef.current;
+    const nDetail = Math.min(count, detailCount);
+    const shapeKey = () => {
+      const r = indexState.rect;
+      if (!r || !xr.version) return null;
+      return `${xr.version}|${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.width)},${Math.round(r.height)}|${window.innerWidth}x${window.innerHeight}|${ex.firstId}`;
+    };
+    if (ex.enabled && ex.live && running) {
+      const key = shapeKey();
+      const urgent = ex.state === "out" || ex.state === "in";
+      // Placed ahead of time, in an idle moment once the headline is formed (sampling the shape can
+      // take 10-30ms on a slow phone); only if a gesture comes first is it done in that frame.
+      if (key && key !== xr.key && (urgent || (!xr.pending && form >= 1))) {
+        const place = () => {
+          xr.pending = false;
+          const k = shapeKey();
+          const geo = points.current?.geometry;
+          if (!k || k === xr.key || !geo) return;
+          const sample = indexShape(count, nDetail, ex.firstId);
+          const ok = !!sample && placeShape(geo.attributes, count, sample.points, nDetail, geo.attributes.aSeed.array);
+          xr.key = k;
+          points.current.material.uniforms.uShapeReady.value = ok ? 1 : 0;
+        };
+        if (urgent) place();
+        else {
+          xr.pending = true;
+          if (window.requestIdleCallback) window.requestIdleCallback(place, { timeout: 600 });
+          else setTimeout(place, 200);
+        }
+      }
+    }
+    if (!ex.enabled || ex.state === "index") {
+      // As before phase C (the scene at the hold, the letters long gone); the few background stars
+      // fade back in after the transition instead of popping.
+      xr.starsIn = xr.wasExit ? Math.min(1, xr.starsIn + Math.min(delta, 0.1) / 0.6) : 1;
+      u.uExit.value = 0;
+      u.uFlow.value = 0;
+      u.uSheetA.value = 0;
+      u.uSheetK.value = 1;
+      u.uSheetT.value.set(0, 0);
+      u.uSheetFade.value = xr.starsIn;
+      u.uHand.value = 0;
+    } else {
+      xr.wasExit = true;
+      xr.starsIn = 0;
+      const W = state.size.width;
+      const H = state.size.height;
+      const k = worldPerPx();
+      const sh = ex.sheet;
+      u.uExit.value = ex.p;
+      u.uFlow.value = ex.flow;
+      u.uSheetO.value.set((-W / 2) * k, (-H / 2) * k);
+      u.uSheetA.value = (-sh.rotation * Math.PI) / 180; // CSS turns clockwise with y down; the world has y up
+      u.uSheetK.value = sh.scale;
+      u.uSheetT.value.set(sh.x * k, -sh.y * k);
+      u.uSheetFade.value = sh.opacity;
+      u.uHand.value = ex.flow ? ex.fieldAlpha : 0;
+      u.uShapeDy.value = -indexState.offsetY * k;
+    }
   });
 
   return (
@@ -616,6 +808,9 @@ export default function HeroParticles({ count }) {
         <bufferAttribute attach="attributes-aDelay" args={[data.delay, 1]} />
         <bufferAttribute attach="attributes-aEdge" args={[data.edge, 1]} />
         <bufferAttribute attach="attributes-aBright" args={[data.bright, 1]} />
+        <bufferAttribute attach="attributes-aShape" args={[data.shape, 3]} />
+        <bufferAttribute attach="attributes-aLead" args={[data.lead, 1]} />
+        <bufferAttribute attach="attributes-aKeep" args={[data.keep, 1]} />
       </bufferGeometry>
     </points>
   );

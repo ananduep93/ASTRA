@@ -1,0 +1,88 @@
+"use client";
+
+/**
+ * HERO -> INDEX (plan V2 phase C), the DOM side. Mounts the gate (lib/heroExit.js), advances its
+ * ONE progress value on the shared gsap.ticker (first in the frame, so the DOM and the canvas
+ * draw the same p), and writes the hero sheet's pose: #top (the hero section, a fixed sheet over
+ * the index) and the transmission line tilt and drop away about the bottom-left corner like the
+ * menu's page sheet, a hairline frame shows the page's edge, and it all fades.
+ * Transform + opacity only; will-change only while it plays. Renders nothing.
+ */
+import { useEffect } from "react";
+import gsap from "gsap";
+import { exitState, startGate, stepExit, seekExit, playOut, playIn, snapHero, snapIndex } from "@/lib/heroExit";
+import { prefersReducedMotion } from "@/lib/motion";
+
+const modeNow = () => {
+  if (prefersReducedMotion()) return "fade";
+  const q = new URLSearchParams(window.location.search).get("transition");
+  const live = document.documentElement.dataset.world === "live";
+  return { mode: q === "tilt" || !live ? "tilt" : "flow", live };
+};
+
+export default function HeroExit() {
+  useEffect(() => {
+    const first = modeNow();
+    const stop = startGate(typeof first === "string" ? { mode: first, live: false } : first);
+    const sheet = document.getElementById("top");
+    const line = document.querySelector(".transmission");
+    const frame = sheet?.querySelector(".hero-sheet-frame");
+    const html = document.documentElement;
+    let last = "";
+    let playing = false;
+
+    const tick = (time, deltaMs) => {
+      // The canvas decides late (it loads lazily): pick the mode while nothing plays.
+      if (!exitState.dir) {
+        const m = modeNow();
+        if (typeof m === "string") exitState.mode = m;
+        else Object.assign(exitState, m);
+      }
+      stepExit(Math.min(deltaMs, 100) / 1000);
+      const { sheet: S, state, p } = exitState;
+      const key = `${state}|${p.toFixed(4)}|${exitState.mode}`;
+      if (key === last) return;
+      last = key;
+      if (html.dataset.hero !== state) html.dataset.hero = state; // CSS + tests
+      const moving = state === "out" || state === "in";
+      if (moving !== playing) {
+        playing = moving;
+        for (const el of [sheet, line]) if (el) el.style.willChange = moving ? "transform, opacity" : "";
+      }
+      // At rest on the hero the sheet has NO transform (the letter sampler reads its layout).
+      const tf = p <= 0 ? "" : `translate(${S.x.toFixed(2)}px, ${S.y.toFixed(2)}px) rotate(${S.rotation.toFixed(3)}deg) scale(${S.scale.toFixed(4)})`;
+      if (sheet) {
+        sheet.style.transform = tf;
+        sheet.style.opacity = p <= 0 ? "" : String(S.opacity);
+      }
+      if (line) {
+        line.style.transform = tf;
+        // Live: Transmission.jsx writes its opacity (times the sheet's). Static: it is written here.
+        if (!exitState.live) line.style.opacity = p <= 0 ? "" : String(S.opacity);
+      }
+      if (frame) frame.style.opacity = String(S.frame);
+    };
+    gsap.ticker.add(tick, false, true); // prioritized: before Lenis and the canvas this frame
+
+    // Tests / debug (?debug=1).
+    if (new URLSearchParams(window.location.search).get("debug") === "1") {
+      window.__astraExit = {
+        state: () => ({ state: exitState.state, p: exitState.p, mode: exitState.mode, live: exitState.live, startedAt: exitState.startedAt, plays: exitState.plays }),
+        seek: (v) => seekExit(v),
+        play: () => playOut(),
+        back: () => playIn(),
+        hero: () => snapHero(),
+        index: () => snapIndex(),
+      };
+    }
+    return () => {
+      gsap.ticker.remove(tick);
+      stop();
+      delete html.dataset.hero;
+      delete window.__astraExit;
+      for (const el of [sheet, line]) if (el) Object.assign(el.style, { transform: "", opacity: "", willChange: "" });
+    };
+  }, []);
+
+  return null;
+}
