@@ -283,7 +283,7 @@ export default function Scene({ tier = "high", debug = false, perf = false }) {
         <TickerDriver />
         <WorldRig />
         <Backdrop />
-        <HeroParticles count={cfg.particles} />
+        <HeroParticles count={cfg.particles} detailCount={cfg.detailParticles} />
         {/* After HeroParticles: it reads the intro clock HeroParticles advances this frame. Drawn under the dots. */}
         <IntroLayer />
         <ProgramField count={cfg.particles} detailCount={cfg.detailParticles} />

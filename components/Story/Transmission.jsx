@@ -32,6 +32,7 @@ import { storyStatus } from "@/lib/storyStatus";
 import { heroProgress, toVh } from "@/lib/journey";
 import { SKIP_EVENT, introSeen, markIntroSeen } from "@/lib/siteUi";
 import { introFormed } from "@/lib/intro";
+import { exitState } from "@/lib/heroExit";
 
 const isStatic = () => document.documentElement.dataset.world === "static";
 
@@ -138,10 +139,11 @@ export default function Transmission() {
           // comet lands, so it no longer waits for the intro's settle beat).
           else if (storyStatus.heroForm >= 1 && introFormed()) (seen ? skip : play)();
         }
-        // The line fades as the camera starts its flight (scroll-linked, reverses on scroll back).
+        // The line belongs to the hero sheet: it fades with it (lib/heroExit.js, phase C), and is
+        // gone whenever the scene is past the hero (a reload or a menu jump into the index).
         if (storyStatus.transmission !== "waiting") {
           const p = heroProgress(toVh(scrollState.smooth));
-          wrap.style.opacity = String(1 - rangeSmooth(p, T.lineFade));
+          wrap.style.opacity = String((1 - rangeSmooth(p, T.lineFade)) * exitState.sheet.opacity);
         }
       };
       gsap.ticker.add(tick);

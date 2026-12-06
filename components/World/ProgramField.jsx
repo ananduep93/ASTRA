@@ -37,6 +37,7 @@ import { sampleShape, sampleImage, fillTargets, seededRandom } from "@/lib/textT
 import { toVh, screenToLocal, finaleAt } from "@/lib/journey";
 import { detailState } from "@/lib/detail";
 import { indexState, overlayUi } from "@/lib/missionIndex";
+import { exitState } from "@/lib/heroExit";
 import { HALFTONE } from "@/lib/halftone";
 import { worldUniforms, bgMaskGLSL } from "./worldUniforms";
 
@@ -158,6 +159,17 @@ function sampleDetailCached(count, program, rect, n, fit = false) {
     sampleCache.set(key, hit);
   }
   return hit;
+}
+
+/**
+ * Phase C: the mission index's shape for program `id` in its stage box (indexState.rect), on the
+ * index plane, exactly as the index draws it (same sample, same cache): the hero's letter dots fly
+ * into these points (components/World/HeroParticles.jsx). null until the box is known.
+ */
+export function indexShape(count, n, id) {
+  const program = programs.find((p) => p.id === id);
+  if (!program || !indexState.rect) return null;
+  return sampleDetailCached(count, program, indexState.rect, n, true);
 }
 
 /** A loose cloud around (cx, cy): where a detail shape gathers from. */
@@ -698,7 +710,13 @@ export default function ProgramField({ count, detailCount = count }) {
       I.t = null;
       return;
     }
-    const want = indexState.on && indexState.rect ? indexState.id : null;
+    // Phase C (lib/heroExit.js): while the hero -> index transition plays, the index's shape is the
+    // first program's, already formed (the hero's dots fly into exactly these points) and simply
+    // cross-fades in on them (exitState.fieldAlpha): no cloud, no re-form, one picture.
+    const handing = exitState.enabled && exitState.state !== "index";
+    const want = handing
+      ? exitState.fieldAlpha > 0 && indexState.rect ? exitState.firstId : null
+      : indexState.on && indexState.rect ? indexState.id : null;
     const fin = finaleAt(toVh(scrollState.smooth));
     // Into the finale, the index shape does not fade: the finale takes its dots over as they are.
     if (want || (I.alpha > 0 && !fin)) {
@@ -721,12 +739,14 @@ export default function ProgramField({ count, detailCount = count }) {
         const next = sampleDetailCached(count, program, indexState.rect, nDetail, true);
         const m = Math.min(1, (now - I.start) / MI.form);
         const moving = mode.current === "index" && !!I.to && I.alpha > 0.05;
-        const from = moving
-          ? currentPoints({ from: I.from, to: I.to, stagger: F.stagger }, data.seed, nDetail, m)
-          : fromFinale ?? cloudPoints(count, next.frame.cx, next.frame.cy);
+        const from = handing
+          ? next.points
+          : moving
+            ? currentPoints({ from: I.from, to: I.to, stagger: F.stagger }, data.seed, nDetail, m)
+            : fromFinale ?? cloudPoints(count, next.frame.cx, next.frame.cy);
         const to = next.points;
         fill(pts, from, to);
-        Object.assign(I, { id: want, from, to, start: now });
+        Object.assign(I, { id: want, from, to, start: handing ? now - MI.form : now });
         const sq = program.squad;
         u.uCenter.value.set(next.frame.cx, next.frame.cy);
         u.uSigParams.value.fromArray(signatureParams(sq, next.frame));
@@ -736,7 +756,7 @@ export default function ProgramField({ count, detailCount = count }) {
         u.uAccentShare.value = DET.accentShare;
         u.uStagger.value = F.stagger;
         u.uBurst.value = 0;
-        u.uTurb.value = moving ? MI.turbulence : 0;
+        u.uTurb.value = moving && !handing ? MI.turbulence : 0;
         u.uTurbStart.value = 0;
         u.uGlow.value = DET.halo;
         u.uSize.value = F.size;
@@ -761,6 +781,7 @@ export default function ProgramField({ count, detailCount = count }) {
       I.t = now;
       I.alpha += ((want ? 1 : 0) - I.alpha) * (1 - Math.exp(-MI.fadeIn * dt));
       if (want && I.alpha > 0.995) I.alpha = 1;
+      if (handing) I.alpha = exitState.fieldAlpha; // the transition's own cross-fade, exactly
       if (!want && I.alpha < 0.01) {
         I.alpha = 0;
         I.id = null;

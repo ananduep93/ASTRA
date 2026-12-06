@@ -26,7 +26,8 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
 import { programsCopy as COPY, indexCopy as ICOPY } from "@/data/story";
 import { ease, duration, stagger, missionIndex as MI, prefersReducedMotion } from "@/lib/motion";
-import { setLayout, transitionDone, programsRevealed, partAt, toVh, indexLeash, finaleGate } from "@/lib/journey";
+import { setLayout, setIndexStart, transitionDone, programsRevealed, partAt, toVh, indexLeash, finaleGate } from "@/lib/journey";
+import { exitState } from "@/lib/heroExit";
 import { scrollState, getLenis } from "@/lib/scrollStore";
 import { stateReveal } from "@/lib/reveal";
 import { openDetail, detailUi } from "@/lib/detail";
@@ -146,11 +147,15 @@ export default function MissionIndex() {
       const measure = () => {
         if (!isLive()) {
           M.ok = false;
+          setIndexStart(el.getBoundingClientRect().top + window.scrollY); // static: the section's top
           return;
         }
         const sy = window.scrollY;
         const travel = track.offsetHeight - deck.offsetHeight;
         M.trackTop = track.getBoundingClientRect().top + sy;
+        // The index "starts" with its deck stuck, row 1 on the focus line and its shape on the right:
+        // where the hero -> index transition lands (lib/heroExit.js).
+        setIndexStart(M.trackTop);
         M.rowPx = Math.max(1, travel / (N - 1));
         M.centres = rows.map((r) => r.offsetTop + r.offsetHeight / 2); // inside the (untransformed) list
         M.focus = win.clientHeight / 2; // focus line: the window's middle (the list starts at its top)
@@ -322,14 +327,22 @@ export default function MissionIndex() {
         const y = window.scrollY;
         const box = el.getBoundingClientRect();
         const deckTop = deck.getBoundingClientRect().top;
-        const black = transitionDone();
+        // The hero -> index transition (lib/heroExit.js) plays: the list shows while it plays, its rows
+        // (and the header, if on screen) rise out of their masks on the transition's own progress.
+        const heroOn = exitState.enabled && exitState.state !== "index";
+        const black = transitionDone() || (heroOn && exitState.state !== "hero");
         if (el.dataset.ready !== String(black)) el.dataset.ready = String(black);
-        const ready = programsRevealed();
+        const ready = programsRevealed() && !heroOn;
         const onScreen = box.bottom > 0 && box.top < vh;
         indexState.near = box.top < vh * 2.5 && box.bottom > -vh;
 
-        headR.set(ready && box.top + (el.querySelector(".mindex-head")?.offsetTop ?? 0) < vh * MI.headAt);
-        listR.set(ready && deckTop < vh * 0.85);
+        if (heroOn) {
+          headR.drive(exitState.rowsP);
+          listR.drive(exitState.rowsP);
+        } else {
+          headR.set(ready && box.top + (el.querySelector(".mindex-head")?.offsetTop ?? 0) < vh * MI.headAt);
+          listR.set(ready && deckTop < vh * 0.85);
+        }
 
         // Where the scroll is in rows (float), and the list's position: continuous, transform only.
         const t = clamp((y - M.trackTop) / M.rowPx, 0, N - 1);
