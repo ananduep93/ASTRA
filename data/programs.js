@@ -1,40 +1,195 @@
 /**
  * The 15 ASTRA 2027 programs.
  *
- * Only names and squads are confirmed. Every other detail is "TBA" until the
- * organisers confirm it. Never fill these in with guesses.
+ * Names are confirmed. Other details are the 2026 values (see below) or "TBA".
+ * Never fill these in with guesses.
  */
 
 export const TBA = "TBA";
 
 export const SQUADS = ["Arts", "Tech", "Gaming", "Business", "Fun"];
 
-const program = (id, name, squad) => ({
+/*
+ * Details below come from the ASTRA 2026 registration forms and the old site (astrafest.live).
+ * The coordinator approved reusing them for 2027; the team may still change them.
+ * The 2027 date is NOT confirmed, so date stays TBA. Anything the forms did not say is TBA.
+ * The admin panel (database) wins over these values whenever it has its own.
+ */
+const program = (id, name, squad, d = {}) => ({
   id,
   name,
   squad,
   date: TBA,
-  venue: TBA,
-  fee: TBA,
-  rules: TBA,
+  time: d.time ?? TBA,
+  venue: d.venue ?? TBA,
+  contact: d.contact ?? TBA,
+  team: d.team ?? TBA,
+  fee: d.fee ?? TBA,
+  prizeFirst: d.prizeFirst ?? TBA,
+  prizeSecond: d.prizeSecond ?? TBA,
+  rules: d.rules ? d.rules.map((r, i) => `${i + 1}. ${r}`).join("\n") : TBA,
+  image: `/programs/${id}.webp`,
 });
 
 export const programs = [
-  program("photography", "Photography", "Arts"),
-  program("face-painting", "Face Painting", "Arts"),
-  program("theme-dance", "Theme Dance", "Arts"),
-  program("fashion-show-group", "Fashion Show Group", "Arts"),
-  program("fashion-show-single", "Fashion Show Single", "Arts"),
-  program("reel-making", "Reel Making", "Arts"),
-  program("rj-hunt", "RJ Hunt", "Fun"),
-  program("logo-design", "Logo Design", "Tech"),
-  program("coding-competition", "Coding Competition", "Tech"),
-  program("e-sports", "E-Sports (BGMI, E-Football)", "Gaming"),
-  program("mini-militia", "Mini Militia", "Gaming"),
-  program("best-manager", "Best Manager", "Business"),
-  program("business-quiz", "Business Quiz", "Business"),
-  program("corporate-walk", "Corporate Walk", "Business"),
-  program("scavenger-hunt", "Scavenger Hunt", "Fun"),
+  program("photography", "Photography", "Arts", {
+    time: "11:00 AM", venue: "College premises", contact: "73061 15610", team: "Individual",
+    fee: "₹100", prizeFirst: "₹2,000", prizeSecond: "₹1,000",
+    rules: [
+      "Open to all registered students.",
+      "Only one photograph per participant.",
+      "The photograph must be original and taken by the participant.",
+      "The photo must follow the given theme.",
+      "Basic editing (brightness, contrast, cropping) is allowed; heavy manipulation is not.",
+    ],
+  }),
+  program("face-painting", "Face Painting", "Arts", {
+    time: "11:30 AM", venue: "College premises", contact: "88484 49718", team: "Team",
+    fee: "₹100", prizeFirst: "₹2,000", prizeSecond: "₹1,000",
+    rules: [
+      "Face painting must follow the given theme.",
+      "Teams must bring their own props and equipment.",
+      "Participants must arrive on time.",
+      "The judges' decision is final.",
+    ],
+  }),
+  program("theme-dance", "Theme Dance", "Arts", {
+    time: "10:00 AM", venue: "Bosco Auditorium", contact: "79072 88406", team: "5 to 8 members",
+    fee: "₹600", prizeFirst: "₹4,000", prizeSecond: "₹3,000",
+    rules: [
+      "Theme: Dreams of Youth. It is a group event of 5 to 8 members.",
+      "Time limit: 8 to 10 minutes.",
+      "Teams choose their own songs, bring them on a pen drive and give them to the event coordinator before the event.",
+      "Judged on rhythm, formation, synchronisation, expressions, costumes, makeup, setup and overall effect.",
+      "Teams must report 30 minutes before their performance.",
+    ],
+  }),
+  program("fashion-show-group", "Fashion Show Group", "Arts", {
+    time: "4:00 PM", venue: "Bosco Auditorium", contact: "88487 79684", team: "4 to 6 members",
+    fee: "₹600", prizeFirst: "₹5,000", prizeSecond: "₹3,000",
+    rules: [
+      "Minimum 4 and maximum 6 participants per team.",
+      "Time limit: 15 minutes per team.",
+      "Costumes and presentation must reflect the theme Tradition to Trend.",
+      "Judged on ramp walk, confidence, creativity, coordination and theme presentation.",
+    ],
+  }),
+  program("fashion-show-single", "Fashion Show Single", "Arts", {
+    time: "3:00 PM", venue: "Bosco Auditorium", contact: "88487 79684", team: "Individual",
+    fee: "₹100", prizeFirst: "₹2,000", prizeSecond: "₹1,000",
+    rules: [
+      "This is an individual event.",
+      "Time limit: 5 minutes per participant.",
+      "Costume and walk must reflect the theme Tradition to Trend.",
+      "Judged on ramp walk, confidence, expressions, creativity and theme presentation.",
+    ],
+  }),
+  program("reel-making", "Reel Making", "Arts", {
+    time: "11:00 AM", venue: "College premises", contact: "88485 31810", team: "Up to 2 members",
+    fee: "₹200", prizeFirst: "₹3,000", prizeSecond: "₹1,000",
+    rules: [
+      "Open to all registered students.",
+      "Individual or a group of up to 2 members.",
+      "The reel must be 30 to 60 seconds long.",
+      "Content must be original and relevant to the given theme.",
+      "Obscene, offensive or inappropriate content is not allowed.",
+      "Video format: MP4 (full details TBA).",
+    ],
+  }),
+  program("rj-hunt", "RJ Hunt", "Fun", {
+    time: "10:00 AM", venue: "BCom 1st year classroom", contact: "85471 72892", team: "Individual",
+    fee: "₹100", prizeFirst: "₹3,000", prizeSecond: "₹2,000",
+    rules: [
+      "Open to all registered participants.",
+      "Individual participation only.",
+      "No spot registration unless announced.",
+      "Language as set by the judges (Malayalam / English).",
+      "Each participant gets a fixed time; going over may mean lost points or disqualification.",
+      "No outside help during the performance.",
+      "The judges' decision is final and binding.",
+    ],
+  }),
+  program("logo-design", "Logo Design", "Tech", {
+    time: "11:30 AM", venue: "Computer Lab", contact: "90486 74526", team: "Individual",
+    fee: "₹100", prizeFirst: "₹2,000", prizeSecond: "₹1,000",
+    rules: [
+      "Open to all registered students.",
+      "Individual participation only.",
+      "The logo must be original and must not break any copyright.",
+      "Designs must fit the theme of the fest.",
+    ],
+  }),
+  program("coding-competition", "Coding Competition", "Tech", {
+    time: "11:30 AM", venue: "Computer Lab", contact: "88917 85680", team: "Individual",
+    fee: "₹100", prizeFirst: "₹3,000", prizeSecond: "₹1,500",
+    rules: [
+      "Open to all registered students.",
+      "Individual participation.",
+      "Programming language: C.",
+      "No internet access during the competition.",
+      "Solve the given problems within the time allowed.",
+      "Malpractice or copying means disqualification.",
+      "Mobile phones and external storage devices are not allowed.",
+    ],
+  }),
+  program("e-sports", "E-Sports (BGMI, E-Football)", "Gaming", {
+    time: "BGMI 10:00 AM · E-Football 2:00 PM", venue: "Savio Hall", contact: "79071 91089", team: "Team or solo",
+    fee: "₹200", prizeFirst: "₹2,000", prizeSecond: "₹1,000",
+    rules: [
+      "Any cheating (hacking, scripts, exploiting game bugs, GFX tools, cracked versions) is strictly prohibited.",
+      "Laptops are not allowed for gaming.",
+      "Games: BGMI and E-Football.",
+    ],
+  }),
+  program("mini-militia", "Mini Militia", "Gaming", {
+    time: "11:30 AM", venue: "BCA 1st year classroom", contact: "85940 40535", team: "Individual",
+    fee: "₹200", prizeFirst: "₹3,000",
+    rules: [
+      "Played on Mini Militia Classic only.",
+      "Install the game before the match.",
+      "Matches are in Classic Mode only.",
+      "Up to 12 players at a time; with more players the tournament runs in rounds.",
+      "Matches last 15 minutes; the organisers choose the maps.",
+      "Unlimited ammo or health, pro packs, mods, hacks and third-party apps are prohibited.",
+      "External controllers, emulators and unfair play are not allowed.",
+    ],
+  }),
+  program("best-manager", "Best Manager", "Business", {
+    time: "10:30 AM", venue: "Rua Hall", contact: "97476 04750", team: "Individual",
+    fee: "₹100", prizeFirst: "₹2,000", prizeSecond: "₹1,000",
+    rules: [
+      "Individual participation.",
+      "Bring your own laptop, pen drive and the software you need for your presentation.",
+      "Be on time.",
+      "15 minutes per participant.",
+      "The judges' decision is final.",
+    ],
+  }),
+  program("business-quiz", "Business Quiz", "Business", {
+    time: "2:00 PM", venue: "Rua Hall", contact: "75929 18250", team: "2 members, same college",
+    fee: "₹100", prizeFirst: "₹2,000", prizeSecond: "₹1,000",
+    rules: [
+      "Each team has two members from the same college.",
+      "Carry a valid college ID card for verification.",
+      "No electronic gadgets.",
+      "Report to the venue 30 minutes before the event.",
+      "The quiz runs in several rounds.",
+      "The quizmaster's and organisers' decision is final.",
+    ],
+  }),
+  program("corporate-walk", "Corporate Walk", "Business", {
+    time: "2:00 PM", venue: "Bosco Auditorium", contact: "79024 97520", team: "5 to 10 members",
+    fee: "₹700", prizeFirst: "₹5,000", prizeSecond: "₹2,000",
+    rules: [
+      "Minimum 5 participants per team.",
+      "Maximum 10 participants per team.",
+      "Teams must bring their own props and equipment.",
+      "The judges' decision is final.",
+    ],
+  }),
+  program("scavenger-hunt", "Scavenger Hunt", "Fun", {
+    fee: "₹600", prizeFirst: "₹7,000", prizeSecond: "₹5,000",
+  }),
 ];
 
 export const programsBySquad = (squad) => programs.filter((p) => p.squad === squad);

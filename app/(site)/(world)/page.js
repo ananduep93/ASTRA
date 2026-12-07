@@ -13,6 +13,7 @@ import Finale from "@/components/Story/Finale";
 import Hud from "@/components/HUD/Hud";
 import ScrollReadout from "@/components/Debug/ScrollReadout";
 import Footer from "@/components/Footer/Footer";
+import Memories from "@/components/Memories/Memories";
 import HeroExit from "@/components/Story/HeroExit";
 import { finale as FIN, touchScroll } from "@/lib/motion";
 
@@ -42,7 +43,9 @@ export default function Home() {
         <MissionIndex />
         <Spacer vh={FIN.vh} />
         <Finale />
-        {/* After the finale: off-white, scrolls up over the fixed finale (the wipe). */}
+        {/* "Last year at ASTRA": dark, scrolls up over the formed finale (its top ends the finale). */}
+        <Memories />
+        {/* Then the off-white footer rises over it (the wipe). */}
         <Footer />
         <Hud />
         <ScrollReadout />

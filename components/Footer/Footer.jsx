@@ -155,10 +155,14 @@ export default function Footer() {
 
       // Where the finale ends (the footer's top at the bottom of the screen = st.start), and the
       // footer's top on the page, both measured at refresh only: per frame it is pure arithmetic.
+      // A section placed between the finale and the footer (data-finale-end, e.g. "Last year at
+      // ASTRA") ends the finale instead: its top edge is where the wordmark must be formed.
       let docTop = 0;
+      const endEl = document.querySelector("[data-finale-end]");
+      const endSt = endEl && ScrollTrigger.create({ trigger: endEl, start: "top bottom" });
       const measure = (self) => {
         if (!el.getClientRects().length || routeHeld()) return; // hidden / held by a page transition: not a real measure
-        setFinaleEnd(self.start);
+        setFinaleEnd(endSt ? endSt.start : self.start);
         docTop = self.start + window.innerHeight;
       };
       const st = ScrollTrigger.create({
@@ -260,6 +264,7 @@ export default function Footer() {
         window.removeEventListener("resize", onResize);
         recede.off();
         st.kill();
+        endSt?.kill();
         footerUi.top = Infinity;
       };
     },
