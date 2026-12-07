@@ -15,7 +15,7 @@
 import { useEffect, useRef } from "react";
 import gsap from "gsap";
 import { backdropMotion as BM } from "@/lib/motion";
-import { routeState } from "@/lib/route";
+import { routeState, routeHeld } from "@/lib/route";
 import { exitState } from "@/lib/heroExit";
 import { partAt, toVh } from "@/lib/journey";
 import { scrollState } from "@/lib/scrollStore";
@@ -26,8 +26,11 @@ import { programs, SQUADS } from "@/data/programs";
 const squadOf = (id) => programs.find((p) => p.id === id)?.squad ?? null;
 
 /** Which section's background belongs on screen now. */
-function modeNow() {
+function modeNow(prev) {
   if (detailUi.open || overlayUi.open) return "none";
+  // During a page transition keep what's showing: the next section's layer first paints after
+  // the new page has settled, not in the same frame as the route render (the busiest one).
+  if (routeState.leaving || routeHeld()) return prev || "none";
   if (routeState.page === "programs") return "programs";
   if (exitState.enabled && exitState.state !== "index") return exitState.p < 0.5 ? "hero" : "list";
   return partAt(toVh(scrollState.smooth)) === "programs" ? "list" : "none";
@@ -42,7 +45,7 @@ export default function SectionBackdrop() {
     let mode = "";
     let cat = "";
     const tick = () => {
-      const m = modeNow();
+      const m = modeNow(mode);
       if (m !== mode) {
         mode = m;
         el.dataset.bg = m;
