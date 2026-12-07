@@ -20,7 +20,7 @@ import gsap from "gsap";
 import { colors, brand } from "@/lib/theme";
 import { hero, journey } from "@/lib/motion";
 import { scrollState, getLenis, tripActive, snapSmooth } from "@/lib/scrollStore";
-import { TIERS } from "@/lib/quality";
+import { TIERS, GOVERNOR as G, qualityLive } from "@/lib/quality";
 import {
   toVh,
   toneAt,
@@ -177,11 +177,64 @@ function Backdrop() {
   );
 }
 
+/**
+ * The safety net: keeps a rolling window (GOVERNOR.windowS) of frame times; when its average stays
+ * above GOVERNOR.slowMs, steps the quality down one notch: the canvas pixel ratio first, then the
+ * number of shape dots (new shapes use fewer; the buffers stay, nothing is rebuilt). Never steps
+ * back up in the same visit (no oscillation). Paused frames (menu, hidden tab, footer) are skipped:
+ * the first frame after a pause has a long delta and resets the window.
+ */
+function QualityGovernor({ detail }) {
+  const setDpr = useThree((s) => s.setDpr);
+  const gl = useThree((s) => s.gl);
+  const st = useRef({ times: [], sum: 0, judgeAt: G.graceS });
+  useEffect(() => {
+    qualityLive.detail = null;
+    qualityLive.dpr = null;
+    qualityLive.steps = [];
+  }, []);
+  useFrame((state, delta) => {
+    const S = st.current;
+    const now = state.clock.elapsedTime;
+    const ms = delta * 1000;
+    if (ms > 250 || document.hidden) {
+      S.times.length = 0;
+      S.sum = 0;
+      return;
+    }
+    S.times.push([now, ms]);
+    S.sum += ms;
+    while (S.times.length && now - S.times[0][0] > G.windowS) S.sum -= S.times.shift()[1];
+    if (now < S.judgeAt || now - S.times[0][0] < G.windowS * 0.95) return;
+    const avg = S.sum / S.times.length;
+    if (avg <= G.slowMs) return;
+    const dpr = gl.getPixelRatio();
+    const n = qualityLive.detail ?? detail;
+    let step = null;
+    if (dpr > G.dprFloor + 0.01) {
+      const next = Math.max(G.dprFloor, Math.round((dpr - G.dprStep) * 4) / 4);
+      setDpr(next);
+      qualityLive.dpr = next;
+      step = { at: +now.toFixed(2), avgMs: +avg.toFixed(1), dpr: [dpr, next] };
+    } else if (n > detail * G.detailFloor + 1) {
+      const next = Math.max(Math.round(detail * G.detailFloor), Math.round(n * G.detailStep));
+      qualityLive.detail = next;
+      step = { at: +now.toFixed(2), avgMs: +avg.toFixed(1), detail: [n, next] };
+    }
+    S.times.length = 0;
+    S.sum = 0;
+    S.judgeAt = now + G.settleS;
+    if (step) qualityLive.steps.push(step);
+  });
+  return null;
+}
+
 /** Feeds the ?perf=1 overlay: tier, dot budget and the dots drawn right now. */
 function PerfFeed({ tier, count }) {
-  useFrame(({ scene }) => {
+  useFrame(({ scene, gl }) => {
     perfStats.tier = tier;
     perfStats.particles = count;
+    perfStats.dpr = Math.round(gl.getPixelRatio() * 100) / 100;
     let drawn = 0;
     scene.traverse((o) => {
       if (o.isPoints && o.visible) drawn += Math.min(o.geometry.drawRange.count, o.geometry.attributes.position.count);
@@ -206,6 +259,7 @@ function DebugStats({ tier, count }) {
       totalVh,
       // Page positions (0..1 of the page, for jump) of story points:
       programsAt: () => programsScrollY() / pageMax(), // the programs section filling the screen
+      rowAt: (id) => (indexState.scrollFor?.(id) ?? NaN) / pageMax(), // the mission list with row `id` active
       finaleAt: (f) => scrollAtStory(HERO_END + f * FIN.vh) / pageMax(), // finale progress f (0..1)
       lenisStopped: () => { const l = getLenis(); return l ? l.isStopped || l.isLocked : null; },
       tripActive,
@@ -251,6 +305,7 @@ function DebugStats({ tier, count }) {
       introSkipped: heroStatus.skipped,
       transmission: storyStatus.transmission,
       finale: finaleProgress(s),
+      quality: { detail: qualityLive.detail, dpr: qualityLive.dpr, steps: qualityLive.steps },
     };
   });
   return null;
@@ -287,6 +342,7 @@ export default function Scene({ tier = "high", debug = false, perf = false }) {
         {/* After HeroParticles: it reads the intro clock HeroParticles advances this frame. Drawn under the dots. */}
         <IntroLayer />
         <ProgramField count={cfg.particles} detailCount={cfg.detailParticles} />
+        <QualityGovernor detail={Math.min(cfg.particles, cfg.detailParticles)} />
         {debug && <DebugStats tier={tier} count={cfg.particles} />}
         {perf && <PerfFeed tier={tier} count={cfg.particles} />}
       </Canvas>

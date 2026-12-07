@@ -28,6 +28,7 @@ import { storyStatus } from "@/lib/storyStatus";
 import { emblemIntro as EI } from "@/lib/motion";
 import { detailUi } from "@/lib/detail";
 import { exitState } from "@/lib/heroExit";
+import { qualityLive } from "@/lib/quality";
 import { indexState } from "@/lib/missionIndex";
 import { indexShape } from "./ProgramField";
 import {
@@ -272,6 +273,7 @@ const vertexShader = /* glsl */ `
   varying float vAlpha;
   varying float vShape;
   varying float vRed;
+  varying float vSize;
   varying float vHard;
   varying float vLevel;
   varying vec3 vGlow;
@@ -375,6 +377,7 @@ const vertexShader = /* glsl */ `
     float rDot = clamp(aEdge * uEdgeDepthPx * uEmblemScale + uEdgeOver, 0.75, rFull);
     px = mix(px, 2.0 * rDot, onEmblem) * (1.0 + 0.15 * pulse);
     gl_PointSize = clamp(px, 1.0, uMaxPx);
+    vSize = gl_PointSize;
     gl_Position = projectionMatrix * mvPosition;
     vHard = onEmblem;
     // The image layer adds a soft glow over the emblem (IntroLayer, same formula and box). An opaque dot
@@ -398,6 +401,7 @@ const fragmentShader = /* glsl */ `
   uniform float uRedMix;
   varying float vAlpha;
   varying float vRed;
+  varying float vSize;
   varying float vHard;
   varying float vLevel;
   varying vec3 vGlow;
@@ -409,7 +413,12 @@ const fragmentShader = /* glsl */ `
 
   void main() {
     float d = length(gl_PointCoord - 0.5);
-    float a = smoothstep(0.5, mix(0.12, uEmblemEdge, vHard), d) * vAlpha; // soft round dot (firmer on the emblem)
+    // Round dot with a ONE-device-pixel edge (crisp at any pixel ratio); on the emblem the tuned
+    // edge that matches the image at the swap; arriving at the index shape, the shape dots' disc.
+    float aa = 1.0 / max(vSize, 1.0);
+    float R = mix(0.5 - aa * 0.5, 0.26, vShape);
+    float crisp = 1.0 - smoothstep(R - aa, R, d);
+    float a = mix(crisp, smoothstep(0.5, uEmblemEdge, d), vHard) * vAlpha;
     if (a < 0.01) discard;
     // Always the opposite of the background right behind this dot.
     vec3 col = mix(uLight, uDark, bgWhite(gl_FragCoord.xy));
@@ -735,7 +744,7 @@ export default function HeroParticles({ count, detailCount = count }) {
     /* ---- phase C: hero -> index (lib/heroExit.js) ---- */
     const ex = exitState;
     const xr = exitRef.current;
-    const nDetail = Math.min(count, detailCount);
+    const nDetail = Math.min(count, detailCount, qualityLive.detail ?? Infinity);
     const shapeKey = () => {
       const r = indexState.rect;
       if (!r || !xr.version) return null;

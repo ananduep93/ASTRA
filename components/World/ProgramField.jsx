@@ -39,6 +39,7 @@ import { detailState } from "@/lib/detail";
 import { indexState, overlayUi } from "@/lib/missionIndex";
 import { exitState } from "@/lib/heroExit";
 import { HALFTONE } from "@/lib/halftone";
+import { qualityLive } from "@/lib/quality";
 import { worldUniforms, bgMaskGLSL } from "./worldUniforms";
 
 const F = journey.field;
@@ -262,6 +263,7 @@ const vertexShader = /* glsl */ `
   varying float vAlpha;
   varying float vAccent;
   varying float vBoost;
+  varying float vSize;
 
   float easeInOut(float t) { return t < 0.5 ? 4.0 * t * t * t : 1.0 - pow(-2.0 * t + 2.0, 3.0) / 2.0; }
   float hash(float n) { return fract(sin(n) * 43758.5453); }
@@ -334,6 +336,7 @@ const vertexShader = /* glsl */ `
     vec4 mvPosition = modelViewMatrix * vec4(p, 1.0);
     float dist = -mvPosition.z;
     gl_PointSize = clamp(uSize * (1.0 + boost * 0.8) * uScale / max(dist, 0.001), 1.0, uMaxPx);
+    vSize = gl_PointSize; // device px: the fragment shader keeps the edge exactly one device pixel wide
     gl_Position = projectionMatrix * mvPosition;
     vAlpha = uAlpha * smoothstep(0.3, 2.0, dist) * mix(0.9, 1.0, boost);
     vAccent = step(fract(aSeed * 91.71), uAccentShare);
@@ -350,15 +353,20 @@ const fragmentShader = /* glsl */ `
   varying float vAlpha;
   varying float vAccent;
   varying float vBoost;
+  varying float vSize;
   ${bgMaskGLSL}
 
   void main() {
     vec2 c = abs(gl_PointCoord - 0.5);
     float d = mix(length(c), max(c.x, c.y), uSquare);
-    float dotA = uGlow > 0.0
-      ? smoothstep(0.34, 0.1, d) + uGlow * (1.0 - smoothstep(0.0, 0.5, d)) * 0.5
-      : smoothstep(0.5, 0.12, d);
-    float a = mix(dotA, step(d, 0.42), uSquare) * vAlpha;
+    // Crisp: a solid disc (or square) whose edge is ONE device pixel wide (aa, in sprite units),
+    // whatever the point size or pixel ratio. uGlow > 0 (the shapes on black) draws a slightly
+    // smaller core plus a thin, faint rim (no wide soft falloff: that is what read as blur on phones).
+    float aa = 1.0 / max(vSize, 1.0);
+    float r = uGlow > 0.0 ? 0.26 : 0.5 - aa;
+    float core = 1.0 - smoothstep(r - aa, r, d);
+    float rim = uGlow * 0.3 * (1.0 - smoothstep(r, r + 2.0 * aa, d)) * step(r - aa, d);
+    float a = (core + rim) * vAlpha;
     if (a < 0.01) discard;
     vec3 col = mix(uLight, uDark, bgWhite(gl_FragCoord.xy)); // opposite of the background
     col = mix(col, uAccent, vAccent);
@@ -447,7 +455,7 @@ export default function ProgramField({ count, detailCount = count }) {
   const mode = useRef(null); // "finale" | "detail" | null: which targets are in the buffers
   // The detail's morph: from / to buffers, timing, and how it fades.
   const det = useRef({ version: -1, active: false, phase: null, from: null, to: null, start: 0, duration: 1, stagger: F.stagger, alpha: 0, t: null, turb: 0 });
-  const nDetail = Math.min(count, detailCount);
+  const nDetailMax = Math.min(count, detailCount); // the governor (lib/quality.js qualityLive) may lower it
   // The index's morph: which program, from / to buffers, timing, how visible, where the plane sits.
   const ix = useRef({ id: null, from: null, to: null, start: 0, alpha: 0, t: null, warm: [], warmKey: "", formedAt: -1, frame: 0 });
 
@@ -541,6 +549,7 @@ export default function ProgramField({ count, detailCount = count }) {
     if (!pts) return;
     const u = pts.material.uniforms;
     const now = state.clock.elapsedTime;
+    const nDetail = Math.min(nDetailMax, qualityLive.detail ?? nDetailMax);
     u.uTime.value = now;
     u.uScale.value = (state.size.height * state.viewport.dpr * 0.5) / Math.tan(HALF_FOV);
     u.uMaxPx.value = 24 * state.viewport.dpr;
