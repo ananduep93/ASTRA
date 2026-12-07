@@ -3,7 +3,7 @@
 /**
  * SECTION BACKGROUNDS: cheap CSS layers between the 3D canvas' own backdrop (z 0) and the page's
  * text (z 10), so every section has its own air without a second WebGL context:
- *   hero      dark green fog (gradients) + a very subtle film grain (a 4.5 KB tile, stepped)
+ *   hero      dark green fog (still gradients, no animation)
  *   list      the mission index: a faint grid drifting slowly + scan lines, and a tint per
  *             category (emerald shades only, cross-faded by opacity)
  *   programs  /programs: a slowly moving gradient mesh (three soft blobs, transform only)
@@ -69,7 +69,6 @@ export default function SectionBackdrop() {
       data-cat=""
       style={{
         "--bg-swap": `${BM.swap}s`,
-        "--bg-grain-step": `${BM.grainStep}s`,
         "--bg-grid-drift": `${BM.gridDrift}s`,
         "--bg-tint-swap": `${BM.tint}s`,
         "--bg-mesh-1-t": `${BM.mesh[0]}s`,
@@ -77,9 +76,7 @@ export default function SectionBackdrop() {
         "--bg-mesh-3-t": `${BM.mesh[2]}s`,
       }}
     >
-      <div className="section-bg-hero">
-        <i className="section-bg-grain" />
-      </div>
+      <div className="section-bg-hero" />
       <div className="section-bg-list">
         <i className="section-bg-grid" />
         <i className="section-bg-scan" />

@@ -1752,32 +1752,16 @@ button.squad-row:focus-visible .squad-name {
 .section-bg[data-bg="programs"] .section-bg-list {
   opacity: 0.6; /* the grid stays, quieter, under the mesh */
 }
-.section-bg[data-bg="hero"] .section-bg-hero i,
 .section-bg[data-bg="list"] .section-bg-list i,
 .section-bg[data-bg="programs"] .section-bg-list i,
 .section-bg[data-bg="programs"] .section-bg-mesh i {
   animation-play-state: running;
 }
-/* Hero: a fog bank low on the screen and a faint lift at the top, then the grain. */
+/* Hero: a still fog bank low on the screen and a faint lift at the top (no animation). */
 .section-bg-hero {
   background:
     radial-gradient(120% 55% at 50% 100%, var(--bg-fog-deep), transparent 70%),
     radial-gradient(80% 40% at 15% 0%, var(--bg-fog-high), transparent 70%);
-}
-.section-bg-grain {
-  inset: -96px;
-  background: url("/textures/grain.png") repeat;
-  background-size: 96px 96px;
-  opacity: var(--bg-grain);
-  animation: bg-grain var(--bg-grain-step) steps(6) infinite;
-}
-@keyframes bg-grain {
-  0% { transform: translate3d(0, 0, 0); }
-  20% { transform: translate3d(-31px, 17px, 0); }
-  40% { transform: translate3d(23px, -41px, 0); }
-  60% { transform: translate3d(-47px, -9px, 0); }
-  80% { transform: translate3d(11px, 37px, 0); }
-  100% { transform: translate3d(0, 0, 0); }
 }
 /* Program list: a faint grid drifting one cell, scan lines, and the category tint. */
 .section-bg-grid {
@@ -1827,18 +1811,21 @@ button.squad-row:focus-visible .squad-name {
   top: -35vmax;
   background: radial-gradient(closest-side, var(--bg-mesh-1), transparent);
   animation: bg-mesh-a var(--bg-mesh-1-t) ease-in-out infinite alternate;
+  animation-play-state: paused; /* the shorthand resets it: runs only on /programs (rule above) */
 }
 .section-bg-mesh i:nth-child(2) {
   right: -35vmax;
   top: 10vmax;
   background: radial-gradient(closest-side, var(--bg-mesh-2), transparent);
   animation: bg-mesh-b var(--bg-mesh-2-t) ease-in-out infinite alternate;
+  animation-play-state: paused; /* the shorthand resets it: runs only on /programs (rule above) */
 }
 .section-bg-mesh i:nth-child(3) {
   left: 5vmax;
   bottom: -50vmax;
   background: radial-gradient(closest-side, var(--bg-mesh-3), transparent);
   animation: bg-mesh-a var(--bg-mesh-3-t) ease-in-out infinite alternate-reverse;
+  animation-play-state: paused; /* the shorthand resets it: runs only on /programs (rule above) */
 }
 @keyframes bg-mesh-a {
   to { transform: translate3d(18vmax, 12vmax, 0) scale(1.15); }
