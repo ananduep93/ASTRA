@@ -5,9 +5,14 @@ import { paymentProvider } from "@/lib/server/payments";
 import { isTestMode } from "@/lib/server/testMode";
 import { buildRegisterSchema, compactExtra, codeFor } from "@/lib/server/validate";
 import { programs } from "@/data/programs";
+import { REGISTRATION_OPEN } from "@/data/site";
 import { ipOf, json } from "@/lib/server/request";
 
 export async function POST(request) {
+  // The code master switch (data/site.js), checked here too: while it is false the API refuses,
+  // even if the database switches were opened in /admin. Same rule as the UI (lib/livePrograms.js):
+  // local TEST MODE may pass (never in production, lib/server/testMode.js).
+  if (!REGISTRATION_OPEN && !isTestMode()) return json({ ok: false, error: "closed" }, 400);
   const ip = ipOf(request);
   let body;
   try {

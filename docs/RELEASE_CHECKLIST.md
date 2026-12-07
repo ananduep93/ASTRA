@@ -25,7 +25,10 @@ unless it says otherwise. Proof (screenshots, Lighthouse reports) is in `test-sh
       preview). The local production run WITH `ASTRA_TEST_MODE=true` in `.env.local` showed no "TEST MODE" ribbon and no
       "Simulate payment" buttons, and `/api/programs` reported everything closed.
 - [x] Registration closed: buttons say "Opens soon"; `/register` says "Registration is not open yet" and only offers the
-      status check; `POST /api/register` with a valid body -> 400 `closed` (no row created).
+      status check; `POST /api/register` -> 400 `closed`. Since commit "fix(api): refuse registrations while
+      REGISTRATION_OPEN is false" the API checks the code switch itself, before validation or any database call
+      (even a malformed body gets `closed` in production), so opening programs in /admin alone cannot open it.
+      Local TEST MODE still passes the check (dev only), same rule as the UI.
 - [x] Validation: bad phone -> `invalid_phone`; `<script>` in the name -> `invalid_name`; extra `amount_paise` field ->
       `unknown_field`; unknown program -> `not_found`; honeypot filled -> `invalid`; non-JSON -> `invalid`;
       bad payment reference / UTR -> `invalid`.
@@ -67,7 +70,8 @@ unless it says otherwise. Proof (screenshots, Lighthouse reports) is in `test-sh
 - [ ] **Supabase Auth -> Leaked password protection**: the security advisor warns it is off. Turn it on if your plan allows.
 - [ ] **First super admin password**: one super admin exists. Make sure its password is long, unique and not shared in chat;
       sign in once on the live site at `/admin/login`.
-- [ ] **Test rows cleanup** (today: 0 registrations in total, 0 test rows). Before opening registration, check again:
+- [ ] **Test rows cleanup** (today: 1 registration in total, and it is a test row: `AST27-54AFVT`, created by the
+      release audit's TEST MODE check on 2026-12-07). Before opening registration, check again:
       ```sql
       select count(*) filter (where is_test) as test_rows, count(*) as all_rows from public.registrations;
       ```
@@ -121,8 +125,6 @@ Coordinator phones from `/admin/programs` become `tel:+91…` links automaticall
 - TBT ~1.8 s on a throttled mid phone: the 3D scene start-up. Content is visible first (LCP < 2 s), but the page is busy
   just after load. Possible later fix: start the scene after first input / idle.
 - `/programs/<unknown>` shows the 404 page and `noindex`, but with status 200 (the page streams before the slug is checked).
-- `POST /api/register` relies on the database switches for "closed"; it does not check `REGISTRATION_OPEN` itself
-  (see the open question in the release report).
 - Console: `THREE.Clock` deprecation warning (library); `/register` and `/status` preload the emblem image without using it.
 - Lighthouse advisory: the program row buttons' accessible names do not start with their visible text.
 - Mission page descriptions say "Fee: TBA" while the panel shows the live fee.
