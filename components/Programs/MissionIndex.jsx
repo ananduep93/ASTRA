@@ -79,6 +79,9 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs", va
   const home = variant === "home";
   const IDS = ids;
   const N = IDS.length;
+  // Deck stops: one per row, plus the "All 15 missions" button as the last stop (home), so the deck
+  // comes to rest on it like on a row and a fling cannot carry past it (missionIndex.allRest).
+  const S = N + (allHref ? 1 : 0);
   const list = IDS.map((id) => programs.find((p) => p.id === id)).filter(Boolean);
   const staticWorld = useStaticWorld();
 
@@ -137,6 +140,8 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs", va
       const win = el.querySelector(".mindex-window");
       const list = el.querySelector(".mindex-list");
       const rows = [...el.querySelectorAll(".index-row")];
+      const allLink = el.querySelector(".mindex-all");
+      const stops = allLink ? [...rows, allLink] : rows; // S of them
 
       // Header: label, title lines, subline (home only; /programs has its bar inside the deck).
       let headTl = null;
@@ -185,8 +190,8 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs", va
         // The index "starts" with its deck stuck, row 1 on the focus line and its shape on the right:
         // where the hero -> index transition lands (lib/heroExit.js). (Home only: the story's map.)
         if (home) setIndexStart(M.trackTop);
-        M.rowPx = Math.max(1, travel / Math.max(1, N - 1));
-        M.centres = rows.map((r) => r.offsetTop + r.offsetHeight / 2); // inside the (untransformed) list
+        M.rowPx = Math.max(1, travel / Math.max(1, S - 1));
+        M.centres = stops.map((r) => r.offsetTop + r.offsetHeight / 2); // inside the (untransformed) list
         M.focus = win.clientHeight / 2; // focus line: the window's middle (the list starts at its top)
         const d = deck.getBoundingClientRect();
         const s = stage.getBoundingClientRect();
@@ -196,11 +201,12 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs", va
         M.ok = true;
         indexState.rect = M.stuck;
         if (!home) return;
-        // Where the last row's bottom rests once the deck lets go (px from the track's top):
-        // the deck's final offset + the window's top in the deck + the focus line + half the row.
-        const last = rows[N - 1];
+        // Where the last stop's bottom (the "All 15 missions" button) rests once the deck lets go
+        // (px from the track's top): the deck's final offset + the window's top in the deck + the
+        // focus line + half the stop.
+        const last = stops[S - 1];
         const winTop = win.getBoundingClientRect().top - d.top;
-        const mk = Math.round(travel + winTop + M.focus + (last.offsetTop + last.offsetHeight - M.centres[N - 1]));
+        const mk = Math.round(travel + winTop + M.focus + (last.offsetTop + last.offsetHeight - M.centres[S - 1]));
         if (mk !== M.mark) {
           M.mark = mk;
           el.querySelector(".mindex-mark").style.top = `${mk}px`;
@@ -218,13 +224,25 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs", va
       const mo = new MutationObserver(() => requestAnimationFrame(measure)); // live <-> static
       mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-world"] });
 
-      // Touch: no snap while a finger is down.
+      // Touch: no snap while a finger is down. Any wheel / touch input counts as "still scrolling"
+      // for the All-missions stop below (a held page does not move, but the gesture goes on).
       let touching = false;
-      const onTouchStart = () => (touching = true);
-      const onTouchEnd = () => (touching = false);
+      let lastInput = 0;
+      const now = () => gsap.ticker.time;
+      const onTouchStart = () => {
+        touching = true;
+        lastInput = now();
+      };
+      const onTouchEnd = () => {
+        touching = false;
+        lastInput = now();
+      };
+      const onInput = () => (lastInput = now());
       window.addEventListener("touchstart", onTouchStart, { passive: true });
       window.addEventListener("touchend", onTouchEnd, { passive: true });
       window.addEventListener("touchcancel", onTouchEnd, { passive: true });
+      window.addEventListener("touchmove", onInput, { passive: true });
+      window.addEventListener("wheel", onInput, { passive: true });
       // Keyboard: tabbing onto a row brings it to the focus line (the list window clips the rest).
       const onFocus = (e) => {
         const k = rows.indexOf(e.target);
@@ -312,7 +330,8 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs", va
         listFadeTw = gsap.to(win, { opacity: out ? 0 : 1, duration: instant ? 0 : MI.listFade, ease: ease.out });
       };
 
-      let shown = 0; // the row the shape shows (changes at most once per MI.minStep)
+      let shown = 0; // the stop the deck shows (changes at most once per MI.minStep); the shape shows row min(shown, N - 1)
+      let allOpen = true; // past the All-missions stop: false while it holds the page (arrived from above)
       let lastStep = 0;
       let lastY = -1;
       let lastMove = 0;
@@ -378,9 +397,9 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs", va
         }
 
         // Where the scroll is in rows (float), and the list's position: continuous, transform only.
-        const t = clamp((y - M.trackTop) / M.rowPx, 0, N - 1);
-        const i = Math.max(0, Math.min(N - 2, Math.floor(t)));
-        const c = N > 1 ? M.centres[i] + (M.centres[i + 1] - M.centres[i]) * (t - i) : M.centres[0];
+        const t = clamp((y - M.trackTop) / M.rowPx, 0, S - 1);
+        const i = Math.max(0, Math.min(S - 2, Math.floor(t)));
+        const c = S > 1 ? M.centres[i] + (M.centres[i + 1] - M.centres[i]) * (t - i) : M.centres[0];
         const ty = Math.round((M.focus - c) * 10) / 10;
         if (ty !== lastTy) {
           list.style.transform = `translate3d(0, ${ty}px, 0)`;
@@ -412,7 +431,7 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs", va
           finaleGate.hold = Number(gsap.getProperty(win, "opacity")) > 0.001;
         }
 
-        setIndexActive(IDS[shown]);
+        setIndexActive(IDS[Math.min(shown, N - 1)]);
         // The deck is stuck at the top: 0. Coming in from below the shape follows the stage box; once
         // the deck lets go after the last row, the shape STAYS where it is (it never scrolls away with
         // the list), so the finale takes its dots over on screen: no empty frame between the two.
@@ -421,11 +440,22 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs", va
         const active = ready && onScreen && (!home || partAt(toVh(scrollState.smooth)) === "programs");
         indexState.on = active;
 
-        // Leash: the page stays within leashRows of the shown row (both ways) while the deck is in play.
-        const inDeck = y > M.trackTop - vh && y < rowY(N - 1) + vh * 0.5;
+        // Leash: the page stays within leashRows of the shown stop (both ways) while the deck is in play.
+        const end = S - 1;
+        const inDeck = y > M.trackTop - vh && y < rowY(end) + vh * 0.5;
         indexLeash.on = active && inDeck;
         indexLeash.min = shown > 0 ? rowY(shown - MI.leashRows) : -Infinity;
-        indexLeash.max = shown < N - 1 ? rowY(shown + MI.leashRows) : Infinity;
+        let max = shown < end ? rowY(shown + MI.leashRows) : Infinity;
+        if (allLink) {
+          // The All-missions stop: arriving from above, the page is held with the button on the focus
+          // line until the scroll has come to rest there (MI.allRest without input, no finger down);
+          // the next scroll goes on into the finale. A jump (menu, reload) lands past it as it is.
+          if (!wasOn || jumped) allOpen = y > rowY(end) + 2;
+          else if (y < rowY(end - 1) + M.rowPx * 0.5) allOpen = false;
+          else if (!allOpen && !touching && Math.abs(y - rowY(end)) < 3 && time - Math.max(lastMove, lastInput) >= MI.allRest) allOpen = true;
+          if (!allOpen) max = Math.min(max, rowY(end));
+        }
+        indexLeash.max = max;
         wasOn = active;
 
         // Snap-assist: still for a moment, between two rows -> ease to the nearest row centre.
@@ -436,7 +466,7 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs", va
         if (
           active && lenis && !lenis.isStopped && !lenis.isLocked && !touching &&
           time - lastMove > MI.snapIdle && time > snapUntil &&
-          y > M.trackTop - 2 && y < rowY(N - 1) + 2 && Math.abs(y - goal) > 1.5
+          y > M.trackTop - 2 && y < rowY(S - 1) + 2 && Math.abs(y - goal) > 1.5
         ) {
           snapUntil = time + MI.snap + 0.1;
           lenis.scrollTo(goal, { duration: MI.snap, easing: snapEase });
@@ -451,6 +481,8 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs", va
         window.removeEventListener("touchstart", onTouchStart);
         window.removeEventListener("touchend", onTouchEnd);
         window.removeEventListener("touchcancel", onTouchEnd);
+        window.removeEventListener("touchmove", onInput);
+        window.removeEventListener("wheel", onInput);
         list.removeEventListener("focusin", onFocus);
         clearStates();
         charSplits.forEach((x) => x.revert());
@@ -472,7 +504,7 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs", va
       ref={root}
       className={home ? "mindex" : "mindex mindex--all"}
       aria-labelledby="mindex-title"
-      style={{ "--mi-dim": MI.dim, "--mi-travel": `${(N - 1) * MI.rowVh}svh`, "--mi-tail": `${MI.tailSvh}svh` }}
+      style={{ "--mi-dim": MI.dim, "--mi-travel": `${(S - 1) * MI.rowVh}svh`, "--mi-tail": `${MI.tailSvh}svh` }}
     >
       {home && (
       <header className="mindex-head">
