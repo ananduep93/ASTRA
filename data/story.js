@@ -35,6 +35,15 @@ export const indexCopy = {
   browse: "Browse as cards", // opens the cards overlay
 };
 
+/* /programs: every mission, filterable by category. */
+export const programsPageCopy = {
+  title: (n) => `All ${n} missions`, // EDITABLE
+  filterLabel: "Filter by category",
+  all: "All",
+  listLabel: (cat) => (cat ? `${cat} missions` : "All missions"),
+  count: (n) => `${n} ${n === 1 ? "mission" : "missions"}`,
+};
+
 /* The cards overlay (Menu > Programs, or "Browse as cards"). */
 export const cardsCopy = {
   label: "Mission files, as cards",

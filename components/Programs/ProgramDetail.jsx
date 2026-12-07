@@ -49,6 +49,8 @@ import { numberOf, squadIdsOf } from "@/lib/programOrder";
 import { toProgress, programsScrollY, HERO_END } from "@/lib/journey";
 import { overlayUi, indexState, CARDS_HASH } from "@/lib/missionIndex";
 import ShapeArt from "./ShapeArt";
+import { slugOf, shown as showing } from "@/lib/route";
+import { programTitle } from "@/lib/programMeta";
 import { useLivePrograms } from "@/lib/livePrograms";
 import { openRegister } from "@/lib/registerSheet";
 
@@ -62,10 +64,15 @@ const liveCanvas = () => document.documentElement.dataset.world === "live" && !p
 const canvasEl = () => document.querySelector('[data-world="canvas"]');
 /** What a program opens from / returns to: its card in the cards overlay (when open), else its mission index row. */
 const cardFor = (id) =>
-  document.querySelector(overlayUi.open ? `.cards-overlay .card[data-id="${id}"]` : `.index-row[data-id="${id}"]`);
+  showing(overlayUi.open ? `.cards-overlay .card[data-id="${id}"]` : `.index-row[data-id="${id}"]`);
 const hashId = () => {
   const m = window.location.hash.match(/^#programs\/([\w-]+)$/);
   return m && ALL.includes(m[1]) ? m[1] : null;
+};
+/** Path mode (/programs): the program in the URL, /programs/<slug> (or null). */
+const pathId = (base) => {
+  const id = slugOf(window.location.pathname);
+  return base && id && ALL.includes(id) ? id : null;
 };
 const onScreen = (el) => {
   const r = el?.getBoundingClientRect();
@@ -122,14 +129,22 @@ function whenShown(version, fn) {
 /** True when the programs section fills the screen (so the rails stay exactly where they are). */
 function sectionOnScreen() {
   if (overlayUi.open) return true; // the cards overlay is the "section" now
-  const r = document.getElementById("programs")?.getBoundingClientRect();
+  const r = showing("#programs")?.getBoundingClientRect();
   return !!r && r.top <= 1 && r.bottom >= window.innerHeight - 1;
 }
 
 /** Scroll (instantly) to the programs section (or to a card's row): hash links and reloads. */
-function jumpToPrograms(card) {
+function jumpToPrograms(card, pathMode = false) {
   if (overlayUi.open) return; // the cards overlay scrolls on its own
-  const section = document.getElementById("programs");
+  if (pathMode) {
+    // /programs: the row's place in the list (its deck is stuck from the top of the page).
+    const y = (card?.dataset.id && indexState.scrollFor?.(card.dataset.id)) ?? 0;
+    const lenis = getLenis();
+    if (lenis) lenis.scrollTo(y, { immediate: true, force: true });
+    else window.scrollTo(0, y);
+    return;
+  }
+  const section = showing("#programs");
   if (!section) return;
   const live = document.documentElement.dataset.world === "live";
   let y = live ? programsScrollY() : section.getBoundingClientRect().top + window.scrollY;
@@ -145,8 +160,20 @@ function jumpToPrograms(card) {
   startTrip(toProgress(HERO_END), 0.01, (t) => t); // the scene is at the hold on the next frame
 }
 
-export default function ProgramDetail() {
+/**
+ * basePath: null on home (hash routing, #programs/<id>); "/programs" on the programs page (path
+ * routing: /programs/<id>, the filter's ?cat= kept; a direct load of /programs/<id> opens it).
+ * title: the page's own document title (restored when the detail closes in path mode).
+ */
+export default function ProgramDetail({ basePath = null, title = null }) {
   const [view, setView] = useState({ id: null, list: ALL });
+  const pathMode = !!basePath;
+  /** The URL for a program (or for the page itself when id is null). */
+  const urlFor = useCallback(
+    (id) => (pathMode ? `${basePath}${id ? `/${id}` : ""}${window.location.search}` : id ? `#programs/${id}` : overlayUi.open ? CARDS_HASH : "#programs"),
+    [pathMode, basePath]
+  );
+  const idInUrl = useCallback(() => (pathMode ? pathId(basePath) : hashId()), [pathMode, basePath]);
   // <body> once on the client (null while server-rendering): the portal target below.
   const onClient = useSyncExternalStore(noSubscribe, () => true, () => false);
   const host = onClient ? document.body : null;
@@ -165,6 +192,11 @@ export default function ProgramDetail() {
   const artRect = useRef(null); // the detail's art area, measured once per open
 
   const program = programs.find((p) => p.id === view.id);
+  // Path mode: the tab title follows the open program (the server sets it on a direct load too).
+  useEffect(() => {
+    if (!pathMode || !title) return;
+    document.title = program ? programTitle(program) : title;
+  }, [pathMode, title, program]);
   // Live fee / open state from Supabase (stays "TBA" until confirmed; static list if offline).
   const { programs: livePrograms } = useLivePrograms();
   // While closed the panel keeps a program rendered (hidden): the last one shown, or the
@@ -194,7 +226,7 @@ export default function ProgramDetail() {
    * force a full restyle and relayout of the long page (a 100-200ms stall on a phone).
    */
   const lock = useCallback((on) => {
-    const main = document.querySelector("main");
+    const main = showing("main");
     const menuButton = document.querySelector(".menu-button");
     const cards = document.querySelector(".cards-overlay");
     for (const el of [main, menuButton, cards]) {
@@ -438,10 +470,10 @@ export default function ProgramDetail() {
       pushed.current = false;
       history.back();
     } else {
-      history.replaceState(null, "", overlayUi.open ? CARDS_HASH : "#programs");
+      history.replaceState(null, "", urlFor(null));
       closeNow();
     }
-  }, [closeNow]);
+  }, [closeNow, urlFor]);
 
   /* ------------------------------------------------------ next / previous */
   const step = useCallback(
@@ -482,10 +514,10 @@ export default function ProgramDetail() {
         });
       }
       returnTo.current = cardFor(next);
-      history.replaceState(null, "", `#programs/${next}`);
+      history.replaceState(null, "", urlFor(next));
       setView({ id: next, list, first: false });
     },
-    [view]
+    [view, urlFor]
   );
 
   /* ------------------------------------------------ events and routing */
@@ -496,11 +528,11 @@ export default function ProgramDetail() {
     (id) => {
       const card = cardFor(id);
       centreCard(card);
-      jumpToPrograms(card);
+      jumpToPrograms(card, pathMode);
       cancelLink();
       linkTimer.current = setTimeout(() => !phase.current && openNow(id, squadIdsOf(id), card), 450);
     },
-    [openNow]
+    [openNow, pathMode]
   );
 
   useEffect(() => {
@@ -509,13 +541,13 @@ export default function ProgramDetail() {
       const { programId, list, returnTo: from } = e.detail;
       if (phase.current) return;
       cancelLink();
-      history.pushState(null, "", `#programs/${programId}`);
+      history.pushState(null, "", urlFor(programId));
       pushed.current = true;
       openNow(programId, list, from);
     };
     // Browser Back / Forward, or a #programs link followed while on the page.
     const onPop = () => {
-      const id = hashId();
+      const id = idInUrl();
       cancelLink();
       if (id && !phase.current) {
         pushed.current = false;
@@ -524,7 +556,7 @@ export default function ProgramDetail() {
       } else if (!id && phase.current) {
         pushed.current = false;
         closeNow();
-      } else if (window.location.hash === "#programs" && !sectionOnScreen()) {
+      } else if (!pathMode && window.location.hash === "#programs" && !sectionOnScreen()) {
         jumpToPrograms();
       }
     };
@@ -534,13 +566,13 @@ export default function ProgramDetail() {
       window.removeEventListener(DETAIL_EVENT, onOpen);
       window.removeEventListener("popstate", onPop);
     };
-  }, [openNow, closeNow, openFromLink]);
+  }, [openNow, closeNow, openFromLink, idInUrl, urlFor, pathMode]);
 
   // Reload / shared link (#programs or #programs/<id>): once, when the page has laid out.
   useEffect(() => {
-    if (!window.location.hash.startsWith("#programs") || window.location.hash === CARDS_HASH) return;
+    if (pathMode ? !pathId(basePath) : !window.location.hash.startsWith("#programs") || window.location.hash === CARDS_HASH) return;
     const timer = setTimeout(() => {
-      const id = hashId();
+      const id = idInUrl();
       if (id) openFromLink(id);
       else jumpToPrograms();
     }, 600);

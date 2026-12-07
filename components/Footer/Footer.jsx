@@ -39,6 +39,7 @@ import { scrollState, getLenis, startTrip } from "@/lib/scrollStore";
 import { stateReveal, isJump } from "@/lib/reveal";
 import { footerUi, menuUi } from "@/lib/siteUi";
 import RegisterPill from "@/components/Nav/RegisterPill";
+import { routeHeld } from "@/lib/route";
 
 const CONTACTS = filled(site.contacts, "value");
 const SOCIALS = filled(site.socials);
@@ -156,6 +157,7 @@ export default function Footer() {
       // footer's top on the page, both measured at refresh only: per frame it is pure arithmetic.
       let docTop = 0;
       const measure = (self) => {
+        if (!el.getClientRects().length || routeHeld()) return; // hidden / held by a page transition: not a real measure
         setFinaleEnd(self.start);
         docTop = self.start + window.innerHeight;
       };

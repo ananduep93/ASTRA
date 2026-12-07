@@ -172,9 +172,17 @@ html[data-world="live"] .hero-title-wrap {
 }
 /* The index sits under the hero sheet from y 0: hidden until the gate (components/Story/HeroExit.jsx,
    html[data-hero]) and the canvas have decided what shows (live, the rows then wait in their masks). */
-:root[data-intro]:not([data-hero]) .mindex,
-:root[data-hero="hero"]:not([data-world]) .mindex {
+/* (Home only: /programs has no hero, its list is .mindex--all.) */
+:root[data-intro]:not([data-hero]) .mindex:not(.mindex--all),
+:root[data-hero="hero"]:not([data-world]) .mindex:not(.mindex--all) {
   visibility: hidden;
+}
+/* The home page's intro chrome stays mounted for the page load (components/Route/HomeChrome.jsx): never off home. */
+:root[data-page="programs"] .skip-intro,
+:root[data-page="programs"] .skip-veil,
+:root[data-page="programs"] .scroll-cue,
+:root[data-page="programs"] .intro-poster {
+  display: none;
 }
 /* Static page with JavaScript: the transmission line rides the sheet (bottom of the screen). */
 :root:root:root[data-intro][data-world="static"] .transmission {
@@ -590,7 +598,7 @@ html[data-world="live"] .hero-title-wrap {
 }
 
 /* ------------------------------------------------------------ page sheet */
-/* #page-wrapper (app/page.js): idle it is a plain block (no position, transform or z-index:
+/* #page-wrapper (app/(site)/(world)/layout.js): idle it is a plain block (no position, transform or z-index:
    nothing inside behaves differently). While the menu holds it (html.menu-engaged), it is a
    screen-sized fixed sheet: .page-scroller keeps the scroll position inside it (sticky parts
    still stick), .page-spacer keeps the page height, so the window never scrolls. Fixed
@@ -621,6 +629,22 @@ html.menu-engaged .page-dim {
   cursor: pointer;
 }
 html.menu-engaged .page-spacer {
+  display: block;
+}
+/* A page transition holds the page's own DOM as one screen-sized sheet (lib/pageTransition.js):
+   .route-layer fixed over the screen (tilted / faded), .route-scroll keeps the scroll position
+   inside it, .page-spacer keeps the page height. The canvas is not part of it. */
+html.route-held .route-layer {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+}
+html.route-held .route-scroll {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+html.route-held .page-spacer {
   display: block;
 }
 
@@ -1539,6 +1563,63 @@ button.squad-row:focus-visible .squad-name {
 .mindex-all:hover span[aria-hidden="true"] {
   transform: translateX(4px);
 }
+/* /programs (components/Programs/ProgramsPage.jsx): the title and the category chips at the top of
+   the deck (live) or of the list (static). Chips: the same outline language as .mindex-all. */
+.programs-bar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--astra-space-sm);
+  padding: var(--astra-space-sm) 0 var(--astra-space-md);
+}
+.programs-bar-title {
+  font-family: var(--astra-font-display);
+  font-size: clamp(1.75rem, 7vw, 3.25rem);
+  font-weight: 800;
+  line-height: var(--astra-lh-display);
+  text-transform: uppercase;
+}
+.programs-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.programs-chip {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0.85rem;
+  border: 1px solid color-mix(in srgb, var(--astra-white) 28%, transparent);
+  border-radius: 2px;
+  color: var(--astra-white);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition:
+    background-color var(--astra-dur-fast) var(--astra-ease-out),
+    border-color var(--astra-dur-fast) var(--astra-ease-out);
+}
+.programs-chip:hover {
+  border-color: var(--astra-accent);
+}
+.programs-chip[aria-pressed="true"] {
+  border-color: var(--astra-accent);
+  background: color-mix(in srgb, var(--astra-accent) 16%, transparent);
+  cursor: default;
+}
+.programs-chip:focus-visible {
+  outline: 2px solid var(--astra-accent);
+  outline-offset: 3px;
+}
+.programs-chip-n {
+  opacity: 0.55;
+  font-variant-numeric: tabular-nums;
+}
+.mindex--all .mindex-deck {
+  padding-top: var(--hud-clear);
+}
 .index-art {
   display: none;
   grid-column: 2;
@@ -1589,6 +1670,14 @@ button.squad-row:focus-visible .squad-name {
   /* The active name's char reveal repaints only its own row (measured: fewer long frames under 4x CPU throttling). */
   contain: layout paint;
 }
+/* /programs: the bar is the deck's first row (phones: above the shape; desktop: above the list). */
+:root[data-world="live"] .mindex--all .programs-bar {
+  flex: none;
+  padding-bottom: var(--astra-space-sm);
+}
+:root[data-world="live"] .mindex--all .mindex-stage {
+  height: 30svh;
+}
 /* Until the star-iris has faded to black the deck shows nothing (the flash plays behind it). */
 :root[data-world="live"] .mindex[data-ready="false"] .mindex-window {
   visibility: hidden;
@@ -1614,6 +1703,22 @@ button.squad-row:focus-visible .squad-name {
     align-self: center;
     height: 80svh;
     margin: 0;
+  }
+  :root[data-world="live"] .mindex--all .mindex-deck {
+    grid-template-rows: auto minmax(0, 1fr);
+    padding-top: var(--hud-clear);
+  }
+  :root[data-world="live"] .mindex--all .programs-bar {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  :root[data-world="live"] .mindex--all .mindex-window {
+    grid-row: 2;
+    height: auto;
+  }
+  :root[data-world="live"] .mindex--all .mindex-stage {
+    grid-row: 1 / span 2;
+    height: 76svh;
   }
 }
 

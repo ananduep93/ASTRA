@@ -34,12 +34,21 @@ import { stateReveal } from "@/lib/reveal";
 import { openDetail, detailUi } from "@/lib/detail";
 import { indexState, setIndexActive, overlayUi } from "@/lib/missionIndex";
 import { menuUi } from "@/lib/siteUi";
+import { routeState, routeHeld, SETTLED_EVENT } from "@/lib/route";
 import Link from "next/link";
 import { programs } from "@/data/programs";
-import { FEATURED, TOTAL, numberOf, listName } from "@/lib/programOrder";
+import { FEATURED, ORDERED, TOTAL, numberOf, listName } from "@/lib/programOrder";
+import { leaveTo } from "@/lib/pageTransition";
 import ShapeArt from "./ShapeArt";
 
 const pad = (n) => String(n).padStart(2, "0");
+
+/** "All 15 missions": a plain click plays the page transition; a new-tab click stays a normal link. */
+function onAllClick(e) {
+  if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  e.preventDefault();
+  leaveTo(e.currentTarget.getAttribute("href"), { firstId: ORDERED[0]?.id });
+}
 const isLive = () => document.documentElement.dataset.world === "live";
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
@@ -59,10 +68,15 @@ function useStaticWorld() {
 
 /**
  * ids: the missions this list shows, in order (home: the six FEATURED). allHref: where the
- * "All 15 missions" button after the last row goes (null: no button).
+ * "All 15 missions" button after the last row goes (null: no button), with the page transition
+ * (lib/pageTransition.js: this page tilts back while the dots flow into /programs' first shape).
+ * variant "home": the story's index (kinetic header, then the finale takes the dots over).
+ * variant "all": /programs (no header and no finale; `bar` (title + filter chips) sits at the top of
+ * the deck, which is stuck from the top of the page). Re-key the component when `ids` changes.
  */
-export default function MissionIndex({ ids = FEATURED, allHref = "/programs" }) {
+export default function MissionIndex({ ids = FEATURED, allHref = "/programs", variant = "home", bar = null, listLabel = ICOPY.listLabel }) {
   const root = useRef(null);
+  const home = variant === "home";
   const IDS = ids;
   const N = IDS.length;
   const list = IDS.map((id) => programs.find((p) => p.id === id)).filter(Boolean);
@@ -77,6 +91,7 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs" }) 
    *     Static page (no deck): the section's bottom reaching the bottom of the screen, as before.
    */
   useEffect(() => {
+    if (!home) return; // /programs: no finale after the list
     const el = root.current;
     const mark = el.querySelector(".mindex-mark");
     const tail = el.querySelector(".mindex-tail");
@@ -86,6 +101,9 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs" }) 
     let endSt = null;
     const publish = () => {
       if (!st || !markSt || !endSt) return;
+      // Home kept hidden while /programs shows (Next keeps the page you left, display: none): its
+      // boxes measure 0 then, never publish that as the story's map (lib/route.js shown).
+      if (!el.getClientRects().length || routeHeld()) return;
       const b = isLive() ? Math.max(markSt.start, endSt.start + tail.offsetHeight) : st.end;
       el.dataset.exitY = String(Math.round(b)); // read by the deck's tick and by tests
       setLayout({ a: st.start, b, limit: Math.max(1, ScrollTrigger.maxScroll(window)), vh: probe.offsetHeight || window.innerHeight });
@@ -107,7 +125,7 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs" }) 
       markSt.kill();
       endSt.kill();
     };
-  }, []);
+  }, [home]);
 
   useGSAP(
     () => {
@@ -120,10 +138,11 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs" }) 
       const list = el.querySelector(".mindex-list");
       const rows = [...el.querySelectorAll(".index-row")];
 
-      // Header: label, title lines, subline.
+      // Header: label, title lines, subline (home only; /programs has its bar inside the deck).
       let headTl = null;
       const headR = stateReveal(() => headTl);
-      const split = SplitText.create(el.querySelector(".mindex-title"), {
+      const titleEl = el.querySelector(".mindex-title");
+      const split = titleEl && SplitText.create(titleEl, {
         type: "lines",
         mask: "lines",
         autoSplit: true,
@@ -153,6 +172,8 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs" }) 
       /* Layout, measured on resize only. */
       const M = { trackTop: 0, rowPx: 1, centres: [], focus: 0, stuck: null, ok: false, mark: -1 };
       const measure = () => {
+        // Hidden (the other page shows) or held by a page transition: keep the last measure.
+        if (!el.getClientRects().length || routeHeld()) return;
         if (!isLive()) {
           M.ok = false;
           setIndexStart(el.getBoundingClientRect().top + window.scrollY); // static: the section's top
@@ -162,9 +183,9 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs" }) 
         const travel = track.offsetHeight - deck.offsetHeight;
         M.trackTop = track.getBoundingClientRect().top + sy;
         // The index "starts" with its deck stuck, row 1 on the focus line and its shape on the right:
-        // where the hero -> index transition lands (lib/heroExit.js).
-        setIndexStart(M.trackTop);
-        M.rowPx = Math.max(1, travel / (N - 1));
+        // where the hero -> index transition lands (lib/heroExit.js). (Home only: the story's map.)
+        if (home) setIndexStart(M.trackTop);
+        M.rowPx = Math.max(1, travel / Math.max(1, N - 1));
         M.centres = rows.map((r) => r.offsetTop + r.offsetHeight / 2); // inside the (untransformed) list
         M.focus = win.clientHeight / 2; // focus line: the window's middle (the list starts at its top)
         const d = deck.getBoundingClientRect();
@@ -174,6 +195,7 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs" }) 
         M.stuck = s.width > 0 ? { left: s.left, top, width: s.width, height: s.height, right: s.left + s.width, bottom: top + s.height } : null;
         M.ok = true;
         indexState.rect = M.stuck;
+        if (!home) return;
         // Where the last row's bottom rests once the deck lets go (px from the track's top):
         // the deck's final offset + the window's top in the deck + the focus line + half the row.
         const last = rows[N - 1];
@@ -191,6 +213,7 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs" }) 
       measure();
       const ro = new ResizeObserver(measure);
       ro.observe(el);
+      window.addEventListener(SETTLED_EVENT, measure);
       document.fonts?.ready.then(measure);
       const mo = new MutationObserver(() => requestAnimationFrame(measure)); // live <-> static
       mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-world"] });
@@ -312,7 +335,8 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs" }) 
         // hidden by the canvas while the overlay is open), so closing it shows no empty frame.
         if (overlayUi.open) return;
         // The menu has the page tilted away: its rects are not real, so hold everything as it is.
-        if (menuUi.frozen) return;
+        // Same while a page transition carries this page off (lib/pageTransition.js).
+        if (menuUi.frozen || routeState.leaving || routeHeld()) return;
         if (detailUi.open) return off(); // the detail takes the dots over
         if (!isLive() || !M.ok) {
           off();
@@ -327,6 +351,7 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs" }) 
             lastTy = NaN;
           }
           el.dataset.ready = "true";
+          if (!home) indexState.offsetY = 0;
           headR.snap(true);
           listR.snap(true);
           return;
@@ -354,8 +379,8 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs" }) 
 
         // Where the scroll is in rows (float), and the list's position: continuous, transform only.
         const t = clamp((y - M.trackTop) / M.rowPx, 0, N - 1);
-        const i = Math.min(N - 2, Math.floor(t));
-        const c = M.centres[i] + (M.centres[i + 1] - M.centres[i]) * (t - i);
+        const i = Math.max(0, Math.min(N - 2, Math.floor(t)));
+        const c = N > 1 ? M.centres[i] + (M.centres[i + 1] - M.centres[i]) * (t - i) : M.centres[0];
         const ty = Math.round((M.focus - c) * 10) / 10;
         if (ty !== lastTy) {
           list.style.transform = `translate3d(0, ${ty}px, 0)`;
@@ -381,16 +406,19 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs" }) 
 
         // Exit into the finale: out once the page is at the finale start (or the scene is
         // already in the finale); back in once both are before it again.
-        const exitY = Number(el.dataset.exitY) || Infinity;
-        setListOut(y >= exitY - 1 || partAt(toVh(scrollState.smooth)) === "finale", !ready);
-        finaleGate.hold = Number(gsap.getProperty(win, "opacity")) > 0.001;
+        if (home) {
+          const exitY = Number(el.dataset.exitY) || Infinity;
+          setListOut(y >= exitY - 1 || partAt(toVh(scrollState.smooth)) === "finale", !ready);
+          finaleGate.hold = Number(gsap.getProperty(win, "opacity")) > 0.001;
+        }
 
         setIndexActive(IDS[shown]);
         // The deck is stuck at the top: 0. Coming in from below the shape follows the stage box; once
         // the deck lets go after the last row, the shape STAYS where it is (it never scrolls away with
         // the list), so the finale takes its dots over on screen: no empty frame between the two.
-        indexState.offsetY = Math.max(0, deckTop);
-        const active = ready && onScreen && partAt(toVh(scrollState.smooth)) === "programs";
+        // /programs has no finale: there the shape simply rides the deck (it is stuck from the top anyway).
+        indexState.offsetY = home ? Math.max(0, deckTop) : deckTop;
+        const active = ready && onScreen && (!home || partAt(toVh(scrollState.smooth)) === "programs");
         indexState.on = active;
 
         // Leash: the page stays within leashRows of the shown row (both ways) while the deck is in play.
@@ -418,6 +446,7 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs" }) 
       return () => {
         gsap.ticker.remove(tick);
         ro.disconnect();
+        window.removeEventListener(SETTLED_EVENT, measure);
         mo.disconnect();
         window.removeEventListener("touchstart", onTouchStart);
         window.removeEventListener("touchend", onTouchEnd);
@@ -426,8 +455,11 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs" }) 
         clearStates();
         charSplits.forEach((x) => x.revert());
         listFadeTw?.kill();
-        split.revert();
-        off();
+        split?.revert();
+        // Leaving for the other page: the shape stays up (the dots flow on into the new page's
+        // first shape); the new page's index takes indexState over when it mounts.
+        if (!routeState.leaving) off();
+        else indexLeash.on = false;
         indexState.scrollFor = null;
       };
     },
@@ -438,10 +470,11 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs" }) 
     <section
       id="programs"
       ref={root}
-      className="mindex"
+      className={home ? "mindex" : "mindex mindex--all"}
       aria-labelledby="mindex-title"
       style={{ "--mi-dim": MI.dim, "--mi-travel": `${(N - 1) * MI.rowVh}svh`, "--mi-tail": `${MI.tailSvh}svh` }}
     >
+      {home && (
       <header className="mindex-head">
         <p className="mindex-label">
           <span className="programs-dot" aria-hidden="true" />
@@ -456,13 +489,15 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs" }) 
         </h2>
         <p className="mindex-sub">{ICOPY.subline}</p>
       </header>
+      )}
 
       <div className="mindex-track">
         <div className="mindex-deck">
+          {bar}
           {/* The live shape forms here (canvas behind the page); empty in the DOM. */}
           <div className="mindex-stage" aria-hidden="true" />
           <div className="mindex-window">
-            <ol className="mindex-list" aria-label={ICOPY.listLabel}>
+            <ol className="mindex-list" aria-label={listLabel}>
               {list.map((p) => (
                 <li key={p.id}>
                   <button
@@ -493,7 +528,7 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs" }) 
               {/* Inside the list: it rides the list's transform, right under the last row. */}
               {allHref && (
                 <li className="mindex-all-item">
-                  <Link href={allHref} className="mindex-all">
+                  <Link href={allHref} className="mindex-all" onClick={onAllClick}>
                     <span>{ICOPY.all(TOTAL)}</span>
                     <span aria-hidden="true">→</span>
                   </Link>
@@ -503,10 +538,10 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs" }) 
           </div>
         </div>
         {/* Where the last row's bottom rests once the deck lets go (placed by measure()): the finale start. */}
-        <div className="mindex-mark" aria-hidden="true" />
+        {home && <div className="mindex-mark" aria-hidden="true" />}
       </div>
       {/* Empty scroll after the last row before the finale (live only). */}
-      <div className="mindex-tail" aria-hidden="true" />
+      {home && <div className="mindex-tail" aria-hidden="true" />}
       {/* 100svh in px (the layout's screen height, stable while the mobile address bar moves). */}
       <div className="mindex-svh" aria-hidden="true" />
     </section>

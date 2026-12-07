@@ -58,7 +58,7 @@ export default function RootLayout({ children }) {
         <noscript dangerouslySetInnerHTML={{ __html: `<style>${noscriptCss()}.intro-poster{display:none}</style>` }} />
       </head>
       <body>
-        {/* The page (canvas + content, #page-wrapper) and the chrome outside it are laid out in app/page.js. */}
+        {/* The pages sharing the one canvas (/ and /programs) are laid out in app/(site)/(world)/layout.js. */}
         <Providers>{children}</Providers>
       </body>
     </html>

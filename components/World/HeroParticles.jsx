@@ -28,6 +28,7 @@ import { storyStatus } from "@/lib/storyStatus";
 import { emblemIntro as EI } from "@/lib/motion";
 import { detailUi } from "@/lib/detail";
 import { exitState } from "@/lib/heroExit";
+import { ROUTE_EVENT, allShown } from "@/lib/route";
 import { qualityLive } from "@/lib/quality";
 import { indexState } from "@/lib/missionIndex";
 import { indexShape } from "./ProgramField";
@@ -535,8 +536,19 @@ export default function HeroParticles({ count, detailCount = count }) {
     };
 
     async function resample() {
-      const words = [...document.querySelectorAll("[data-hero-word]")];
-      if (!words.length) return;
+      const words = allShown("[data-hero-word]"); // not the hidden home page's copy (lib/route.js shown)
+      if (!words.length) {
+        // A page without the hero (/programs, loaded directly): the dots are just the background
+        // stars until home shows (astra:route below samples the letters then).
+        if (sampled || !points.current) return;
+        const geo = points.current.geometry;
+        fillScatter(geo.attributes.aScatter.array, window.innerWidth / window.innerHeight);
+        geo.attributes.aTarget.array.set(geo.attributes.aScatter.array);
+        geo.attributes.aScatter.needsUpdate = true;
+        geo.attributes.aTarget.needsUpdate = true;
+        if (intro.current.phase === "waiting") intro.current.phase = "sampled";
+        return;
+      }
       await waitForFont(words[0]);
       // Wait one ticker frame so the layout change above has been applied.
       await new Promise((resolve) => gsap.ticker.add(resolve, true));
@@ -584,10 +596,14 @@ export default function HeroParticles({ count, detailCount = count }) {
       timer = setTimeout(resample, hero.resampleDebounceMs);
     };
     window.addEventListener("resize", onResize);
+    // Back on home from /programs (lib/route.js): its letters are on the page again.
+    const onRoute = (e) => e.detail?.page === "home" && resample();
+    window.addEventListener(ROUTE_EVENT, onRoute);
     return () => {
       cancelled = true;
       clearTimeout(timer);
       window.removeEventListener("resize", onResize);
+      window.removeEventListener(ROUTE_EVENT, onRoute);
       delete html.dataset.world;
     };
   }, [count]);

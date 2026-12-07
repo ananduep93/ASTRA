@@ -22,6 +22,7 @@ import { jumpTo, endIntro, indexStart } from "@/lib/siteUi";
 import { overlayUi } from "@/lib/missionIndex";
 import { introActive } from "@/lib/intro";
 import { scrollLocked } from "@/lib/scrollLock";
+import { shown } from "@/lib/route";
 
 export default function SkipIntro() {
   const btn = useRef(null);
@@ -84,7 +85,7 @@ export default function SkipIntro() {
       endIntro();
       jumpTo(y, scene);
       // Focus moves to the mission index heading (the button is gone).
-      document.getElementById("mindex-title")?.focus({ preventScroll: true });
+      shown("#mindex-title")?.focus({ preventScroll: true });
     };
     if (prefersReducedMotion()) {
       go();
