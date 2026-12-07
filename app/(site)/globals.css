@@ -1382,8 +1382,7 @@ button.squad-row:focus-visible .squad-name {
 .transmission-trail i[data-red] {
   background: var(--astra-accent);
 }
-.hero-static-logo,
-.finale-static-logo {
+.hero-static-logo {
   display: none;
 }
 
@@ -2451,42 +2450,37 @@ button.squad-row:focus-visible .squad-name {
   visibility: hidden;
   pointer-events: none;
 }
-/* Where the dots draw the logo (centre). */
-.finale-stage {
+/* The "ASTRA 2027" wordmark the dots draw (centre): the footer's wordmark (.footer-word), the same
+   font, weight and two-line stack, so the footer's own wordmark reads as the same words arriving.
+   Live: transparent text, sampled by ProgramField (the inline .finale-word-in boxes); static: plain text. */
+.finale-word {
   position: absolute;
   top: calc(var(--hud-clear) + 0.5rem);
-  left: 50%;
-  width: min(calc(100% - 2 * var(--astra-space-gutter) - 2rem), var(--finale-stage-h) * 1.35);
-  height: var(--finale-stage-h);
-  transform: translateX(-50%);
-}
-.finale-logo {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 90%;
-  max-height: 96%;
-  aspect-ratio: 3556 / 2860; /* the cropped logo */
-  transform: translate(-50%, -50%);
-}
-/* The streak's path box. No overflow clip: a clip on a rotated box (plus rounded ends) made
-   the GPU build a new program the first time the finale showed, a 270-400 ms stall measured
-   just before the footer (docs/FOOTER.md). The streak fades out of the box instead (Finale.jsx). */
-.finale-sweep-clip {
-  position: absolute;
-  inset: -10%;
-  transform: rotate(-34deg); /* along the logo's own comet streak */
-}
-.finale-sweep {
-  position: absolute;
-  top: 50%;
+  right: 0;
   left: 0;
-  width: 55%;
-  height: 3px;
-  margin-top: -1.5px;
-  /* Square ends (see above); its own layer while the finale shows (Finale.jsx sets will-change). */
-  background: linear-gradient(90deg, transparent, var(--astra-white) 70%, var(--astra-accent));
-  opacity: 0;
+  display: flex;
+  height: var(--finale-stage-h);
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--astra-font-display);
+  font-size: min(19.5vw, 24svh);
+  font-weight: 800;
+  line-height: 0.84;
+  text-align: center;
+  text-transform: uppercase;
+}
+@media (orientation: portrait) {
+  .finale-word {
+    font-size: min(36vw, 22svh);
+  }
+}
+.finale-word-line {
+  display: block;
+  padding-bottom: 0.04em;
+}
+:root[data-world="live"] .finale-word {
+  color: transparent;
 }
 .finale-copy {
   position: absolute;

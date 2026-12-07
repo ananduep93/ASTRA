@@ -83,7 +83,7 @@ export const hudStatus = {
   searching: "Signal: searching", // before the opening line has played
   programs: "Mission files", // in the programs section
   inbound: "All missions: inbound", // finale, while the dots gather
-  online: "All missions: online", // finale, once the logo has formed
+  online: "All missions: online", // finale, once the wordmark has formed
 };
 
 /* The finale after the programs. */

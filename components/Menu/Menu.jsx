@@ -75,7 +75,7 @@ const pad = (n) => String(n).padStart(2, "0");
 const isLive = () => document.documentElement.dataset.world === "live";
 
 /** Menu entries. `go`: where it travels in the live story ({ y: page px, scene: progress }). */
-const FINALE_AT = HERO_END + 0.9 * FIN.vh; // the logo formed, the call to action up
+const FINALE_AT = HERO_END + 0.9 * FIN.vh; // the wordmark formed, the call to action up
 const ITEMS = [
   { id: "home", label: copy.home, href: "#top", jump: true },
   // Programs: the cards overlay (the rails view), not a place in the scroll.

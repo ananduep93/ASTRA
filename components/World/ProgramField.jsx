@@ -3,8 +3,8 @@
 /**
  * The shape dots: ONE point cloud (one draw call) for two jobs.
  *
- *  - FINALE (scroll-driven): dots scattered across the view gather into the
- *    ASTRA logo (sampled from the logo's transparency, same sampler as the
+ *  - FINALE (scroll-driven): the last index shape's dots gather into the
+ *    "ASTRA 2027" wordmark (sampled from its laid-out text, same sampler as the
  *    headline).
  *  - PROGRAM DETAIL (time-driven, lib/detail.js): when a program card is
  *    expanded, the dots start EXACTLY on the card's printed halftone dots
@@ -28,12 +28,12 @@ import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import gsap from "gsap";
-import { colors, brand, squadAccent } from "@/lib/theme";
+import { colors, squadAccent } from "@/lib/theme";
 import { hero, journey, finale as FIN, detail as DET, missionIndex as MI, ambientGlow as AG } from "@/lib/motion";
 import { scrollState } from "@/lib/scrollStore";
 import { programs, SQUADS } from "@/data/programs";
 import { SHAPES, shapeFor } from "@/data/shapes";
-import { sampleShape, sampleImage, fillTargets, seededRandom } from "@/lib/textTargets";
+import { sampleShape, sampleWords, waitForFont, fillTargets, seededRandom } from "@/lib/textTargets";
 import { toVh, screenToLocal, finaleAt } from "@/lib/journey";
 import { detailState } from "@/lib/detail";
 import { indexState, overlayUi } from "@/lib/missionIndex";
@@ -52,40 +52,36 @@ const AMBIENT_TO = new THREE.Color(); // the ambient glow's target colour this f
 /** World units per screen pixel on a plane journey.viewDistance in front of the camera. */
 const localPerPx = () => (2 * journey.viewDistance * Math.tan(HALF_FOV)) / window.innerHeight;
 
-/** The logo image whose transparency the finale samples (loaded once). */
-let logoPromise = null;
-const loadLogo = () =>
-  (logoPromise ??= new Promise((resolve) => {
-    const img = new Image();
-    img.onload = () => resolve(img);
-    img.onerror = () => resolve(null);
-    img.src = brand.sample;
-  }));
-
 /**
- * Finale target: the logo in the DOM ".finale-logo" box, on the plane in front of the
- * camera (the same plane the index shapes use). No scattered start buffer: the finale
- * starts from wherever the dots already are (finaleFrom), never from a sheet of points.
+ * Finale target: the "ASTRA 2027" wordmark (Finale.jsx, transparent text laid out like the
+ * footer's), on the plane in front of the camera (the same plane the index shapes use). No
+ * scattered start buffer: the finale starts from wherever the dots already are (finaleFrom).
  */
-function sampleFinale(count, logoImg) {
-  const logoEl = document.querySelector(".finale-logo");
-  if (!logoEl || !logoImg) return null;
+function sampleFinale(count) {
+  const section = document.querySelector(".finale");
+  const wordEl = section?.querySelector(".finale-word");
+  const words = section ? [...section.querySelectorAll(".finale-word-in")] : [];
+  if (!wordEl || !words.length) return null;
+  // The footer's recede may have it scaled right now (Footer.jsx): sample the layout as it rests.
+  const tf = section.style.transform;
+  section.style.transform = "";
+  const ws = sampleWords(words);
+  const b = wordEl.getBoundingClientRect();
+  section.style.transform = tf;
+  if (!ws) return null;
   const wpp = localPerPx();
-  const logo = new Float32Array(count * 3);
-  const ls = sampleImage(logoImg, logoEl.getBoundingClientRect(), 0);
-  if (!ls) return null;
-  fillTargets(logo, ls, wpp, seededRandom(2027), () => false);
-  for (let i = 0; i < count; i++) logo[i * 3 + 2] *= 0.5;
-  const b = logoEl.getBoundingClientRect();
+  const word = new Float32Array(count * 3);
+  fillTargets(word, ws, wpp, seededRandom(2027), () => false);
+  for (let i = 0; i < count; i++) word[i * 3 + 2] *= 0.5;
   const [cx, cy] = screenToLocal(b.left + b.width / 2, b.top + b.height / 2, hero.camera.fov);
-  return { logo, cx, cy, r: (Math.max(b.width, b.height) / 2) * wpp };
+  return { word, cx, cy, r: (Math.max(b.width, b.height) / 2) * wpp };
 }
 
 /**
  * Where the finale's dots start: the `n` dots of the shape on screen (`shape`, plane
  * coordinates), shared out over all `count` dots (each extra dot starts on a shape dot,
  * a hair apart), so nothing appears anywhere else. Without a shape (a reload or a
- * jump straight into the finale): a soft round cloud around the logo, never a rectangle.
+ * jump straight into the finale): a soft round cloud around the wordmark, never a rectangle.
  */
 function finaleFrom(count, shape, n, fin) {
   const out = new Float32Array(count * 3);
@@ -449,8 +445,8 @@ export default function ProgramField({ count, detailCount = count }) {
   );
   useEffect(() => () => glowMaterial.dispose(), [glowMaterial]);
   const ref = useRef();
-  const finale = useRef(null); // { logo, cx, cy, r } once sampled
-  // The finale's morph: from (where the dots were when it began) / to (the logo), and how visible.
+  const finale = useRef(null); // { word, cx, cy, r } once sampled
+  // The finale's morph: from (where the dots were when it began) / to (the wordmark), and how visible.
   const Fs = useRef({ from: null, to: null, alpha: 0, t: null, accent: new THREE.Color() });
   const mode = useRef(null); // "finale" | "detail" | null: which targets are in the buffers
   // The detail's morph: from / to buffers, timing, and how it fades.
@@ -503,16 +499,16 @@ export default function ProgramField({ count, detailCount = count }) {
   );
   useEffect(() => () => material.dispose(), [material]);
 
-  // Sample the finale targets once the layout and the logo are ready, and again after a real resize.
+  // Sample the finale targets once the layout and the wordmark's font are ready, and again after a real resize.
   useEffect(() => {
     let timer;
     let lastW = window.innerWidth;
     let lastH = window.innerHeight;
     let cancelled = false;
     const run = () =>
-      loadLogo().then((img) => {
+      waitForFont(document.querySelector(".finale-word-in") ?? document.body).then(() => {
         if (cancelled) return;
-        const fin = sampleFinale(count, img);
+        const fin = sampleFinale(count);
         if (!fin) return;
         finale.current = fin;
         if (mode.current === "finale") mode.current = null; // refill the buffers
@@ -833,7 +829,7 @@ export default function ProgramField({ count, detailCount = count }) {
       }
     }
 
-    /* ---- finale: the dots already on screen gather into the logo (scroll-driven, paced) ---- */
+    /* ---- finale: the dots already on screen gather into the wordmark (scroll-driven, paced) ---- */
     const Fz = Fs.current;
     if (!fin || !finale.current) {
       if (mode.current === "finale") mode.current = null;
@@ -856,19 +852,19 @@ export default function ProgramField({ count, detailCount = count }) {
         const dy = -indexState.offsetY * wpp; // the index plane followed its box; bake that in
         for (let i = 0; i < nDetail; i++) shape[i * 3 + 1] += dy;
         alpha0 = I.alpha;
-        Fz.accent.copy(u.uAccent.value); // the squad colour, easing to red as the logo forms
+        Fz.accent.copy(u.uAccent.value); // the squad colour, easing to red as the wordmark forms
         I.alpha = 0;
         I.id = null;
         I.t = null;
       }
       Fz.from = finaleFrom(count, shape, nDetail, finale.current);
-      Fz.to = finale.current.logo;
+      Fz.to = finale.current.word;
       Fz.alpha = alpha0;
       Fz.fromShape = !!shape;
       Fz.t = null;
       fill(pts, Fz.from, Fz.to);
       pts.geometry.setDrawRange(0, Infinity);
-      // Dissolve outward from the shape's own centre, then curl into the logo.
+      // Dissolve outward from the shape's own centre, then curl into the wordmark.
       let mx = finale.current.cx;
       let my = finale.current.cy;
       if (shape) {
@@ -893,7 +889,7 @@ export default function ProgramField({ count, detailCount = count }) {
       mode.current = "finale";
     }
     // The plane rides in front of the camera through its glide (at the end the camera faces
-    // the logo square-on, exactly where the logo was always drawn).
+    // the wordmark square-on, exactly where it was always drawn).
     const cam = state.camera;
     pts.quaternion.copy(cam.quaternion);
     pts.position.copy(cam.position).add(TMP.set(0, 0, -journey.viewDistance).applyQuaternion(cam.quaternion));
@@ -906,7 +902,7 @@ export default function ProgramField({ count, detailCount = count }) {
     const t = fin.t;
     const e = t * t * (3 - 2 * t);
     u.uMorph.value = t;
-    // From the shape's look to the logo's: size, halo and accent colour ease across the gather.
+    // From the shape's look to the wordmark's: size, halo and accent colour ease across the gather.
     u.uSize.value = F.size + (FIN.size - F.size) * e;
     u.uGlow.value = DET.halo * (1 - e) * (Fz.fromShape ? 1 : 0);
     u.uAccentShare.value = Fz.fromShape ? DET.accentShare + (FIN.redShare - DET.accentShare) * e : FIN.redShare;
@@ -922,7 +918,7 @@ export default function ProgramField({ count, detailCount = count }) {
       glow.current.visible = pts.visible && gu.uAlpha.value > 0.002;
     }
     if (amb) {
-      // The ambient light fades out with the last shape as the logo gathers.
+      // The ambient light fades out with the last shape as the wordmark gathers.
       const au = amb.material.uniforms;
       au.uAlpha.value = Fz.fromShape ? AG.alpha * Fz.alpha * Math.pow(Math.max(0, 1 - t * 2), 2) : 0;
       amb.visible = pts.visible && au.uAlpha.value > 0.002;

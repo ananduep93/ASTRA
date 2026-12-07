@@ -7,7 +7,7 @@
  * so its off-white top edge rising is the black -> white wipe (pure scroll,
  * no tween, no grey: #FAFAFA straight over the black). The finale's story ends
  * exactly where this edge enters the screen (lib/journey.js setFinaleEnd, `c`),
- * so the logo is fully formed under it. The nav switches to dark-on-light as the
+ * so the wordmark is fully formed under it. The nav switches to dark-on-light as the
  * edge passes it (lib/siteUi.js footerUi / chromeTone).
  *
  * THE ENTRANCE (phase G, docs/FOOTER.md), all from one per-frame read of the
