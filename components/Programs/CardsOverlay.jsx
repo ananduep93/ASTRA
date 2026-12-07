@@ -19,6 +19,7 @@ import gsap from "gsap";
 import { cardsCopy as COPY } from "@/data/story";
 import { ease, duration, prefersReducedMotion } from "@/lib/motion";
 import { getLenis } from "@/lib/scrollStore";
+import { endIntro } from "@/lib/siteUi";
 import { detailUi } from "@/lib/detail";
 import { overlayUi, CARDS_EVENT, CARDS_HASH } from "@/lib/missionIndex";
 import { programs } from "@/data/programs";
@@ -55,6 +56,7 @@ export default function CardsOverlay() {
     if (overlayUi.open) return;
     opener.current = document.activeElement;
     overlayUi.open = true;
+    endIntro(); // the cards cover the hero: an intro still waiting at its Enter gate ends now
     lockPage(true);
     setMounted(true);
     // The element exists after this commit (first open) or already (later opens).
