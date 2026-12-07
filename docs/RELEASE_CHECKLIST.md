@@ -70,8 +70,8 @@ unless it says otherwise. Proof (screenshots, Lighthouse reports) is in `test-sh
 - [ ] **Supabase Auth -> Leaked password protection**: the security advisor warns it is off. Turn it on if your plan allows.
 - [ ] **First super admin password**: one super admin exists. Make sure its password is long, unique and not shared in chat;
       sign in once on the live site at `/admin/login`.
-- [ ] **Test rows cleanup** (today: 1 registration in total, and it is a test row: `AST27-54AFVT`, created by the
-      release audit's TEST MODE check on 2026-12-07). Before opening registration, check again:
+- [ ] **Test rows cleanup** (today: 0 registrations in total. The one test row the audit created, `AST27-54AFVT`,
+      was deleted on 2026-12-07; the deletion is in the audit log). Before opening registration, check again:
       ```sql
       select count(*) filter (where is_test) as test_rows, count(*) as all_rows from public.registrations;
       ```
