@@ -3,6 +3,7 @@
 // canvas, the menu and the register sheet are never remounted; only {children} (the page's
 // own DOM) changes. Server component: the client parts are the components below.
 import SceneLoader from "@/components/World/SceneLoader";
+import SectionBackdrop from "@/components/World/SectionBackdrop";
 import PerfOverlay from "@/components/Debug/PerfOverlay";
 import Menu from "@/components/Menu/Menu";
 import RegisterSheet from "@/components/Register/RegisterSheet";
@@ -28,6 +29,8 @@ export default function WorldLayout({ children }) {
       <div id="page-wrapper">
         <div className="page-scroller">
           <SceneLoader />
+          {/* Per-section CSS backgrounds over the canvas' backdrop, under the page text. */}
+          <SectionBackdrop />
           {/* The page's own DOM (home or /programs). A page change tilts this away (lib/pageTransition.js). */}
           <div className="route-layer relative z-10">
             <div className="route-scroll">{children}</div>

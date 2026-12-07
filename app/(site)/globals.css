@@ -1722,6 +1722,136 @@ button.squad-row:focus-visible .squad-name {
   }
 }
 
+/* ------------------------------------------------------- section backgrounds */
+/* components/World/SectionBackdrop.jsx: over the canvas (z 0), under the page (z 10). Only the
+   active section's layer shows; hidden layers have their animations paused. Transform + opacity. */
+.section-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.section-bg > div {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity var(--bg-swap) var(--astra-ease-out);
+}
+.section-bg i {
+  position: absolute;
+  display: block;
+  animation-play-state: paused;
+}
+.section-bg[data-bg="hero"] .section-bg-hero,
+.section-bg[data-bg="list"] .section-bg-list,
+.section-bg[data-bg="programs"] .section-bg-list,
+.section-bg[data-bg="programs"] .section-bg-mesh {
+  opacity: 1;
+}
+.section-bg[data-bg="programs"] .section-bg-list {
+  opacity: 0.6; /* the grid stays, quieter, under the mesh */
+}
+.section-bg[data-bg="hero"] .section-bg-hero i,
+.section-bg[data-bg="list"] .section-bg-list i,
+.section-bg[data-bg="programs"] .section-bg-list i,
+.section-bg[data-bg="programs"] .section-bg-mesh i {
+  animation-play-state: running;
+}
+/* Hero: a fog bank low on the screen and a faint lift at the top, then the grain. */
+.section-bg-hero {
+  background:
+    radial-gradient(120% 55% at 50% 100%, var(--bg-fog-deep), transparent 70%),
+    radial-gradient(80% 40% at 15% 0%, var(--bg-fog-high), transparent 70%);
+}
+.section-bg-grain {
+  inset: -96px;
+  background: url("/textures/grain.png") repeat;
+  background-size: 96px 96px;
+  opacity: var(--bg-grain);
+  animation: bg-grain var(--bg-grain-step) steps(6) infinite;
+}
+@keyframes bg-grain {
+  0% { transform: translate3d(0, 0, 0); }
+  20% { transform: translate3d(-31px, 17px, 0); }
+  40% { transform: translate3d(23px, -41px, 0); }
+  60% { transform: translate3d(-47px, -9px, 0); }
+  80% { transform: translate3d(11px, 37px, 0); }
+  100% { transform: translate3d(0, 0, 0); }
+}
+/* Program list: a faint grid drifting one cell, scan lines, and the category tint. */
+.section-bg-grid {
+  inset: calc(-1 * var(--bg-grid-size)) 0 0 calc(-1 * var(--bg-grid-size));
+  background-image:
+    linear-gradient(var(--bg-grid-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--bg-grid-line) 1px, transparent 1px);
+  background-size: var(--bg-grid-size) var(--bg-grid-size);
+  /* fades out toward the edges: the grid is a hint, not a pattern */
+  -webkit-mask-image: radial-gradient(85% 75% at 50% 50%, #000 30%, transparent 100%);
+  mask-image: radial-gradient(85% 75% at 50% 50%, #000 30%, transparent 100%);
+  animation: bg-grid var(--bg-grid-drift) linear infinite;
+}
+@keyframes bg-grid {
+  to { transform: translate3d(var(--bg-grid-size), var(--bg-grid-size), 0); }
+}
+.section-bg-scan {
+  inset: 0;
+  background: repeating-linear-gradient(to bottom, var(--bg-scan-line) 0 1px, transparent 1px 4px);
+}
+.section-bg-tint {
+  inset: 0;
+  background: radial-gradient(70% 60% at 72% 45%, var(--tint), transparent 70%);
+  opacity: 0;
+  transition: opacity var(--bg-tint-swap) var(--astra-ease-out);
+}
+@media (max-width: 899px) {
+  .section-bg-tint {
+    background: radial-gradient(90% 45% at 50% 25%, var(--tint), transparent 70%);
+  }
+}
+.section-bg[data-cat="Arts"] [data-tint="Arts"],
+.section-bg[data-cat="Tech"] [data-tint="Tech"],
+.section-bg[data-cat="Gaming"] [data-tint="Gaming"],
+.section-bg[data-cat="Business"] [data-tint="Business"],
+.section-bg[data-cat="Fun"] [data-tint="Fun"] {
+  opacity: 1;
+}
+/* /programs: a slow gradient mesh, three soft blobs drifting out of step. */
+.section-bg-mesh i {
+  width: 90vmax;
+  height: 90vmax;
+  border-radius: 50%;
+}
+.section-bg-mesh i:nth-child(1) {
+  left: -30vmax;
+  top: -35vmax;
+  background: radial-gradient(closest-side, var(--bg-mesh-1), transparent);
+  animation: bg-mesh-a var(--bg-mesh-1-t) ease-in-out infinite alternate;
+}
+.section-bg-mesh i:nth-child(2) {
+  right: -35vmax;
+  top: 10vmax;
+  background: radial-gradient(closest-side, var(--bg-mesh-2), transparent);
+  animation: bg-mesh-b var(--bg-mesh-2-t) ease-in-out infinite alternate;
+}
+.section-bg-mesh i:nth-child(3) {
+  left: 5vmax;
+  bottom: -50vmax;
+  background: radial-gradient(closest-side, var(--bg-mesh-3), transparent);
+  animation: bg-mesh-a var(--bg-mesh-3-t) ease-in-out infinite alternate-reverse;
+}
+@keyframes bg-mesh-a {
+  to { transform: translate3d(18vmax, 12vmax, 0) scale(1.15); }
+}
+@keyframes bg-mesh-b {
+  to { transform: translate3d(-16vmax, 14vmax, 0) scale(0.9); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .section-bg i {
+    animation: none !important;
+  }
+}
+
 /* ---------------------------------------------------------- cards overlay */
 /* Menu > Programs / "Browse as cards": the rails view over the page, scrolling on its own. */
 .cards-overlay {
