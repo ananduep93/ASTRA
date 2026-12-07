@@ -1,30 +1,46 @@
 "use client";
 
 /** /register body: rendered in the browser only (it reads the URL and sessionStorage). */
-import { useState, useSyncExternalStore } from "react";
+import { Suspense, useState, useSyncExternalStore } from "react";
+import { useSearchParams } from "next/navigation";
 import { programs } from "@/data/programs";
 import { registerCopy as COPY } from "@/data/register";
 import RegisterForm from "./RegisterForm";
 
 const noSubscribe = () => () => {};
-const fromUrl = () => {
-  const s = new URLSearchParams(window.location.search).get("program");
-  return programs.some((p) => p.id === s) ? s : null;
-};
+const known = (s) => (programs.some((p) => p.id === s) ? s : null);
 
 export default function RegisterPage() {
   const onClient = useSyncExternalStore(noSubscribe, () => true, () => false);
-  return onClient ? <Inner /> : <p className="reg-note">{COPY.loading}</p>;
+  const loading = <p className="reg-note">{COPY.loading}</p>;
+  return onClient ? (
+    <Suspense fallback={loading}>
+      <Inner />
+    </Suspense>
+  ) : (
+    loading
+  );
 }
 
 function Inner() {
-  const [slug, setSlug] = useState(fromUrl);
+  // Next's search params, not window.location: on a client-side move here the address bar
+  // changes only after this first renders.
+  const params = useSearchParams();
+  const urlSlug = known(params.get("program"));
+  const [slug, setSlug] = useState(urlSlug);
+  // Next keeps this page mounted while you are elsewhere: a Register press for another program
+  // arrives as a new ?program= here, which starts that program's form.
+  const [seen, setSeen] = useState(urlSlug);
+  if (urlSlug !== seen) {
+    setSeen(urlSlug);
+    setSlug(urlSlug);
+  }
   const pick = (s) => {
     setSlug(s);
     const u = new URL(window.location.href);
     if (s) u.searchParams.set("program", s);
     else u.searchParams.delete("program");
-    history.replaceState(null, "", u);
+    history.replaceState(history.state, "", u);
   };
   return <RegisterForm key={slug ?? "pick"} slug={slug} onPick={pick} headingId="reg-page-h" />;
 }

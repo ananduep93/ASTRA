@@ -61,7 +61,7 @@ import ShapeArt from "./ShapeArt";
 import { slugOf, shown as showing } from "@/lib/route";
 import { programTitle } from "@/lib/programMeta";
 import { useLivePrograms } from "@/lib/livePrograms";
-import { openRegister } from "@/lib/registerSheet";
+import { openRegisterPage } from "@/lib/registerRoute";
 
 if (typeof window !== "undefined") gsap.registerPlugin(SplitText);
 
@@ -792,12 +792,19 @@ export default function ProgramDetail({ basePath = null, title = null }) {
               ))}
             </dl>
             {livePrograms.find((p) => p.id === shown.id)?.open ? (
-              <button type="button" className="detail-register" data-live="true" onClick={() => openRegister(shown.id)}>
-                {COPY.register}
+              <button type="button" className="detail-register" data-live="true" onClick={(e) => openRegisterPage(shown.id, e.currentTarget)}>
+                <span className="detail-register-k">{COPY.register}</span>
+                <span className="detail-register-go" aria-hidden="true">
+                  <span className="detail-register-arrow">→</span>
+                </span>
               </button>
             ) : (
               <button type="button" className="detail-register" disabled aria-disabled="true">
-                {COPY.register} <span>{COPY.registerSoon}</span>
+                <span className="detail-register-k">{COPY.register}</span>
+                <span className="detail-register-soon">
+                  <span className="detail-register-dot" aria-hidden="true" />
+                  {COPY.registerSoon}
+                </span>
               </button>
             )}
           </div>

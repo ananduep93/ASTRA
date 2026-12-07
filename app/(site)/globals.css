@@ -178,9 +178,9 @@ html[data-world="live"] .hero-title-wrap {
   visibility: hidden;
 }
 /* The home page's intro chrome stays mounted for the page load (components/Route/HomeChrome.jsx): never off home. */
-:root[data-page="programs"] .enter-gate,
-:root[data-page="programs"] .scroll-cue,
-:root[data-page="programs"] .intro-poster {
+:root:is([data-page="programs"], [data-page="register"]) .enter-gate,
+:root:is([data-page="programs"], [data-page="register"]) .scroll-cue,
+:root:is([data-page="programs"], [data-page="register"]) .intro-poster {
   display: none;
 }
 /* Static page with JavaScript: the transmission line rides the sheet (bottom of the screen). */
@@ -982,26 +982,38 @@ button.squad-row:focus-visible .squad-name {
 }
 
 /* ------------------------------------------------------------ enter gate */
-/* "Enter ASTRA" (components/Story/EnterGate.jsx): a pill under the emblem while the intro holds.
-   The fill wipes in on hover (clip-path), the arrow nudges, a soft ring breathes while it waits. */
+/* "Enter ASTRA" (components/Story/EnterGate.jsx): a squared mission "launch" control under the
+   emblem while the intro holds: a faint frame with bright accent corner marks, the word in the
+   display face, the arrow in its own cell behind a hairline, and a light that runs along the
+   bottom edge while it waits. Hover (unchanged): the fill wipes in (clip-path), the arrow nudges. */
 .enter-gate {
   position: fixed;
   bottom: calc(var(--hud-edge-b) + 40px);
   left: 50%;
   z-index: 12; /* outside #page-wrapper: above the page content (10), under the menu (55) */
   display: inline-flex;
-  min-height: 52px;
-  align-items: center;
-  gap: 0.85rem;
-  padding: 0 1.6rem 0 1.85rem;
-  border: 1px solid color-mix(in srgb, var(--astra-accent) 70%, transparent);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--astra-black) 60%, transparent);
+  min-height: 54px;
+  align-items: stretch;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--astra-white) 18%, transparent);
+  border-radius: 2px;
+  background:
+    /* corner marks: two short strokes per corner, painted once */
+    linear-gradient(var(--astra-accent), var(--astra-accent)) top left / 12px 2px,
+    linear-gradient(var(--astra-accent), var(--astra-accent)) top left / 2px 12px,
+    linear-gradient(var(--astra-accent), var(--astra-accent)) top right / 12px 2px,
+    linear-gradient(var(--astra-accent), var(--astra-accent)) top right / 2px 12px,
+    linear-gradient(var(--astra-accent), var(--astra-accent)) bottom left / 12px 2px,
+    linear-gradient(var(--astra-accent), var(--astra-accent)) bottom left / 2px 12px,
+    linear-gradient(var(--astra-accent), var(--astra-accent)) bottom right / 12px 2px,
+    linear-gradient(var(--astra-accent), var(--astra-accent)) bottom right / 2px 12px,
+    color-mix(in srgb, var(--astra-black) 70%, transparent);
+  background-repeat: no-repeat;
   color: var(--astra-white);
-  font-family: var(--astra-font-body);
-  font-size: 0.875rem;
+  font-family: var(--astra-font-display);
+  font-size: 1rem;
   font-weight: 600;
-  letter-spacing: 0.2em;
+  letter-spacing: 0.3em;
   text-transform: uppercase;
   white-space: nowrap;
   width: max-content;
@@ -1020,42 +1032,61 @@ button.squad-row:focus-visible .squad-name {
   inset: 0;
   z-index: -1;
   background: var(--astra-accent);
-  clip-path: inset(0 100% 0 0 round 999px);
+  clip-path: inset(0 100% 0 0);
   transition: clip-path var(--astra-dur-base) var(--astra-ease-out);
 }
 .enter-gate-text {
-  display: inline-block;
+  display: inline-block; /* not flex: the split words keep the space between them */
+  align-self: center;
+  padding: 0 1.4rem 0 calc(1.6rem + 0.3em); /* the extra 0.3em balances the trailing letter-spacing */
   transition: color var(--astra-dur-fast) var(--astra-ease-out);
 }
-.enter-gate-arrow {
-  display: inline-block;
-  transition: transform var(--astra-dur-base) var(--astra-ease-out);
+.enter-gate-word + .enter-gate-word {
+  margin-left: 0.5em; /* the split drops the space's width between ENTER and ASTRA */
 }
-/* The breathing ring while it waits (its own layer: transform + opacity only). */
+.enter-gate-arrow {
+  display: inline-grid;
+  width: 54px;
+  place-items: center;
+  border-left: 1px solid color-mix(in srgb, var(--astra-white) 18%, transparent);
+  font-family: var(--astra-font-body);
+  letter-spacing: 0;
+  transition:
+    transform var(--astra-dur-base) var(--astra-ease-out),
+    color var(--astra-dur-fast) var(--astra-ease-out);
+}
+/* The light along the bottom edge while it waits (its own layer: transform + opacity only). */
 .enter-gate::after {
   position: absolute;
-  inset: -1px;
-  border: 1px solid var(--astra-accent);
-  border-radius: inherit;
+  bottom: 0;
+  left: 0;
+  width: 45%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--astra-accent), transparent);
   content: "";
   opacity: 0;
   pointer-events: none;
-  animation: astra-enter-ring 2.4s var(--astra-ease-out) 1s infinite;
+  transform: translateX(-100%);
+  animation: astra-enter-scan 2.8s var(--astra-ease-inOut) 1s infinite;
 }
-@keyframes astra-enter-ring {
+@keyframes astra-enter-scan {
   0% {
-    opacity: 0.7;
-    transform: scale(1);
+    opacity: 0;
+    transform: translateX(-100%);
   }
-  70%,
+  15%,
+  70% {
+    opacity: 1;
+  }
+  85%,
   100% {
     opacity: 0;
-    transform: scale(1.25, 1.6);
+    transform: translateX(222%);
   }
 }
 @media (hover: hover) {
   .enter-gate:hover .enter-gate-fill {
-    clip-path: inset(0 0 0 0 round 999px);
+    clip-path: inset(0 0 0 0);
   }
   .enter-gate:hover .enter-gate-text,
   .enter-gate:hover .enter-gate-arrow {
@@ -1070,7 +1101,7 @@ button.squad-row:focus-visible .squad-name {
   outline-offset: 4px;
 }
 .enter-gate[data-pressed] .enter-gate-fill {
-  clip-path: inset(0 0 0 0 round 999px);
+  clip-path: inset(0 0 0 0);
 }
 .enter-gate[data-pressed] .enter-gate-text,
 .enter-gate[data-pressed] .enter-gate-arrow {
@@ -1078,6 +1109,11 @@ button.squad-row:focus-visible .squad-name {
 }
 .enter-gate[data-pressed]::after {
   animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .enter-gate::after {
+    animation: none;
+  }
 }
 /* The scroll cue (components/Story/ScrollCue.jsx): at the bottom centre, once the intro lock lifts.
    A word and a thin line with a light running down it. Opacity in/out from GSAP; no bounce. */
@@ -2446,30 +2482,107 @@ button.squad-row:focus-visible .squad-name {
   line-height: 1.45;
   white-space: pre-line;
 }
+/* The Register button: a mission "launch" bar. Open: a solid accent bar (black type, 10.96:1) with
+   an arrow cell behind a hairline; it presses in, the arrow slides on hover. Not open yet: a dark
+   bar with an accent edge on the left and a slowly breathing status dot, "Opens soon". */
 .detail-register {
+  position: relative;
   display: flex;
-  min-height: 48px;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--astra-space-sm);
-  padding: 0.6rem 1rem;
-  border: 1px dashed var(--astra-accent); /* accent outline; dashed = not open yet */
+  min-height: 52px;
+  align-items: stretch;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--astra-white) 16%, transparent);
+  border-left: 3px solid var(--astra-accent);
   border-radius: 2px;
-  background: transparent;
+  background: color-mix(in srgb, var(--astra-panel) 85%, transparent);
   color: var(--astra-white); /* full white: the disabled label stays readable */
   font: inherit;
   font-weight: 600;
   text-transform: uppercase;
   cursor: not-allowed;
+  overflow: hidden;
 }
-/* Open (all three switches on, see lib/livePrograms.js): a real button that opens the form. */
+.detail-register-k {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  padding: 0 1rem;
+  font-family: var(--astra-font-display);
+  font-size: 1.15rem;
+  letter-spacing: 0.12em;
+}
+.detail-register-soon {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0 1rem;
+  font-size: 0.8125rem;
+  letter-spacing: 0.08em;
+}
+.detail-register-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--astra-accent);
+  box-shadow: 0 0 10px var(--astra-accent);
+  animation: astra-reg-dot 2.4s var(--astra-ease-inOut) infinite;
+}
+@keyframes astra-reg-dot {
+  50% {
+    opacity: 0.3;
+  }
+}
+/* Open (all three switches on, see lib/livePrograms.js): a real button that opens /register. */
 .detail-register[data-live="true"] {
-  border-style: solid;
+  border: 0;
+  background: var(--astra-accent);
+  color: var(--astra-black);
+  overflow: visible;
   cursor: pointer;
+  transition: transform var(--astra-dur-fast) var(--astra-ease-out);
 }
-.detail-register span {
-  font-size: 0.875rem;
-  letter-spacing: 0.06em;
+/* The hover glow: a pre-drawn shadow that fades in (opacity only). */
+.detail-register[data-live="true"]::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: 0 0 28px -4px color-mix(in srgb, var(--astra-accent) 70%, transparent);
+  content: "";
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--astra-dur-base) var(--astra-ease-out);
+}
+.detail-register-go {
+  display: grid;
+  width: 52px;
+  place-items: center;
+  border-left: 1px solid color-mix(in srgb, var(--astra-black) 30%, transparent);
+  overflow: hidden;
+}
+.detail-register-arrow {
+  font-size: 1.25rem;
+  line-height: 1;
+  transition: transform var(--astra-dur-base) var(--astra-ease-expo);
+}
+@media (hover: hover) {
+  .detail-register[data-live="true"]:hover::after {
+    opacity: 1;
+  }
+  .detail-register[data-live="true"]:hover .detail-register-arrow {
+    transform: translateX(5px);
+  }
+}
+.detail-register[data-live="true"]:active {
+  transform: scale(0.985);
+}
+.detail-register:focus-visible {
+  outline: 2px solid var(--astra-white);
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .detail-register-dot {
+    animation: none;
+  }
 }
 .detail-nav {
   display: flex;

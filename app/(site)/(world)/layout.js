@@ -6,7 +6,7 @@ import SceneLoader from "@/components/World/SceneLoader";
 import SectionBackdrop from "@/components/World/SectionBackdrop";
 import PerfOverlay from "@/components/Debug/PerfOverlay";
 import Menu from "@/components/Menu/Menu";
-import RegisterSheet from "@/components/Register/RegisterSheet";
+import RegisterCover from "@/components/Register/RegisterCover";
 import HomeChrome from "@/components/Route/HomeChrome";
 import RouteSync from "@/components/Route/RouteSync";
 
@@ -17,8 +17,8 @@ export default function WorldLayout({ children }) {
           which goes inert under the menu. Also the emblem's first paint, the scroll cue and the hero gate. */}
       <HomeChrome />
       <Menu />
-      {/* The registration sheet (portal into <body>, nothing rendered until a Register button opens it). */}
-      <RegisterSheet />
+      {/* The cover of the registration page transition (portal into <body>, hidden until a Register button is pressed). */}
+      <RegisterCover />
       {/*
         #page-wrapper: the whole page as one sheet (the 3D canvas, the content, the cards view
         and the program detail). The menu tilts it away to reveal itself behind it

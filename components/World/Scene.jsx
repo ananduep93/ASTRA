@@ -42,6 +42,7 @@ import { detailState, detailUi } from "@/lib/detail";
 import { indexState } from "@/lib/missionIndex";
 import { perfStats } from "@/lib/perf";
 import { menuUi, footerUi } from "@/lib/siteUi";
+import { routeState } from "@/lib/route";
 import HeroParticles from "./HeroParticles";
 import IntroLayer from "./IntroLayer";
 import ProgramField from "./ProgramField";
@@ -67,6 +68,7 @@ function TickerDriver() {
       if (document.hidden) return; // pause rendering when the tab is hidden
       if (menuUi.paused) return; // the menu is open: the page (and its last frame) is tilted away
       if (footerUi.top <= 0) return; // the opaque footer covers the whole screen: nothing of the scene shows
+      if (routeState.page === "register") return; // the registration page covers the whole screen
       advance(time);
     };
     gsap.ticker.add(tick);

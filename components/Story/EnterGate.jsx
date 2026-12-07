@@ -25,7 +25,7 @@ export default function EnterGate() {
   useEffect(() => {
     const el = btn.current;
     const label = el.querySelector(".enter-gate-text");
-    const split = SplitText.create(label, { type: "chars", mask: "chars" });
+    const split = SplitText.create(label, { type: "words,chars", mask: "chars", wordsClass: "enter-gate-word" });
     gsap.set(split.chars, { yPercent: 110 });
     let state = "hidden"; // hidden -> shown -> gone
     let since = 0;

@@ -59,91 +59,161 @@
   background: transparent;
 }
 
-/* ------------------------------------------------------------ sheet */
-.reg-sheet-root {
+/* ------------------------------------------------------------ full-screen page (/register) */
+/* components/Register/RegisterScreen.jsx: a fixed screen with its own scroll, above the nav and the
+   program detail. Everything else is hidden while it shows (also from Tab and screen readers). */
+.reg-screen {
   position: fixed;
-  z-index: 200; /* above the program detail (portal) and the nav */
+  z-index: 205;
   inset: 0;
-}
-.reg-sheet-dim {
-  position: absolute;
-  inset: 0;
-  background: color-mix(in srgb, var(--astra-black) 70%, transparent);
-  opacity: 0;
-  transition: opacity var(--astra-dur-base) var(--astra-ease-out);
-}
-.reg-sheet {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  max-height: 92svh;
+  overflow-x: clip;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: var(--astra-space-sm) var(--astra-space-gutter) calc(var(--astra-space-lg) + env(safe-area-inset-bottom));
-  border-top: 2px solid var(--astra-accent);
-  border-radius: 14px 14px 0 0;
-  background: var(--astra-panel);
+  background:
+    radial-gradient(120% 60% at 50% -10%, color-mix(in srgb, var(--astra-accent) 9%, transparent), transparent 70%),
+    var(--astra-black);
   color: var(--astra-white);
-  transform: translateY(100%);
-  transition: transform var(--astra-dur-base) var(--astra-ease-expo);
+  -webkit-overflow-scrolling: touch;
 }
-.reg-sheet-root[data-shown] .reg-sheet-dim {
-  opacity: 1;
+:root:not([data-page="register"]) .reg-screen {
+  display: none; /* the page behind is back (Next may keep this page mounted, hidden) */
 }
-.reg-sheet-root[data-shown] .reg-sheet {
-  transform: none;
+:root[data-page="register"].reg-open body > :not(.reg-screen, .reg-cover) {
+  visibility: hidden;
 }
-.reg-sheet-top {
+.reg-screen-bar {
   position: sticky;
-  z-index: 1;
-  top: calc(-1 * var(--astra-space-sm));
+  z-index: 2;
+  top: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin: calc(-1 * var(--astra-space-sm)) calc(-1 * var(--astra-space-gutter)) 0;
-  padding: var(--astra-space-xs) var(--astra-space-gutter);
-  background: var(--astra-panel);
+  gap: var(--astra-space-sm);
+  padding: max(env(safe-area-inset-top), 0.75rem) var(--astra-space-gutter) 0.75rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--astra-white) 10%, transparent);
+  background: color-mix(in srgb, var(--astra-black) 94%, transparent);
 }
-.reg-sheet-close {
-  display: grid;
-  width: 44px;
-  height: 44px;
-  place-items: center;
-  border: 1px solid color-mix(in srgb, var(--astra-white) 35%, transparent);
-  border-radius: 50%;
-  background: none;
+.reg-screen-mark {
+  font-family: var(--astra-font-display);
+  font-size: var(--astra-text-small);
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+.reg-screen-close {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0 0.95rem 0 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--astra-white) 28%, transparent);
+  border-radius: 999px;
   color: var(--astra-white);
-  font-size: 1.5rem;
-  line-height: 1;
-  cursor: pointer;
+  font-size: var(--astra-text-small);
+  letter-spacing: 0.14em;
+  text-decoration: none;
+  text-transform: uppercase;
+  transition: border-color var(--astra-dur-fast) var(--astra-ease-out);
 }
-.reg-sheet-close:focus-visible {
+.reg-screen-close-x {
+  position: relative;
+  width: 14px;
+  height: 14px;
+  transition: transform var(--astra-dur-base) var(--astra-ease-expo);
+}
+.reg-screen-close-x::before,
+.reg-screen-close-x::after {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 100%;
+  height: 1.5px;
+  background: currentColor;
+  content: "";
+  transform: rotate(45deg);
+}
+.reg-screen-close-x::after {
+  transform: rotate(-45deg);
+}
+.reg-screen-close:hover {
+  border-color: var(--astra-accent);
+}
+.reg-screen-close:hover .reg-screen-close-x {
+  transform: rotate(90deg);
+}
+.reg-screen-close:focus-visible {
   outline: 2px solid var(--astra-accent);
-  outline-offset: 2px;
+  outline-offset: 3px;
 }
-@media (min-width: 768px) {
-  .reg-sheet {
-    top: 0;
-    left: auto;
-    width: min(34rem, 100%);
-    max-height: none;
-    padding-top: var(--astra-space-sm);
-    border-top: 0;
-    border-left: 2px solid var(--astra-accent);
-    border-radius: 0;
-    transform: translateX(100%);
-  }
+.reg-screen .reg-page {
+  min-height: auto;
+  padding-top: var(--astra-space-md);
+  background: none;
 }
-@media (prefers-reduced-motion: reduce) {
-  .reg-sheet {
-    opacity: 0;
-    transform: none;
-    transition: opacity var(--astra-dur-fast) linear;
-  }
-  .reg-sheet-root[data-shown] .reg-sheet {
-    opacity: 1;
-  }
+.reg-screen .reg-head .reg-eyebrow {
+  margin-top: 0;
+}
+.reg-title:focus {
+  outline: none;
+}
+
+/* ------------------------------------------------------------ the transition cover */
+/* lib/registerRoute.js: grows out of the pressed button (clip-path), then slides up off the page. */
+.reg-cover {
+  position: fixed;
+  z-index: 210;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(90% 55% at 50% 55%, color-mix(in srgb, var(--astra-accent) 12%, transparent), transparent 70%),
+    var(--astra-black);
+  color: var(--astra-white);
+  pointer-events: none;
+  visibility: hidden;
+  will-change: transform, clip-path;
+}
+.reg-cover[data-on] {
+  pointer-events: auto; /* nothing underneath can be pressed while it is up */
+}
+.reg-cover::before,
+.reg-cover::after {
+  position: absolute;
+  right: 0;
+  left: 0;
+  height: 2px;
+  background: var(--astra-accent);
+  box-shadow: 0 0 24px color-mix(in srgb, var(--astra-accent) 60%, transparent);
+  content: "";
+}
+.reg-cover::before {
+  top: 0;
+}
+.reg-cover::after {
+  bottom: 0;
+}
+.reg-cover-in {
+  display: grid;
+  max-width: min(90vw, 40rem);
+  gap: 0.75rem;
+  justify-items: center;
+  padding-inline: var(--astra-space-gutter);
+  text-align: center;
+}
+.reg-cover-eyebrow {
+  color: var(--astra-accent);
+  font-size: var(--astra-text-small);
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+.reg-cover-name {
+  font-family: var(--astra-font-display);
+  font-size: clamp(2rem, 7vw, 4.5rem);
+  line-height: var(--astra-lh-display);
+  text-transform: uppercase;
+}
+.reg-cover-name:empty {
+  display: none;
 }
 
 /* ------------------------------------------------------------ flow */
