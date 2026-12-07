@@ -23,6 +23,7 @@ import { hero, scrollSmoothing, journey, heroExit as HX } from "@/lib/motion";
 import { scrollState, rangeLinear, rangeSmooth, snapSmooth } from "@/lib/scrollStore";
 import { waitForFont, sampleWords, fillTargets, seededRandom } from "@/lib/textTargets";
 import { worldUniforms, bgMaskGLSL, heroStatus } from "./worldUniforms";
+import { pointerUniforms, pointerGLSL } from "./pointerField";
 import { heroProgress, toVh } from "@/lib/journey";
 import { storyStatus } from "@/lib/storyStatus";
 import { emblemIntro as EI } from "@/lib/motion";
@@ -259,6 +260,7 @@ const vertexShader = /* glsl */ `
   uniform float uEmblemHalfH; // half the emblem box height / screen height (IntroLayer's box)
   uniform float uEmblemAspect;
   uniform vec2 uResolution;
+  ${pointerGLSL}
   // Phase C, hero -> index (lib/heroExit.js): the page sheet's pose (rotate uSheetA about uSheetO,
   // scale uSheetK, then move uSheetT: world units on the letter plane), its opacity, and the flight.
   uniform float uExit;        // the transition's progress p
@@ -381,6 +383,9 @@ const vertexShader = /* glsl */ `
     gl_PointSize = clamp(px, 1.0, uMaxPx);
     vSize = gl_PointSize;
     gl_Position = projectionMatrix * mvPosition;
+    // Lean away from the mouse / ripple on a click, once off the emblem (on it, a moved dot would
+    // uncover the crisp emblem image underneath).
+    gl_Position.xy += pointerShift(gl_Position) * (1.0 - onEmblem);
     vHard = onEmblem;
     // The image layer adds a soft glow over the emblem (IntroLayer, same formula and box). An opaque dot
     // hides it, so the dot carries it while it is still on the emblem: same tint as the image at the swap.
@@ -450,6 +455,7 @@ export default function HeroParticles({ count, detailCount = count }) {
         fragmentShader,
         uniforms: {
           ...worldUniforms, // shared objects: inversion + resolution
+          ...pointerUniforms, // shared objects (components/World/pointerField.js)
           uTime: { value: 0 },
           uForm: { value: 0 },
           uShimmer: { value: 0 },

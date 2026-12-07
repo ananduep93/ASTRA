@@ -41,6 +41,7 @@ import { exitState } from "@/lib/heroExit";
 import { HALFTONE } from "@/lib/halftone";
 import { qualityLive } from "@/lib/quality";
 import { worldUniforms, bgMaskGLSL } from "./worldUniforms";
+import { pointerUniforms, pointerGLSL } from "./pointerField";
 
 const F = journey.field;
 const HALF_FOV = THREE.MathUtils.degToRad(hero.camera.fov / 2);
@@ -255,6 +256,8 @@ const vertexShader = /* glsl */ `
   uniform vec2 uCenter;
   uniform float uTurb;        // switch: turbulence amplitude (world units)
   uniform float uTurbStart;   // turbulence already there when this morph began (an interrupted switch)
+  uniform vec2 uResolution;
+  ${pointerGLSL}
 
   varying float vAlpha;
   varying float vAccent;
@@ -334,6 +337,7 @@ const vertexShader = /* glsl */ `
     gl_PointSize = clamp(uSize * (1.0 + boost * 0.8) * uScale / max(dist, 0.001), 1.0, uMaxPx);
     vSize = gl_PointSize; // device px: the fragment shader keeps the edge exactly one device pixel wide
     gl_Position = projectionMatrix * mvPosition;
+    gl_Position.xy += pointerShift(gl_Position); // lean away from the mouse, ripple on a click
     vAlpha = uAlpha * smoothstep(0.3, 2.0, dist) * mix(0.9, 1.0, boost);
     vAccent = step(fract(aSeed * 91.71), uAccentShare);
     vBoost = boost;
@@ -471,6 +475,7 @@ export default function ProgramField({ count, detailCount = count }) {
         fragmentShader,
         uniforms: {
           ...worldUniforms,
+          ...pointerUniforms, // shared objects (components/World/pointerField.js)
           uMorph: { value: 0 },
           uTime: { value: 0 },
           uAlpha: { value: 0 },

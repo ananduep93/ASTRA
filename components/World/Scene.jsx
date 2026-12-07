@@ -46,6 +46,7 @@ import HeroParticles from "./HeroParticles";
 import IntroLayer from "./IntroLayer";
 import ProgramField from "./ProgramField";
 import { worldUniforms, bgMaskGLSL, heroStatus } from "./worldUniforms";
+import { updatePointer } from "./pointerField";
 
 const BLACK = new THREE.Color(colors.black);
 const WHITE = new THREE.Color(colors.white);
@@ -80,7 +81,8 @@ function WorldRig() {
   const dir = useMemo(() => new THREE.Vector3(), []);
   const ahead = useMemo(() => new THREE.Vector3(0, 0, -1), []);
   const viewKey = useRef("1");
-  useFrame((state) => {
+  useFrame((state, delta) => {
+    updatePointer(delta); // the dots' mouse push + click ripple (shared uniforms)
     // The finale receding under the footer: the same picture scaled about (50%, originY) of the
     // screen, as a camera view offset (no DOM transform on the full-screen canvas: cheaper on phones).
     const k = footerUi.scale;
