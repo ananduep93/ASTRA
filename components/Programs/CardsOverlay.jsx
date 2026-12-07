@@ -23,6 +23,7 @@ import { detailUi } from "@/lib/detail";
 import { overlayUi, CARDS_EVENT, CARDS_HASH } from "@/lib/missionIndex";
 import { programs } from "@/data/programs";
 import Programs from "./Programs";
+import { shown } from "@/lib/route";
 
 const IDS = programs.map((p) => p.id);
 const programHash = () => {
@@ -32,7 +33,7 @@ const programHash = () => {
 
 /** Page behind: inert + Lenis stopped (native scroll locked when there is no Lenis). */
 function lockPage(on) {
-  const main = document.querySelector("main");
+  const main = shown("main");
   if (main) {
     main.inert = on;
     if (on) main.setAttribute("aria-hidden", "true");

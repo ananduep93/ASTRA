@@ -40,6 +40,8 @@ const nextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,
+  // app/global-not-found.js: a styled 404 for unmatched URLs (two root layouts, so no shared one).
+  experimental: { globalNotFound: true },
   turbopack: {
     rules: {
       "*.css": {

@@ -23,11 +23,14 @@ import { hero, scrollSmoothing, journey, heroExit as HX } from "@/lib/motion";
 import { scrollState, rangeLinear, rangeSmooth, snapSmooth } from "@/lib/scrollStore";
 import { waitForFont, sampleWords, fillTargets, seededRandom } from "@/lib/textTargets";
 import { worldUniforms, bgMaskGLSL, heroStatus } from "./worldUniforms";
+import { pointerUniforms, pointerGLSL } from "./pointerField";
 import { heroProgress, toVh } from "@/lib/journey";
 import { storyStatus } from "@/lib/storyStatus";
 import { emblemIntro as EI } from "@/lib/motion";
 import { detailUi } from "@/lib/detail";
 import { exitState } from "@/lib/heroExit";
+import { ROUTE_EVENT, allShown } from "@/lib/route";
+import { qualityLive } from "@/lib/quality";
 import { indexState } from "@/lib/missionIndex";
 import { indexShape } from "./ProgramField";
 import {
@@ -37,6 +40,7 @@ import {
   loadEmblemPoints,
   emblemHeightPx,
   emblemMeta,
+  gateClamp,
 } from "@/lib/intro";
 
 const WHITE = new THREE.Color(colors.white);
@@ -256,6 +260,7 @@ const vertexShader = /* glsl */ `
   uniform float uEmblemHalfH; // half the emblem box height / screen height (IntroLayer's box)
   uniform float uEmblemAspect;
   uniform vec2 uResolution;
+  ${pointerGLSL}
   // Phase C, hero -> index (lib/heroExit.js): the page sheet's pose (rotate uSheetA about uSheetO,
   // scale uSheetK, then move uSheetT: world units on the letter plane), its opacity, and the flight.
   uniform float uExit;        // the transition's progress p
@@ -272,6 +277,7 @@ const vertexShader = /* glsl */ `
   varying float vAlpha;
   varying float vShape;
   varying float vRed;
+  varying float vSize;
   varying float vHard;
   varying float vLevel;
   varying vec3 vGlow;
@@ -375,7 +381,11 @@ const vertexShader = /* glsl */ `
     float rDot = clamp(aEdge * uEdgeDepthPx * uEmblemScale + uEdgeOver, 0.75, rFull);
     px = mix(px, 2.0 * rDot, onEmblem) * (1.0 + 0.15 * pulse);
     gl_PointSize = clamp(px, 1.0, uMaxPx);
+    vSize = gl_PointSize;
     gl_Position = projectionMatrix * mvPosition;
+    // Lean away from the mouse / ripple on a click, once off the emblem (on it, a moved dot would
+    // uncover the crisp emblem image underneath).
+    gl_Position.xy += pointerShift(gl_Position) * (1.0 - onEmblem);
     vHard = onEmblem;
     // The image layer adds a soft glow over the emblem (IntroLayer, same formula and box). An opaque dot
     // hides it, so the dot carries it while it is still on the emblem: same tint as the image at the swap.
@@ -388,6 +398,9 @@ const vertexShader = /* glsl */ `
     float farFade = 1.0 - smoothstep(uFogNear, uFogFar, dist);  // fog: fade out, works on any background
     vAlpha = nearFade * farFade * twinkle * glow * uAlpha * exitA;
     vRed = step(0.5, aKind) * (1.0 - step(1.5, aKind));
+    // No background stars: the "star" dots are only seen while they are part of the emblem, and fade
+    // out as they leave it (the hero and the intro keep a clean dark background).
+    vAlpha *= mix(1.0, onEmblem, step(1.5, aKind));
   }
 `;
 
@@ -398,6 +411,7 @@ const fragmentShader = /* glsl */ `
   uniform float uRedMix;
   varying float vAlpha;
   varying float vRed;
+  varying float vSize;
   varying float vHard;
   varying float vLevel;
   varying vec3 vGlow;
@@ -409,7 +423,12 @@ const fragmentShader = /* glsl */ `
 
   void main() {
     float d = length(gl_PointCoord - 0.5);
-    float a = smoothstep(0.5, mix(0.12, uEmblemEdge, vHard), d) * vAlpha; // soft round dot (firmer on the emblem)
+    // Round dot with a ONE-device-pixel edge (crisp at any pixel ratio); on the emblem the tuned
+    // edge that matches the image at the swap; arriving at the index shape, the shape dots' disc.
+    float aa = 1.0 / max(vSize, 1.0);
+    float R = mix(0.5 - aa * 0.5, 0.26, vShape);
+    float crisp = 1.0 - smoothstep(R - aa, R, d);
+    float a = mix(crisp, smoothstep(0.5, uEmblemEdge, d), vHard) * vAlpha;
     if (a < 0.01) discard;
     // Always the opposite of the background right behind this dot.
     vec3 col = mix(uLight, uDark, bgWhite(gl_FragCoord.xy));
@@ -436,6 +455,7 @@ export default function HeroParticles({ count, detailCount = count }) {
         fragmentShader,
         uniforms: {
           ...worldUniforms, // shared objects: inversion + resolution
+          ...pointerUniforms, // shared objects (components/World/pointerField.js)
           uTime: { value: 0 },
           uForm: { value: 0 },
           uShimmer: { value: 0 },
@@ -526,8 +546,19 @@ export default function HeroParticles({ count, detailCount = count }) {
     };
 
     async function resample() {
-      const words = [...document.querySelectorAll("[data-hero-word]")];
-      if (!words.length) return;
+      const words = allShown("[data-hero-word]"); // not the hidden home page's copy (lib/route.js shown)
+      if (!words.length) {
+        // A page without the hero (/programs, loaded directly): the dots are just the background
+        // stars until home shows (astra:route below samples the letters then).
+        if (sampled || !points.current) return;
+        const geo = points.current.geometry;
+        fillScatter(geo.attributes.aScatter.array, window.innerWidth / window.innerHeight);
+        geo.attributes.aTarget.array.set(geo.attributes.aScatter.array);
+        geo.attributes.aScatter.needsUpdate = true;
+        geo.attributes.aTarget.needsUpdate = true;
+        if (intro.current.phase === "waiting") intro.current.phase = "sampled";
+        return;
+      }
       await waitForFont(words[0]);
       // Wait one ticker frame so the layout change above has been applied.
       await new Promise((resolve) => gsap.ticker.add(resolve, true));
@@ -575,10 +606,14 @@ export default function HeroParticles({ count, detailCount = count }) {
       timer = setTimeout(resample, hero.resampleDebounceMs);
     };
     window.addEventListener("resize", onResize);
+    // Back on home from /programs (lib/route.js): its letters are on the page again.
+    const onRoute = (e) => e.detail?.page === "home" && resample();
+    window.addEventListener(ROUTE_EVENT, onRoute);
     return () => {
       cancelled = true;
       clearTimeout(timer);
       window.removeEventListener("resize", onResize);
+      window.removeEventListener(ROUTE_EVENT, onRoute);
       delete html.dataset.world;
     };
   }, [count]);
@@ -666,7 +701,8 @@ export default function HeroParticles({ count, detailCount = count }) {
           introStatus.t = Math.max(0, introStatus.seek);
           introStatus.seek = null;
         } else if (!introStatus.paused && !introStatus.frozen) {
-          introStatus.t += Math.min(delta, scrollSmoothing.maxDelta); // a long frame or a hidden tab never jumps ahead
+          // A long frame or a hidden tab never jumps ahead; the ENTER hold stops the clock (lib/intro.js).
+          introStatus.t = gateClamp(introStatus.t + Math.min(delta, scrollSmoothing.maxDelta));
         }
         fr = introFrame(introStatus.t, introStatus.variant);
         if (fr.done && !introStatus.paused) {
@@ -735,7 +771,7 @@ export default function HeroParticles({ count, detailCount = count }) {
     /* ---- phase C: hero -> index (lib/heroExit.js) ---- */
     const ex = exitState;
     const xr = exitRef.current;
-    const nDetail = Math.min(count, detailCount);
+    const nDetail = Math.min(count, detailCount, qualityLive.detail ?? Infinity);
     const shapeKey = () => {
       const r = indexState.rect;
       if (!r || !xr.version) return null;

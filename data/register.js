@@ -6,6 +6,7 @@ export const registerCopy = {
   eyebrow: "Mission enrolment",
   title: "Register",
   close: "Close registration",
+  closeShort: "Close",
   back: "Back",
   next: "Continue",
   home: "Back to ASTRA 2027",

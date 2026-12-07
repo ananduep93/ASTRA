@@ -7,7 +7,7 @@
  * so its off-white top edge rising is the black -> white wipe (pure scroll,
  * no tween, no grey: #FAFAFA straight over the black). The finale's story ends
  * exactly where this edge enters the screen (lib/journey.js setFinaleEnd, `c`),
- * so the logo is fully formed under it. The nav switches to dark-on-light as the
+ * so the wordmark is fully formed under it. The nav switches to dark-on-light as the
  * edge passes it (lib/siteUi.js footerUi / chromeTone).
  *
  * THE ENTRANCE (phase G, docs/FOOTER.md), all from one per-frame read of the
@@ -39,6 +39,7 @@ import { scrollState, getLenis, startTrip } from "@/lib/scrollStore";
 import { stateReveal, isJump } from "@/lib/reveal";
 import { footerUi, menuUi } from "@/lib/siteUi";
 import RegisterPill from "@/components/Nav/RegisterPill";
+import { routeHeld } from "@/lib/route";
 
 const CONTACTS = filled(site.contacts, "value");
 const SOCIALS = filled(site.socials);
@@ -154,9 +155,14 @@ export default function Footer() {
 
       // Where the finale ends (the footer's top at the bottom of the screen = st.start), and the
       // footer's top on the page, both measured at refresh only: per frame it is pure arithmetic.
+      // A section placed between the finale and the footer (data-finale-end, e.g. "Last year at
+      // ASTRA") ends the finale instead: its top edge is where the wordmark must be formed.
       let docTop = 0;
+      const endEl = document.querySelector("[data-finale-end]");
+      const endSt = endEl && ScrollTrigger.create({ trigger: endEl, start: "top bottom" });
       const measure = (self) => {
-        setFinaleEnd(self.start);
+        if (!el.getClientRects().length || routeHeld()) return; // hidden / held by a page transition: not a real measure
+        setFinaleEnd(endSt ? endSt.start : self.start);
         docTop = self.start + window.innerHeight;
       };
       const st = ScrollTrigger.create({
@@ -258,6 +264,7 @@ export default function Footer() {
         window.removeEventListener("resize", onResize);
         recede.off();
         st.kill();
+        endSt?.kill();
         footerUi.top = Infinity;
       };
     },

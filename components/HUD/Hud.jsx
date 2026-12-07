@@ -49,7 +49,8 @@ function statusAt(s) {
   if (finaleProgress(s) > 0) return finaleProgress(s) >= FIN.merge[1] ? hudStatus.online : hudStatus.inbound;
   if (part === "programs") return hudStatus.programs;
   const t = storyStatus.transmission;
-  return t === "waiting" || t === "typing" ? hudStatus.searching : hudStatus.detected;
+  // Until the logo has arrived in the corner the HUD reads "searching", then nothing more.
+  return t === "waiting" || t === "gather" ? hudStatus.searching : "";
 }
 
 export default function Hud() {
@@ -82,8 +83,8 @@ export default function Hud() {
 
     const tick = () => {
       const t = storyStatus.transmission;
-      if (!shown && t !== "waiting" && t !== "typing") {
-        shown = true; // the frame appears as the comet launches (or at once when skipped)
+      if (!shown && t !== "waiting") {
+        shown = true; // the frame appears as the dots start gathering (or at once when skipped)
         gsap.to(el, { opacity: 1, duration: duration.base, ease: ease.out });
       }
       if (!markShown && (t === "done" || t === "skipped")) {

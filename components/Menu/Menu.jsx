@@ -62,12 +62,20 @@ import { overlayUi, setCards, CARDS_HASH, indexState } from "@/lib/missionIndex"
 import { chromeTone, jumpTo, endIntro, footerUi, menuUi } from "@/lib/siteUi";
 import RegisterPill from "@/components/Nav/RegisterPill";
 import { perfBegin, perfEnd, perfStep, perfPlay } from "@/lib/menuPerf";
+import { routeState, onHome, ROUTE_EVENT, CAT_EVENT, shown } from "@/lib/route";
+
+/** A category row: /programs filtered to it (on /programs itself the filter just changes). */
+function goToCategory(squad) {
+  const href = `/programs?cat=${squad.toLowerCase()}`;
+  if (!onHome()) window.dispatchEvent(new CustomEvent(CAT_EVENT, { detail: { cat: squad } }));
+  else routeState.navigate?.(href);
+}
 
 const pad = (n) => String(n).padStart(2, "0");
 const isLive = () => document.documentElement.dataset.world === "live";
 
 /** Menu entries. `go`: where it travels in the live story ({ y: page px, scene: progress }). */
-const FINALE_AT = HERO_END + 0.9 * FIN.vh; // the logo formed, the call to action up
+const FINALE_AT = HERO_END + 0.9 * FIN.vh; // the wordmark formed, the call to action up
 const ITEMS = [
   { id: "home", label: copy.home, href: "#top", jump: true },
   // Programs: the cards overlay (the rails view), not a place in the scroll.
@@ -77,14 +85,14 @@ const ITEMS = [
     label: copy.finale,
     href: "#finale-title",
     go: () => ({ y: scrollAtStory(FINALE_AT), scene: toProgress(FINALE_AT) }),
-    el: () => document.querySelector(".finale"),
+    el: () => shown(".finale"),
   },
 ];
 
-/** The squad index: each row jumps to its squad's first program in the mission index. */
+/** The category index: each row opens /programs filtered to that category. */
 const SQUAD_ROWS = SQUADS.map((squad, i) => {
   const list = programsBySquad(squad);
-  return { squad, num: pad(i + 1), first: list[0]?.id, count: list.length };
+  return { squad, num: pad(i + 1), count: list.length };
 });
 const SOCIALS = filled(site.socials);
 
@@ -115,13 +123,19 @@ function gutter(on) {
 
 /** Which item is "where you are" right now. */
 function currentItem() {
-  if (overlayUi.open) return "programs";
+  if (overlayUi.open || !onHome()) return "programs";
   if (footerUi.top < window.innerHeight) return "finale";
   return partAt(toVh(scrollState.smooth)) === "finale" ? "finale" : "home";
 }
 
 /** Scroll to an item through the story (live) or to its section (static). */
 function travelTo(item) {
+  // From /programs: back to the story first, then the trip (the menu's ROUTE_EVENT listener).
+  if (!onHome()) {
+    routeState.after = item.id;
+    routeState.navigate?.("/");
+    return;
+  }
   const live = isLive();
   const el = item.el();
   const goal = live ? item.go() : null;
@@ -149,20 +163,6 @@ function jumpHome() {
   snapHero(); // the hero sheet back in place (lib/heroExit.js), page at the top
   jumpTo(0, 0);
   storyStatus.replayHero = true;
-}
-
-/** A squad row: jump to that squad's first program in the mission index. */
-function jumpToSquad(id) {
-  const y = indexState.scrollFor?.(id);
-  if (y == null || !isLive()) {
-    // Static page: the row is a plain list item.
-    const row = document.querySelector(`.index-row[data-id="${id}"]`);
-    if (row) window.scrollTo(0, row.getBoundingClientRect().top + window.scrollY - window.innerHeight * 0.3);
-    return;
-  }
-  endIntro(); // the opening never plays on behind the index
-  snapIndex();
-  jumpTo(y, toProgress(HERO_END));
 }
 
 /* ------------------------------------------------------------ the sheet */
@@ -215,15 +215,19 @@ function lockScroll(on) {
 
 /** The page behind: not clickable, not focusable (kept while the cards view is open). */
 function setInert(on) {
-  const main = document.querySelector("main");
+  const main = shown("main");
   if (main) main.inert = on || overlayUi.open;
 }
 
 /** Jump for a menu choice (Home or a squad row). With the cards view open, after its history step. */
 function jumpFor(choice) {
   const run = () => {
-    if (choice.squad) jumpToSquad(choice.squad);
-    else jumpHome();
+    if (choice.squad) goToCategory(choice.squad);
+    else if (!onHome()) {
+      // From /programs: the story from its start (the hero forms again).
+      routeState.navigate?.("/");
+      storyStatus.replayHero = true;
+    } else jumpHome();
     syncSheet();
   };
   if (!overlayUi.open) return run();
@@ -248,6 +252,22 @@ export default function Menu() {
   const layer = useRef(null);
   const pending = useRef(null); // { item } or { squad id } chosen in the menu
   const ctl = useRef(null); // the controller (timelines + state), built once on mount
+
+  // Arrived on home from /programs with a place to go (the Finale item): travel once it has laid out.
+  useEffect(() => {
+    let timer = 0;
+    const onRoute = (e) => {
+      if (e.detail?.page !== "home" || !routeState.after) return;
+      const item = ITEMS.find((it) => it.id === routeState.after);
+      routeState.after = null;
+      if (item) timer = setTimeout(() => travelTo(item), 450);
+    };
+    window.addEventListener(ROUTE_EVENT, onRoute);
+    return () => {
+      window.removeEventListener(ROUTE_EVENT, onRoute);
+      clearTimeout(timer);
+    };
+  }, []);
 
   // Button + pill tone follow the background (black page / white flash / white footer).
   useEffect(() => {
@@ -332,7 +352,7 @@ export default function Menu() {
       const jumped = !!(item?.jump || choice?.squad);
       if (item?.cards) {
         lockScroll(false);
-        setCards(true);
+        if (onHome()) setCards(true); // on /programs, "Programs" is where you already are
       } else {
         if (item && !jumped && overlayUi.open) setCards(false); // leaving the cards for a place in the story
         lockScroll(false);
@@ -539,7 +559,7 @@ export default function Menu() {
           <div className="menu-squads menu-detail">
             <p className="menu-kicker">{menuCopy.squads}</p>
             <ul className="squad-index">
-              {SQUAD_ROWS.map(({ squad, num, first, count }) => (
+              {SQUAD_ROWS.map(({ squad, num, count }) => (
                 <li key={squad}>
                   <button
                     type="button"
@@ -547,7 +567,7 @@ export default function Menu() {
                     style={{ "--squad": `var(--squad-${squad})` }}
                     aria-label={menuCopy.squadJump(squad)}
                     tabIndex={open ? 0 : -1}
-                    onClick={() => chooseSquad(first)}
+                    onClick={() => chooseSquad(squad)}
                   >
                     <span className="squad-num" aria-hidden="true">
                       {num}

@@ -3,8 +3,8 @@
 /**
  * The shape dots: ONE point cloud (one draw call) for two jobs.
  *
- *  - FINALE (scroll-driven): dots scattered across the view gather into the
- *    ASTRA logo (sampled from the logo's transparency, same sampler as the
+ *  - FINALE (scroll-driven): the last index shape's dots gather into the
+ *    "ASTRA 2027" wordmark (sampled from its laid-out text, same sampler as the
  *    headline).
  *  - PROGRAM DETAIL (time-driven, lib/detail.js): when a program card is
  *    expanded, the dots start EXACTLY on the card's printed halftone dots
@@ -28,18 +28,20 @@ import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import gsap from "gsap";
-import { colors, brand, squadAccent } from "@/lib/theme";
+import { colors, squadAccent } from "@/lib/theme";
 import { hero, journey, finale as FIN, detail as DET, missionIndex as MI, ambientGlow as AG } from "@/lib/motion";
 import { scrollState } from "@/lib/scrollStore";
 import { programs, SQUADS } from "@/data/programs";
 import { SHAPES, shapeFor } from "@/data/shapes";
-import { sampleShape, sampleImage, fillTargets, seededRandom } from "@/lib/textTargets";
+import { sampleShape, sampleWords, waitForFont, fillTargets, seededRandom } from "@/lib/textTargets";
 import { toVh, screenToLocal, finaleAt } from "@/lib/journey";
 import { detailState } from "@/lib/detail";
 import { indexState, overlayUi } from "@/lib/missionIndex";
 import { exitState } from "@/lib/heroExit";
 import { HALFTONE } from "@/lib/halftone";
+import { qualityLive } from "@/lib/quality";
 import { worldUniforms, bgMaskGLSL } from "./worldUniforms";
+import { pointerUniforms, pointerGLSL } from "./pointerField";
 
 const F = journey.field;
 const HALF_FOV = THREE.MathUtils.degToRad(hero.camera.fov / 2);
@@ -51,40 +53,36 @@ const AMBIENT_TO = new THREE.Color(); // the ambient glow's target colour this f
 /** World units per screen pixel on a plane journey.viewDistance in front of the camera. */
 const localPerPx = () => (2 * journey.viewDistance * Math.tan(HALF_FOV)) / window.innerHeight;
 
-/** The logo image whose transparency the finale samples (loaded once). */
-let logoPromise = null;
-const loadLogo = () =>
-  (logoPromise ??= new Promise((resolve) => {
-    const img = new Image();
-    img.onload = () => resolve(img);
-    img.onerror = () => resolve(null);
-    img.src = brand.sample;
-  }));
-
 /**
- * Finale target: the logo in the DOM ".finale-logo" box, on the plane in front of the
- * camera (the same plane the index shapes use). No scattered start buffer: the finale
- * starts from wherever the dots already are (finaleFrom), never from a sheet of points.
+ * Finale target: the "ASTRA 2027" wordmark (Finale.jsx, transparent text laid out like the
+ * footer's), on the plane in front of the camera (the same plane the index shapes use). No
+ * scattered start buffer: the finale starts from wherever the dots already are (finaleFrom).
  */
-function sampleFinale(count, logoImg) {
-  const logoEl = document.querySelector(".finale-logo");
-  if (!logoEl || !logoImg) return null;
+function sampleFinale(count) {
+  const section = document.querySelector(".finale");
+  const wordEl = section?.querySelector(".finale-word");
+  const words = section ? [...section.querySelectorAll(".finale-word-in")] : [];
+  if (!wordEl || !words.length) return null;
+  // The footer's recede may have it scaled right now (Footer.jsx): sample the layout as it rests.
+  const tf = section.style.transform;
+  section.style.transform = "";
+  const ws = sampleWords(words);
+  const b = wordEl.getBoundingClientRect();
+  section.style.transform = tf;
+  if (!ws) return null;
   const wpp = localPerPx();
-  const logo = new Float32Array(count * 3);
-  const ls = sampleImage(logoImg, logoEl.getBoundingClientRect(), 0);
-  if (!ls) return null;
-  fillTargets(logo, ls, wpp, seededRandom(2027), () => false);
-  for (let i = 0; i < count; i++) logo[i * 3 + 2] *= 0.5;
-  const b = logoEl.getBoundingClientRect();
+  const word = new Float32Array(count * 3);
+  fillTargets(word, ws, wpp, seededRandom(2027), () => false);
+  for (let i = 0; i < count; i++) word[i * 3 + 2] *= 0.5;
   const [cx, cy] = screenToLocal(b.left + b.width / 2, b.top + b.height / 2, hero.camera.fov);
-  return { logo, cx, cy, r: (Math.max(b.width, b.height) / 2) * wpp };
+  return { word, cx, cy, r: (Math.max(b.width, b.height) / 2) * wpp };
 }
 
 /**
  * Where the finale's dots start: the `n` dots of the shape on screen (`shape`, plane
  * coordinates), shared out over all `count` dots (each extra dot starts on a shape dot,
  * a hair apart), so nothing appears anywhere else. Without a shape (a reload or a
- * jump straight into the finale): a soft round cloud around the logo, never a rectangle.
+ * jump straight into the finale): a soft round cloud around the wordmark, never a rectangle.
  */
 function finaleFrom(count, shape, n, fin) {
   const out = new Float32Array(count * 3);
@@ -258,10 +256,13 @@ const vertexShader = /* glsl */ `
   uniform vec2 uCenter;
   uniform float uTurb;        // switch: turbulence amplitude (world units)
   uniform float uTurbStart;   // turbulence already there when this morph began (an interrupted switch)
+  uniform vec2 uResolution;
+  ${pointerGLSL}
 
   varying float vAlpha;
   varying float vAccent;
   varying float vBoost;
+  varying float vSize;
 
   float easeInOut(float t) { return t < 0.5 ? 4.0 * t * t * t : 1.0 - pow(-2.0 * t + 2.0, 3.0) / 2.0; }
   float hash(float n) { return fract(sin(n) * 43758.5453); }
@@ -334,7 +335,9 @@ const vertexShader = /* glsl */ `
     vec4 mvPosition = modelViewMatrix * vec4(p, 1.0);
     float dist = -mvPosition.z;
     gl_PointSize = clamp(uSize * (1.0 + boost * 0.8) * uScale / max(dist, 0.001), 1.0, uMaxPx);
+    vSize = gl_PointSize; // device px: the fragment shader keeps the edge exactly one device pixel wide
     gl_Position = projectionMatrix * mvPosition;
+    gl_Position.xy += pointerShift(gl_Position); // lean away from the mouse, ripple on a click
     vAlpha = uAlpha * smoothstep(0.3, 2.0, dist) * mix(0.9, 1.0, boost);
     vAccent = step(fract(aSeed * 91.71), uAccentShare);
     vBoost = boost;
@@ -350,15 +353,20 @@ const fragmentShader = /* glsl */ `
   varying float vAlpha;
   varying float vAccent;
   varying float vBoost;
+  varying float vSize;
   ${bgMaskGLSL}
 
   void main() {
     vec2 c = abs(gl_PointCoord - 0.5);
     float d = mix(length(c), max(c.x, c.y), uSquare);
-    float dotA = uGlow > 0.0
-      ? smoothstep(0.34, 0.1, d) + uGlow * (1.0 - smoothstep(0.0, 0.5, d)) * 0.5
-      : smoothstep(0.5, 0.12, d);
-    float a = mix(dotA, step(d, 0.42), uSquare) * vAlpha;
+    // Crisp: a solid disc (or square) whose edge is ONE device pixel wide (aa, in sprite units),
+    // whatever the point size or pixel ratio. uGlow > 0 (the shapes on black) draws a slightly
+    // smaller core plus a thin, faint rim (no wide soft falloff: that is what read as blur on phones).
+    float aa = 1.0 / max(vSize, 1.0);
+    float r = uGlow > 0.0 ? 0.26 : 0.5 - aa;
+    float core = 1.0 - smoothstep(r - aa, r, d);
+    float rim = uGlow * 0.3 * (1.0 - smoothstep(r, r + 2.0 * aa, d)) * step(r - aa, d);
+    float a = (core + rim) * vAlpha;
     if (a < 0.01) discard;
     vec3 col = mix(uLight, uDark, bgWhite(gl_FragCoord.xy)); // opposite of the background
     col = mix(col, uAccent, vAccent);
@@ -441,13 +449,13 @@ export default function ProgramField({ count, detailCount = count }) {
   );
   useEffect(() => () => glowMaterial.dispose(), [glowMaterial]);
   const ref = useRef();
-  const finale = useRef(null); // { logo, cx, cy, r } once sampled
-  // The finale's morph: from (where the dots were when it began) / to (the logo), and how visible.
+  const finale = useRef(null); // { word, cx, cy, r } once sampled
+  // The finale's morph: from (where the dots were when it began) / to (the wordmark), and how visible.
   const Fs = useRef({ from: null, to: null, alpha: 0, t: null, accent: new THREE.Color() });
   const mode = useRef(null); // "finale" | "detail" | null: which targets are in the buffers
   // The detail's morph: from / to buffers, timing, and how it fades.
   const det = useRef({ version: -1, active: false, phase: null, from: null, to: null, start: 0, duration: 1, stagger: F.stagger, alpha: 0, t: null, turb: 0 });
-  const nDetail = Math.min(count, detailCount);
+  const nDetailMax = Math.min(count, detailCount); // the governor (lib/quality.js qualityLive) may lower it
   // The index's morph: which program, from / to buffers, timing, how visible, where the plane sits.
   const ix = useRef({ id: null, from: null, to: null, start: 0, alpha: 0, t: null, warm: [], warmKey: "", formedAt: -1, frame: 0 });
 
@@ -467,6 +475,7 @@ export default function ProgramField({ count, detailCount = count }) {
         fragmentShader,
         uniforms: {
           ...worldUniforms,
+          ...pointerUniforms, // shared objects (components/World/pointerField.js)
           uMorph: { value: 0 },
           uTime: { value: 0 },
           uAlpha: { value: 0 },
@@ -495,16 +504,16 @@ export default function ProgramField({ count, detailCount = count }) {
   );
   useEffect(() => () => material.dispose(), [material]);
 
-  // Sample the finale targets once the layout and the logo are ready, and again after a real resize.
+  // Sample the finale targets once the layout and the wordmark's font are ready, and again after a real resize.
   useEffect(() => {
     let timer;
     let lastW = window.innerWidth;
     let lastH = window.innerHeight;
     let cancelled = false;
     const run = () =>
-      loadLogo().then((img) => {
+      waitForFont(document.querySelector(".finale-word-in") ?? document.body).then(() => {
         if (cancelled) return;
-        const fin = sampleFinale(count, img);
+        const fin = sampleFinale(count);
         if (!fin) return;
         finale.current = fin;
         if (mode.current === "finale") mode.current = null; // refill the buffers
@@ -541,6 +550,7 @@ export default function ProgramField({ count, detailCount = count }) {
     if (!pts) return;
     const u = pts.material.uniforms;
     const now = state.clock.elapsedTime;
+    const nDetail = Math.min(nDetailMax, qualityLive.detail ?? nDetailMax);
     u.uTime.value = now;
     u.uScale.value = (state.size.height * state.viewport.dpr * 0.5) / Math.tan(HALF_FOV);
     u.uMaxPx.value = 24 * state.viewport.dpr;
@@ -549,10 +559,10 @@ export default function ProgramField({ count, detailCount = count }) {
     if (amb) amb.visible = false;
 
     /* ---- program detail: time-driven, in front of wherever the camera is ---- */
-    if (detailState.warm) {
-      // Prepare the next shape in a quiet frame (while the card grows), so the take-over frame is light.
-      const { programId, rect } = detailState.warm;
-      detailState.warm = null;
+    if (detailState.warm?.length) {
+      // Prepare a shape in a quiet frame (while the card grows, or the neighbours of the open
+      // mission once it has landed), one per frame, so the frame that needs it is light.
+      const { programId, rect } = detailState.warm.shift();
       const program = programs.find((p) => p.id === programId);
       if (program && rect) sampleDetailCached(count, program, rect, nDetail);
     }
@@ -562,7 +572,17 @@ export default function ProgramField({ count, detailCount = count }) {
         d.version = detailState.version;
         const phase = detailState.phase;
         if (!detailState.open) {
-          // Hidden: at once (the printed card took over), or fading (nothing to land on).
+          // Hidden: at once (the printed card took over), or fading (nothing to land on), or
+          // "index": the swap's close has flown the dots back onto the list shape, so the mission
+          // index takes them over exactly where they are (no fade, no re-form).
+          if (phase === "index") {
+            const I1 = ix.current;
+            I1.handFrom = d.indexTo ?? d.to;
+            I1.handId = detailState.programId;
+            I1.handAt = now; // only good for a moment: the index must take it over right away
+            I1.alpha = Math.max(I1.alpha, d.alpha);
+          }
+          d.indexTo = null;
           d.phase = phase === "fade" ? "fade" : null;
           if (phase !== "fade") {
             d.active = false;
@@ -606,8 +626,20 @@ export default function ProgramField({ count, detailCount = count }) {
             u.uSigParams.value.set(0, 0, 0, 0);
           } else {
             const program = programs.find((p) => p.id === detailState.programId);
-            const next = sampleDetailCached(count, program, detailState.rect, n);
+            // "return" (the swap's close): back onto the mission index's shape, as the index draws it.
+            const back = phase === "return" && !!indexState.rect;
+            const next = back ? sampleDetailCached(count, program, indexState.rect, n, true) : sampleDetailCached(count, program, detailState.rect, n);
             to = next.points;
+            d.indexTo = null;
+            if (back) {
+              // The index plane sits offsetY px lower; this plane does not: shift the target to match.
+              d.indexTo = next.points;
+              const dy = indexState.offsetY * wpp;
+              if (dy) {
+                to = Float32Array.from(next.points);
+                for (let i = 1; i < to.length; i += 3) to[i] -= dy;
+              }
+            }
             u.uCenter.value.set(next.frame.cx, next.frame.cy);
             if (glow.current) {
               glow.current.position.set(next.frame.cx, next.frame.cy, -0.2);
@@ -616,7 +648,10 @@ export default function ProgramField({ count, detailCount = count }) {
             }
             u.uSigParams.value.fromArray(signatureParams(detailState.squad, next.frame));
             d.stagger = F.stagger;
-            if (phase === "open" && detailState.from) {
+            if (back) {
+              from = current ?? to;
+              d.duration = DET.swap.close;
+            } else if (phase === "open" && detailState.from) {
               // A fresh buffer every open: nothing of a previous program can survive.
               from = new Float32Array(count * 3);
               fillHalftone(from, n, detailState.from, wpp, seededRandom(55));
@@ -629,9 +664,10 @@ export default function ProgramField({ count, detailCount = count }) {
               d.turb = turbNow;
               d.duration = DET.switchForm;
             } else if (fromIndex) {
+              // The swap's open: one clean ease-in-out flight from the list shape (right) into the
+              // detail's art (left; up on phones), no turbulence.
               from = current;
-              u.uTurb.value = MI.turbulence;
-              d.duration = DET.form;
+              d.duration = DET.swap.open;
             } else {
               from = cloudPoints(count, next.frame.cx, next.frame.cy);
               d.duration = DET.form * 2;
@@ -716,7 +752,11 @@ export default function ProgramField({ count, detailCount = count }) {
     const handing = exitState.enabled && exitState.state !== "index";
     const want = handing
       ? exitState.fieldAlpha > 0 && indexState.rect ? exitState.firstId : null
-      : indexState.on && indexState.rect ? indexState.id : null;
+      : indexState.on && indexState.rect
+        ? indexState.id
+        : I.handFrom && now - I.handAt < 0.5
+          ? I.handId
+          : null;
     const fin = finaleAt(toVh(scrollState.smooth));
     // Into the finale, the index shape does not fade: the finale takes its dots over as they are.
     if (want || (I.alpha > 0 && !fin)) {
@@ -739,14 +779,19 @@ export default function ProgramField({ count, detailCount = count }) {
         const next = sampleDetailCached(count, program, indexState.rect, nDetail, true);
         const m = Math.min(1, (now - I.start) / MI.form);
         const moving = mode.current === "index" && !!I.to && I.alpha > 0.05;
+        // Handed back by the detail's swap close: the dots are on this very shape already.
+        const handed = !handing && !!I.handFrom && I.handId === want;
         const from = handing
           ? next.points
-          : moving
-            ? currentPoints({ from: I.from, to: I.to, stagger: F.stagger }, data.seed, nDetail, m)
-            : fromFinale ?? cloudPoints(count, next.frame.cx, next.frame.cy);
+          : handed
+            ? I.handFrom
+            : moving
+              ? currentPoints({ from: I.from, to: I.to, stagger: F.stagger }, data.seed, nDetail, m)
+              : fromFinale ?? cloudPoints(count, next.frame.cx, next.frame.cy);
         const to = next.points;
         fill(pts, from, to);
-        Object.assign(I, { id: want, from, to, start: handing ? now - MI.form : now });
+        Object.assign(I, { id: want, from, to, start: handing || handed ? now - MI.form : now });
+        I.handFrom = null;
         const sq = program.squad;
         u.uCenter.value.set(next.frame.cx, next.frame.cy);
         u.uSigParams.value.fromArray(signatureParams(sq, next.frame));
@@ -824,7 +869,7 @@ export default function ProgramField({ count, detailCount = count }) {
       }
     }
 
-    /* ---- finale: the dots already on screen gather into the logo (scroll-driven, paced) ---- */
+    /* ---- finale: the dots already on screen gather into the wordmark (scroll-driven, paced) ---- */
     const Fz = Fs.current;
     if (!fin || !finale.current) {
       if (mode.current === "finale") mode.current = null;
@@ -847,19 +892,19 @@ export default function ProgramField({ count, detailCount = count }) {
         const dy = -indexState.offsetY * wpp; // the index plane followed its box; bake that in
         for (let i = 0; i < nDetail; i++) shape[i * 3 + 1] += dy;
         alpha0 = I.alpha;
-        Fz.accent.copy(u.uAccent.value); // the squad colour, easing to red as the logo forms
+        Fz.accent.copy(u.uAccent.value); // the squad colour, easing to red as the wordmark forms
         I.alpha = 0;
         I.id = null;
         I.t = null;
       }
       Fz.from = finaleFrom(count, shape, nDetail, finale.current);
-      Fz.to = finale.current.logo;
+      Fz.to = finale.current.word;
       Fz.alpha = alpha0;
       Fz.fromShape = !!shape;
       Fz.t = null;
       fill(pts, Fz.from, Fz.to);
       pts.geometry.setDrawRange(0, Infinity);
-      // Dissolve outward from the shape's own centre, then curl into the logo.
+      // Dissolve outward from the shape's own centre, then curl into the wordmark.
       let mx = finale.current.cx;
       let my = finale.current.cy;
       if (shape) {
@@ -884,7 +929,7 @@ export default function ProgramField({ count, detailCount = count }) {
       mode.current = "finale";
     }
     // The plane rides in front of the camera through its glide (at the end the camera faces
-    // the logo square-on, exactly where the logo was always drawn).
+    // the wordmark square-on, exactly where it was always drawn).
     const cam = state.camera;
     pts.quaternion.copy(cam.quaternion);
     pts.position.copy(cam.position).add(TMP.set(0, 0, -journey.viewDistance).applyQuaternion(cam.quaternion));
@@ -897,7 +942,7 @@ export default function ProgramField({ count, detailCount = count }) {
     const t = fin.t;
     const e = t * t * (3 - 2 * t);
     u.uMorph.value = t;
-    // From the shape's look to the logo's: size, halo and accent colour ease across the gather.
+    // From the shape's look to the wordmark's: size, halo and accent colour ease across the gather.
     u.uSize.value = F.size + (FIN.size - F.size) * e;
     u.uGlow.value = DET.halo * (1 - e) * (Fz.fromShape ? 1 : 0);
     u.uAccentShare.value = Fz.fromShape ? DET.accentShare + (FIN.redShare - DET.accentShare) * e : FIN.redShare;
@@ -913,7 +958,7 @@ export default function ProgramField({ count, detailCount = count }) {
       glow.current.visible = pts.visible && gu.uAlpha.value > 0.002;
     }
     if (amb) {
-      // The ambient light fades out with the last shape as the logo gathers.
+      // The ambient light fades out with the last shape as the wordmark gathers.
       const au = amb.material.uniforms;
       au.uAlpha.value = Fz.fromShape ? AG.alpha * Fz.alpha * Math.pow(Math.max(0, 1 - t * 2), 2) : 0;
       amb.visible = pts.visible && au.uAlpha.value > 0.002;

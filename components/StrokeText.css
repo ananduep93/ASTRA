@@ -1,0 +1,54 @@
+/* StrokeText (components/StrokeText.jsx), adapted from React Bits. The HTML title keeps the
+   layout; the SVG is an overlay on top of it while the outline draws. */
+.stroke-text {
+  position: relative;
+}
+/* The real title sits in two plain blocks (no box of their own). */
+.stroke-text__body,
+.stroke-text__body-in {
+  display: block;
+}
+/* Until it has drawn, the HTML glyphs are hidden (the overlay draws them); colour only, so
+   the layout and the accessible text never change. On phones the title itself is the fill: it
+   is shown, clipped by its sliding box instead. */
+.stroke-text[data-stroke]:not([data-stroke-mode="wipe"]) .stroke-text__body-in > :first-child {
+  color: transparent;
+}
+.stroke-text[data-stroke-mode="wipe"] > .stroke-text__body {
+  overflow: clip;
+  overflow-clip-margin: 0.1em;
+  will-change: transform;
+}
+.stroke-text[data-stroke-mode="wipe"] .stroke-text__body-in {
+  will-change: transform;
+}
+.stroke-text__svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: visible;
+  pointer-events: none;
+  /* Its own GPU layer while it lives (a few seconds): each draw frame repaints only the
+     overlay, not the whole moving row it sits in. */
+  will-change: transform;
+}
+.stroke-text__stroke,
+.stroke-text__fill {
+  user-select: none;
+}
+/* Phones: a copy of the title in a box that clips it; the box slides in while its content slides
+   back the same distance, so the text stays put and a straight edge wipes across it. Transforms
+   and opacity only: painted once, then moved by the GPU. */
+.stroke-text__wipe {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  overflow-clip-margin: 0.1em; /* the outline's own width past the glyph edges */
+  pointer-events: none;
+  user-select: none;
+  will-change: transform, opacity;
+}
+.stroke-text__wipe-in {
+  display: block;
+  will-change: transform;
+}

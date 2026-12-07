@@ -19,3 +19,10 @@ next-env.d.ts
 /.playwright-mcp/
 # local screenshots (kept on disk, not in git)
 /test-shots/
+
+# Local working material (not for the repo): original reels, Google Form screenshots, notes
+/reels/
+/Program Details/
+/Claude outputs/
+# reel-3 has another account's watermark: not published until permission
+/public/reels/reel-3.*

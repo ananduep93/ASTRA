@@ -31,7 +31,7 @@ export default function PerfOverlay() {
         shown = t;
         const fps = frames.filter(([ft]) => t - ft <= 1000).length;
         const worst = Math.max(0, ...frames.map(([, d]) => d));
-        el.current.textContent = `${fps} fps · worst ${Math.round(worst)} ms · dots ${perfStats.drawn}/${perfStats.particles} · ${perfStats.tier}`;
+        el.current.textContent = `${fps} fps · worst ${Math.round(worst)} ms · dots ${perfStats.drawn}/${perfStats.particles} · ${perfStats.tier} · dpr ${perfStats.dpr ?? "-"}`;
       }
       raf = requestAnimationFrame(loop);
     };

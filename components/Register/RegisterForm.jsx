@@ -2,7 +2,7 @@
 
 /**
  * One program's registration: pick (only when no program was chosen) -> brief -> form -> pay -> done.
- * Used inside the sheet on the home page (RegisterSheet) and on /register.
+ * Used on /register (a full-screen page, components/Register/RegisterScreen.jsx).
  *
  * The browser only talks to our server (/api/register...). Price, seats and status are decided in
  * the database; the server re-checks every field. Draft answers (not phone / email) survive a

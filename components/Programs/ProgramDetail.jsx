@@ -43,17 +43,29 @@ import { programs } from "@/data/programs";
 import { detailCopy as COPY } from "@/data/story";
 import { ease, duration, detail as DET, prefersReducedMotion } from "@/lib/motion";
 import { getLenis, startTrip } from "@/lib/scrollStore";
-import { DETAIL_EVENT, detailUi, detailState, showDetailShape, collapseDetailShape, hideDetailShape, warmDetailShape } from "@/lib/detail";
+import {
+  DETAIL_EVENT,
+  detailUi,
+  detailState,
+  showDetailShape,
+  collapseDetailShape,
+  hideDetailShape,
+  returnDetailShape,
+  warmDetailShape,
+} from "@/lib/detail";
 import { dotsOnScreen, contentSquare } from "@/lib/halftone";
 import { numberOf, squadIdsOf } from "@/lib/programOrder";
 import { toProgress, programsScrollY, HERO_END } from "@/lib/journey";
 import { overlayUi, indexState, CARDS_HASH } from "@/lib/missionIndex";
 import ShapeArt from "./ShapeArt";
+import { slugOf, shown as showing } from "@/lib/route";
+import { programTitle } from "@/lib/programMeta";
 import { useLivePrograms } from "@/lib/livePrograms";
-import { openRegister } from "@/lib/registerSheet";
+import { openRegisterPage } from "@/lib/registerRoute";
 
 if (typeof window !== "undefined") gsap.registerPlugin(SplitText);
 
+const SW = DET.swap;
 const ALL = programs.map((p) => p.id);
 const TOTAL = programs.length;
 const noSubscribe = () => () => {};
@@ -62,10 +74,15 @@ const liveCanvas = () => document.documentElement.dataset.world === "live" && !p
 const canvasEl = () => document.querySelector('[data-world="canvas"]');
 /** What a program opens from / returns to: its card in the cards overlay (when open), else its mission index row. */
 const cardFor = (id) =>
-  document.querySelector(overlayUi.open ? `.cards-overlay .card[data-id="${id}"]` : `.index-row[data-id="${id}"]`);
+  showing(overlayUi.open ? `.cards-overlay .card[data-id="${id}"]` : `.index-row[data-id="${id}"]`);
 const hashId = () => {
   const m = window.location.hash.match(/^#programs\/([\w-]+)$/);
   return m && ALL.includes(m[1]) ? m[1] : null;
+};
+/** Path mode (/programs): the program in the URL, /programs/<slug> (or null). */
+const pathId = (base) => {
+  const id = slugOf(window.location.pathname);
+  return base && id && ALL.includes(id) ? id : null;
 };
 const onScreen = (el) => {
   const r = el?.getBoundingClientRect();
@@ -101,10 +118,27 @@ function place(node, r) {
   st.opacity = "1";
   gsap.set(node, { x: 0, y: 0, scaleX: 1, scaleY: 1 });
 }
+/** Fill the whole screen with CSS sizes (not px): it stays full screen through a resize / rotation. */
+function cover(node) {
+  const st = node.style;
+  st.left = "0";
+  st.top = "0";
+  st.width = "100%";
+  st.height = "100%";
+  st.opacity = "1";
+  gsap.set(node, { x: 0, y: 0, scaleX: 1, scaleY: 1 });
+}
 /** The transform that makes a box placed at `r` (origin top left) cover the whole screen. */
 const fullScreenFrom = (r) => ({ x: -r.left, y: -r.top, scaleX: window.innerWidth / r.width, scaleY: window.innerHeight / r.height });
 /** The transform that moves a square box placed at `a` onto the square box `b` (uniform). */
 const squareOnto = (a, b) => ({ x: b.left - a.left, y: b.top - a.top, scaleX: b.width / a.width, scaleY: b.width / a.width });
+/** Opened from (and closing back to) a mission index row: the list <-> detail swap. */
+const isRow = (el) => !!el?.classList?.contains("index-row");
+const phoneLayout = () => window.matchMedia(SW.phone).matches;
+/** Where the swap's text comes from / goes back to: the left on desktop, above on phones. */
+const textAway = () => (phoneLayout() ? { x: 0, y: -SW.shiftY * window.innerHeight } : { x: -SW.shiftX * window.innerWidth, y: 0 });
+/** ...and where the static (no canvas) shape comes from: the list's stage, right / below. */
+const artAway = () => (phoneLayout() ? { x: 0, y: SW.shiftY * window.innerHeight } : { x: SW.shiftX * window.innerWidth, y: 0 });
 
 /** Call `fn` once the canvas has drawn detail change `version` (or after a short timeout). */
 function whenShown(version, fn) {
@@ -122,14 +156,22 @@ function whenShown(version, fn) {
 /** True when the programs section fills the screen (so the rails stay exactly where they are). */
 function sectionOnScreen() {
   if (overlayUi.open) return true; // the cards overlay is the "section" now
-  const r = document.getElementById("programs")?.getBoundingClientRect();
+  const r = showing("#programs")?.getBoundingClientRect();
   return !!r && r.top <= 1 && r.bottom >= window.innerHeight - 1;
 }
 
 /** Scroll (instantly) to the programs section (or to a card's row): hash links and reloads. */
-function jumpToPrograms(card) {
+function jumpToPrograms(card, pathMode = false) {
   if (overlayUi.open) return; // the cards overlay scrolls on its own
-  const section = document.getElementById("programs");
+  if (pathMode) {
+    // /programs: the row's place in the list (its deck is stuck from the top of the page).
+    const y = (card?.dataset.id && indexState.scrollFor?.(card.dataset.id)) ?? 0;
+    const lenis = getLenis();
+    if (lenis) lenis.scrollTo(y, { immediate: true, force: true });
+    else window.scrollTo(0, y);
+    return;
+  }
+  const section = showing("#programs");
   if (!section) return;
   const live = document.documentElement.dataset.world === "live";
   let y = live ? programsScrollY() : section.getBoundingClientRect().top + window.scrollY;
@@ -145,8 +187,20 @@ function jumpToPrograms(card) {
   startTrip(toProgress(HERO_END), 0.01, (t) => t); // the scene is at the hold on the next frame
 }
 
-export default function ProgramDetail() {
+/**
+ * basePath: null on home (hash routing, #programs/<id>); "/programs" on the programs page (path
+ * routing: /programs/<id>, the filter's ?cat= kept; a direct load of /programs/<id> opens it).
+ * title: the page's own document title (restored when the detail closes in path mode).
+ */
+export default function ProgramDetail({ basePath = null, title = null }) {
   const [view, setView] = useState({ id: null, list: ALL });
+  const pathMode = !!basePath;
+  /** The URL for a program (or for the page itself when id is null). */
+  const urlFor = useCallback(
+    (id) => (pathMode ? `${basePath}${id ? `/${id}` : ""}${window.location.search}` : id ? `#programs/${id}` : overlayUi.open ? CARDS_HASH : "#programs"),
+    [pathMode, basePath]
+  );
+  const idInUrl = useCallback(() => (pathMode ? pathId(basePath) : hashId()), [pathMode, basePath]);
   // <body> once on the client (null while server-rendering): the portal target below.
   const onClient = useSyncExternalStore(noSubscribe, () => true, () => false);
   const host = onClient ? document.body : null;
@@ -163,8 +217,14 @@ export default function ProgramDetail() {
   const under = useRef(null); // the under-layer: the card surface and its flying print
   const tapped = useRef(null); // the card's boxes, measured at the tap (before React changes anything)
   const artRect = useRef(null); // the detail's art area, measured once per open
+  const swapped = useRef(false); // this open is the list <-> detail swap (it closes the same way)
 
   const program = programs.find((p) => p.id === view.id);
+  // Path mode: the tab title follows the open program (the server sets it on a direct load too).
+  useEffect(() => {
+    if (!pathMode || !title) return;
+    document.title = program ? programTitle(program) : title;
+  }, [pathMode, title, program]);
   // Live fee / open state from Supabase (stays "TBA" until confirmed; static list if offline).
   const { programs: livePrograms } = useLivePrograms();
   // While closed the panel keeps a program rendered (hidden): the last one shown, or the
@@ -183,6 +243,7 @@ export default function ProgramDetail() {
   const setPhase = useCallback((v) => {
     phase.current = v;
     detailUi.open = !!v;
+    detailUi.closing = v === "closing";
     if (panel.current) panel.current.dataset.phase = v ?? "";
   }, []);
 
@@ -194,7 +255,7 @@ export default function ProgramDetail() {
    * force a full restyle and relayout of the long page (a 100-200ms stall on a phone).
    */
   const lock = useCallback((on) => {
-    const main = document.querySelector("main");
+    const main = showing("main");
     const menuButton = document.querySelector(".menu-button");
     const cards = document.querySelector(".cards-overlay");
     for (const el of [main, menuButton, cards]) {
@@ -248,10 +309,13 @@ export default function ProgramDetail() {
     };
 
     if (!view.first) {
-      const lines = splitName();
-      // Prev / next: the new name slides in from below (the old one is sliding out as a ghost).
-      if (reduced) gsap.fromTo(lines, { opacity: 0 }, { opacity: 1, duration: DET.nameSlide, ease: ease.out });
-      else gsap.fromTo(lines, { yPercent: 110 }, { yPercent: 0, duration: DET.nameSlide, ease: ease.expo, stagger: 0.04 });
+      splitName();
+      // Prev / next: the new text cross-slides in from the side it travels from (the old text is
+      // sliding out the other way as a ghost). Interrupted presses start from wherever it is.
+      const info = el.querySelector(".detail-info");
+      const dx = (view.dir ?? 1) * SW.stepShift * window.innerWidth;
+      if (reduced) gsap.fromTo(info, { opacity: 0 }, { opacity: 1, duration: SW.step, ease: ease.out });
+      else gsap.fromTo(info, { x: dx, opacity: 0 }, { x: 0, opacity: 1, duration: SW.step, ease: ease.out });
       return;
     }
 
@@ -262,6 +326,8 @@ export default function ProgramDetail() {
     const card = returnTo.current;
     const cardArt = card?.querySelector(".card-art");
     const fromCard = !reduced && !!tapped.current;
+    const swap = !reduced && !fromCard && isRow(card);
+    swapped.current = swap;
     const cardBox = fromCard ? tapped.current.card : null;
     const artBox = fromCard ? tapped.current.art : null;
     el.hidden = false;
@@ -289,11 +355,26 @@ export default function ProgramDetail() {
 
     const tl = gsap.timeline({
       onComplete: () => {
-        el.querySelector(".detail-close")?.focus({ preventScroll: true });
+        if (!el.contains(document.activeElement)) el.querySelector(".detail-close")?.focus({ preventScroll: true });
       },
     });
     openTl.current = tl;
-    if (fromCard) {
+    if (swap) {
+      // THE SWAP (desktop): the shape flies from the list's stage (right) into the art area (left)
+      // while the text slides in from the left; phones: the shape rises, the text drops in. The
+      // dark surface fades in under it all. Focus moves into the panel at once.
+      el.querySelector(".detail-close")?.focus({ preventScroll: true });
+      cover(surface);
+      gsap.set(print, { opacity: 0 });
+      tl.fromTo(surface, { opacity: 0 }, { opacity: 1, duration: SW.surface, ease: ease.out }, 0);
+      const block = [el.querySelector(".detail-info"), el.querySelector(".detail-nav"), el.querySelector(".detail-hint")].filter(Boolean);
+      const away = textAway();
+      gsap.set(block, { ...away, opacity: 0 });
+      tl.to(block, { x: 0, y: 0, duration: SW.text, ease: ease.inOut }, SW.textDelay);
+      tl.to(block, { opacity: 1, duration: SW.text * 0.6, ease: ease.out }, SW.textDelay);
+      if (!live) tl.fromTo(art, { ...artAway(), opacity: 0 }, { x: 0, y: 0, opacity: 1, duration: SW.open, ease: ease.inOut }, 0);
+      liftAt.current = 0;
+    } else if (fromCard) {
       // 0 - 0.3, all at once: the card's surface grows from the card to fill the screen (it
       // fades in over the card's own type), its print flies to the art area, the others fade.
       place(surface, cardBox);
@@ -308,7 +389,7 @@ export default function ProgramDetail() {
       liftAt.current = DET.expand;
     } else {
       // No card on screen (a link) or reduced motion: the surface simply fades in, full screen.
-      place(surface, { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight });
+      cover(surface);
       gsap.set(print, { opacity: 0 });
       tl.fromTo(surface, { opacity: 0 }, { opacity: 1, duration: duration.fast, ease: ease.out }, 0);
       liftAt.current = duration.fast;
@@ -338,8 +419,17 @@ export default function ProgramDetail() {
     );
 
     // Text: name lines, then the badge, the rows, Register, the rest.
-    const at = fromCard ? DET.textAt : liftAt.current + 0.05;
-    if (reduced) {
+    const at = swap ? SW.textDelay + 0.12 : fromCard ? DET.textAt : liftAt.current + 0.05;
+    if (swap) {
+      // Inside the sliding block: the name rises line by line, the rest fades in after it.
+      gsap.set(texts.filter((t) => !t.matches(".detail-nav, .detail-hint")), { opacity: 0 });
+      tl.to(lines, { yPercent: 0, duration: 0.5, ease: ease.expo, stagger: 0.05 }, at);
+      tl.to(
+        texts.filter((t) => !t.matches(".detail-nav, .detail-hint")),
+        { opacity: 1, duration: 0.3, ease: ease.out, stagger: DET.textStagger * 0.5 },
+        at + 0.15
+      );
+    } else if (reduced) {
       tl.to(lines, { opacity: 1, duration: duration.base, ease: ease.out }, at);
       tl.to(texts, { opacity: 1, duration: duration.base, ease: ease.out }, at);
     } else {
@@ -359,6 +449,8 @@ export default function ProgramDetail() {
       // Inline styles are cleared directly: GSAP's clearProps reads the computed transform
       // first, which forces a layout of the whole page (a ~100ms frame on a slow phone).
       for (const node of [surface, print, inner]) node.removeAttribute("style");
+      for (const node of el.querySelectorAll(".detail-info, .detail-nav, .detail-hint, .detail-top, .detail-art")) node.removeAttribute("style");
+      swapped.current = false;
       print.removeAttribute("src");
       for (const cell of railCells(card)) cell.style.opacity = "";
       lift(false);
@@ -401,6 +493,32 @@ export default function ProgramDetail() {
     stopWait.current?.();
     gsap.set(print, { opacity: 0 });
 
+    if (swapped.current && !prefersReducedMotion()) {
+      // THE SWAP, reversed: the text slides back to the left (up on phones), the dots fly back
+      // onto the list's shape on the right, the surface fades: the list is there again, as it was.
+      // After prev / next the list moves (under the surface) to the program now shown.
+      const id = view.id ?? card?.dataset.id;
+      const row = cardFor(id) ?? card;
+      returnTo.current = row;
+      el.querySelectorAll(".detail-ghost").forEach((g) => g.remove());
+      const block = [el.querySelector(".detail-info"), el.querySelector(".detail-nav"), el.querySelector(".detail-hint")].filter(Boolean);
+      const tl = gsap.timeline({ onComplete: () => finish(row) });
+      // A frame later: closing by Back restores the old scroll position right after popstate.
+      if (row && indexState.id !== id) tl.call(() => jumpToPrograms(row, pathMode), null, 0.05);
+      tl.to(block, { ...textAway(), duration: SW.close, ease: ease.inOut }, 0);
+      tl.to(block, { opacity: 0, duration: SW.close * 0.6, ease: ease.out }, 0);
+      tl.to(el.querySelector(".detail-top"), { opacity: 0, duration: SW.close * 0.4, ease: ease.out }, 0);
+      tl.to(surface, { opacity: 0, duration: SW.close, ease: ease.inOut }, 0);
+      if (liveCanvas() && detailState.open) {
+        returnDetailShape();
+        tl.call(() => hideDetailShape({ toIndex: true }), null, SW.close);
+      } else {
+        const art = el.querySelector(".detail-art");
+        tl.to(art, { ...artAway(), opacity: 0, duration: SW.close, ease: ease.inOut }, 0);
+      }
+      return;
+    }
+
     centreCard(card);
     const cardArt = card?.querySelector(".card-art");
     const toCard = !prefersReducedMotion() && onScreen(card) && onScreen(cardArt);
@@ -429,7 +547,7 @@ export default function ProgramDetail() {
       if (detailState.open) hideDetailShape({ fade: true });
       tl.to(surface, { opacity: 0, duration: duration.base * 0.6, ease: ease.out }, 0);
     }
-  }, [finish, program, setPhase]);
+  }, [finish, program, setPhase, view.id, pathMode]);
 
   /** Close from the UI: go Back if we added the history entry (popstate closes it), else close here. */
   const requestClose = useCallback(() => {
@@ -438,10 +556,10 @@ export default function ProgramDetail() {
       pushed.current = false;
       history.back();
     } else {
-      history.replaceState(null, "", overlayUi.open ? CARDS_HASH : "#programs");
+      history.replaceState(null, "", urlFor(null));
       closeNow();
     }
-  }, [closeNow]);
+  }, [closeNow, urlFor]);
 
   /* ------------------------------------------------------ next / previous */
   const step = useCallback(
@@ -452,22 +570,30 @@ export default function ProgramDetail() {
       const next = list[(list.indexOf(view.id) + dir + list.length) % list.length];
       const prog = programs.find((p) => p.id === next);
 
-      // The current name slides out (a ghost copy), whatever it was doing; earlier ghosts go at once.
+      // The current text slides out the way we travel (a ghost copy, from wherever it is now);
+      // earlier ghosts go at once, so rapid presses always show the latest target.
       el.querySelectorAll(".detail-ghost").forEach((g) => g.remove());
-      const old = el.querySelector(".detail-name");
+      const old = el.querySelector(".detail-info");
       if (old) {
+        gsap.killTweensOf(old);
         gsap.killTweensOf(old.querySelectorAll("*"));
         const ghost = old.cloneNode(true);
-        ghost.removeAttribute("id");
         ghost.classList.add("detail-ghost");
         ghost.setAttribute("aria-hidden", "true");
-        gsap.set(ghost, { position: "absolute", left: old.offsetLeft, top: old.offsetTop, width: old.offsetWidth, margin: 0 });
+        ghost.inert = true;
+        ghost.querySelectorAll("[id]").forEach((n) => n.removeAttribute("id"));
+        const st = ghost.style;
+        st.position = "absolute";
+        st.left = `${old.offsetLeft}px`;
+        st.top = `${old.offsetTop}px`;
+        st.width = `${old.offsetWidth}px`;
+        st.margin = "0";
         old.parentElement.appendChild(ghost);
         const reduced = prefersReducedMotion();
         gsap.to(ghost, {
-          ...(reduced ? {} : { yPercent: -70 }),
+          ...(reduced ? {} : { x: -dir * SW.stepShift * window.innerWidth }),
           opacity: 0,
-          duration: DET.nameSlide * 0.7,
+          duration: SW.step * 0.8,
           ease: ease.inOut,
           onComplete: () => ghost.remove(),
         });
@@ -482,11 +608,29 @@ export default function ProgramDetail() {
         });
       }
       returnTo.current = cardFor(next);
-      history.replaceState(null, "", `#programs/${next}`);
-      setView({ id: next, list, first: false });
+      history.replaceState(null, "", urlFor(next));
+      setView({ id: next, list, first: false, dir });
     },
-    [view]
+    [view, urlFor]
   );
+
+  // Once the page is quiet, the canvas prepares the previous and next missions' shapes, so a
+  // prev / next press never samples a shape in its own frame. Same box as the open (artRect).
+  useEffect(() => {
+    const list = view.list;
+    if (!view.id || !list || list.length < 2) return;
+    const idle = window.requestIdleCallback ?? ((fn) => setTimeout(fn, 400));
+    const cancel = window.cancelIdleCallback ?? clearTimeout;
+    const h = idle(
+      () => {
+        if (!liveCanvas() || !detailState.open) return;
+        const i = list.indexOf(view.id);
+        for (const d of [1, -1]) warmDetailShape(list[(i + d + list.length) % list.length], artRect.current);
+      },
+      { timeout: 1500 }
+    );
+    return () => cancel(h);
+  }, [view.id, view.list]);
 
   /* ------------------------------------------------ events and routing */
   // A link opens a program after a short delay (the scroll lands first). Any newer
@@ -496,11 +640,11 @@ export default function ProgramDetail() {
     (id) => {
       const card = cardFor(id);
       centreCard(card);
-      jumpToPrograms(card);
+      jumpToPrograms(card, pathMode);
       cancelLink();
       linkTimer.current = setTimeout(() => !phase.current && openNow(id, squadIdsOf(id), card), 450);
     },
-    [openNow]
+    [openNow, pathMode]
   );
 
   useEffect(() => {
@@ -509,13 +653,13 @@ export default function ProgramDetail() {
       const { programId, list, returnTo: from } = e.detail;
       if (phase.current) return;
       cancelLink();
-      history.pushState(null, "", `#programs/${programId}`);
+      history.pushState(null, "", urlFor(programId));
       pushed.current = true;
       openNow(programId, list, from);
     };
     // Browser Back / Forward, or a #programs link followed while on the page.
     const onPop = () => {
-      const id = hashId();
+      const id = idInUrl();
       cancelLink();
       if (id && !phase.current) {
         pushed.current = false;
@@ -524,7 +668,7 @@ export default function ProgramDetail() {
       } else if (!id && phase.current) {
         pushed.current = false;
         closeNow();
-      } else if (window.location.hash === "#programs" && !sectionOnScreen()) {
+      } else if (!pathMode && window.location.hash === "#programs" && !sectionOnScreen()) {
         jumpToPrograms();
       }
     };
@@ -534,13 +678,13 @@ export default function ProgramDetail() {
       window.removeEventListener(DETAIL_EVENT, onOpen);
       window.removeEventListener("popstate", onPop);
     };
-  }, [openNow, closeNow, openFromLink]);
+  }, [openNow, closeNow, openFromLink, idInUrl, urlFor, pathMode]);
 
   // Reload / shared link (#programs or #programs/<id>): once, when the page has laid out.
   useEffect(() => {
-    if (!window.location.hash.startsWith("#programs") || window.location.hash === CARDS_HASH) return;
+    if (pathMode ? !pathId(basePath) : !window.location.hash.startsWith("#programs") || window.location.hash === CARDS_HASH) return;
     const timer = setTimeout(() => {
-      const id = hashId();
+      const id = idInUrl();
       if (id) openFromLink(id);
       else jumpToPrograms();
     }, 600);
@@ -638,19 +782,29 @@ export default function ProgramDetail() {
             <span className="detail-rule" aria-hidden="true" />
             <dl className="detail-facts">
               {COPY.fields.map((f) => (
-                <div key={f.key}>
+                <div key={f.key} data-key={f.key}>
                   <dt>{f.label}</dt>
-                  <dd>{(livePrograms.find((p) => p.id === shown.id) ?? shown)[f.key]}</dd>
+                  {/* Long rules scroll inside their own box (data-lenis-prevent: the wheel scrolls it). */}
+                  <dd data-lenis-prevent={f.key === "rules" ? "" : undefined}>
+                    {(livePrograms.find((p) => p.id === shown.id) ?? shown)[f.key]}
+                  </dd>
                 </div>
               ))}
             </dl>
             {livePrograms.find((p) => p.id === shown.id)?.open ? (
-              <button type="button" className="detail-register" data-live="true" onClick={() => openRegister(shown.id)}>
-                {COPY.register}
+              <button type="button" className="detail-register" data-live="true" onClick={(e) => openRegisterPage(shown.id, e.currentTarget)}>
+                <span className="detail-register-k">{COPY.register}</span>
+                <span className="detail-register-go" aria-hidden="true">
+                  <span className="detail-register-arrow">→</span>
+                </span>
               </button>
             ) : (
               <button type="button" className="detail-register" disabled aria-disabled="true">
-                {COPY.register} <span>{COPY.registerSoon}</span>
+                <span className="detail-register-k">{COPY.register}</span>
+                <span className="detail-register-soon">
+                  <span className="detail-register-dot" aria-hidden="true" />
+                  {COPY.registerSoon}
+                </span>
               </button>
             )}
           </div>
