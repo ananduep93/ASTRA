@@ -49,7 +49,8 @@ function statusAt(s) {
   if (finaleProgress(s) > 0) return finaleProgress(s) >= FIN.merge[1] ? hudStatus.online : hudStatus.inbound;
   if (part === "programs") return hudStatus.programs;
   const t = storyStatus.transmission;
-  return t === "waiting" || t === "typing" ? hudStatus.searching : hudStatus.detected;
+  // Once the line under the logo says "Signal detected.", the HUD says nothing more (no duplicate label).
+  return t === "waiting" || t === "typing" ? hudStatus.searching : "";
 }
 
 export default function Hud() {

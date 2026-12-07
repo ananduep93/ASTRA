@@ -5,7 +5,8 @@
  * canvas holds black behind it, see lib/journey.js).
  *  - a kinetic header (SplitText lines, state-based reveal), about 60vh
  *  - a sticky DECK (CSS position: sticky, normal page scrolling, nothing hijacked):
- *    the list of all 15 programs and the live SHAPE box. While the deck is stuck,
+ *    the list of the featured programs (lib/programOrder.js FEATURED; "All 15 missions" after the
+ *    last row goes to /programs) and the live SHAPE box. While the deck is stuck,
  *    every missionIndex.rowVh of scroll moves the list one row; the row at the focus
  *    line is ACTIVE (full white), the others dim (opacity only).
  *  - the shape: the shared dot canvas (components/World/ProgramField.jsx) morphs
@@ -33,13 +34,13 @@ import { stateReveal } from "@/lib/reveal";
 import { openDetail, detailUi } from "@/lib/detail";
 import { indexState, setIndexActive, overlayUi } from "@/lib/missionIndex";
 import { menuUi } from "@/lib/siteUi";
-import { ORDERED, TOTAL } from "@/lib/programOrder";
+import Link from "next/link";
+import { programs } from "@/data/programs";
+import { FEATURED, TOTAL, numberOf, listName } from "@/lib/programOrder";
 import ShapeArt from "./ShapeArt";
 
 const pad = (n) => String(n).padStart(2, "0");
 const isLive = () => document.documentElement.dataset.world === "live";
-const IDS = ORDERED.map((p) => p.id);
-const N = IDS.length;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 /** True on the static page (low tier, no WebGL, reduced motion): rows then show their static shape. */
@@ -56,8 +57,15 @@ function useStaticWorld() {
   return on;
 }
 
-export default function MissionIndex() {
+/**
+ * ids: the missions this list shows, in order (home: the six FEATURED). allHref: where the
+ * "All 15 missions" button after the last row goes (null: no button).
+ */
+export default function MissionIndex({ ids = FEATURED, allHref = "/programs" }) {
   const root = useRef(null);
+  const IDS = ids;
+  const N = IDS.length;
+  const list = IDS.map((id) => programs.find((p) => p.id === id)).filter(Boolean);
   const staticWorld = useStaticWorld();
 
   /*
@@ -378,7 +386,10 @@ export default function MissionIndex() {
         finaleGate.hold = Number(gsap.getProperty(win, "opacity")) > 0.001;
 
         setIndexActive(IDS[shown]);
-        indexState.offsetY = deckTop; // the deck is stuck at the top: 0
+        // The deck is stuck at the top: 0. Coming in from below the shape follows the stage box; once
+        // the deck lets go after the last row, the shape STAYS where it is (it never scrolls away with
+        // the list), so the finale takes its dots over on screen: no empty frame between the two.
+        indexState.offsetY = Math.max(0, deckTop);
         const active = ready && onScreen && partAt(toVh(scrollState.smooth)) === "programs";
         indexState.on = active;
 
@@ -452,20 +463,20 @@ export default function MissionIndex() {
           <div className="mindex-stage" aria-hidden="true" />
           <div className="mindex-window">
             <ol className="mindex-list" aria-label={ICOPY.listLabel}>
-              {ORDERED.map((p, i) => (
+              {list.map((p) => (
                 <li key={p.id}>
                   <button
                     type="button"
                     className="index-row"
                     data-id={p.id}
                     aria-haspopup="dialog"
-                    aria-label={`${p.name}, ${p.squad}, mission ${i + 1} of ${TOTAL}. ${COPY.open}`}
+                    aria-label={`${p.name}, ${p.squad}, mission ${numberOf(p.id)} of ${TOTAL}. ${COPY.open}`}
                     style={{ "--squad": `var(--squad-${p.squad})` }}
                     onClick={(e) => openDetail(p.id, IDS, e.currentTarget)}
                   >
                     <span className="index-meta" aria-hidden="true">
                       <span className="index-num">
-                        {pad(i + 1)} / {pad(TOTAL)}
+                        {pad(numberOf(p.id))} / {pad(TOTAL)}
                       </span>
                       <span className="index-tag">
                         <span className="index-tag-dot" />
@@ -473,12 +484,21 @@ export default function MissionIndex() {
                       </span>
                     </span>
                     <span className="index-name" aria-hidden="true">
-                      <span className="index-name-in">{p.name}</span>
+                      <span className="index-name-in">{listName(p)}</span>
                     </span>
                     {staticWorld && <ShapeArt programId={p.id} className="index-art" />}
                   </button>
                 </li>
               ))}
+              {/* Inside the list: it rides the list's transform, right under the last row. */}
+              {allHref && (
+                <li className="mindex-all-item">
+                  <Link href={allHref} className="mindex-all">
+                    <span>{ICOPY.all(TOTAL)}</span>
+                    <span aria-hidden="true">→</span>
+                  </Link>
+                </li>
+              )}
             </ol>
           </div>
         </div>

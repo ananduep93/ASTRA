@@ -1504,6 +1504,41 @@ button.squad-row:focus-visible .squad-name {
   text-transform: uppercase;
   text-wrap: balance;
 }
+/* "All 15 missions ->": after the last row (inside the list, so it rides the deck's transform).
+   The same language as the program panel's live REGISTER button: accent outline, uppercase. */
+.mindex-all-item {
+  padding: var(--astra-space-md) 0 var(--astra-space-lg);
+}
+.mindex-all {
+  display: inline-flex;
+  min-height: 48px;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 1.1rem;
+  border: 1px solid var(--astra-accent);
+  border-radius: 2px;
+  color: var(--astra-white);
+  font-weight: 600;
+  font-size: 0.875rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-decoration: none;
+  transition: background-color var(--astra-dur-fast) var(--astra-ease-out);
+}
+.mindex-all:hover {
+  background: color-mix(in srgb, var(--astra-accent) 14%, transparent);
+}
+.mindex-all:focus-visible {
+  outline: 2px solid var(--astra-accent);
+  outline-offset: 4px;
+}
+.mindex-all span[aria-hidden="true"] {
+  display: inline-block;
+  transition: transform var(--astra-dur-fast) var(--astra-ease-out);
+}
+.mindex-all:hover span[aria-hidden="true"] {
+  transform: translateX(4px);
+}
 .index-art {
   display: none;
   grid-column: 2;

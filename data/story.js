@@ -30,7 +30,8 @@ export const programsCopy = {
 export const indexCopy = {
   label: "Mission index", // EDITABLE
   subline: "Scroll the roster. Tap a mission for its file.", // EDITABLE
-  listLabel: "All 15 missions",
+  listLabel: "Featured missions",
+  all: (n) => `All ${n} missions`, // the button after the last row (to /programs)
   browse: "Browse as cards", // opens the cards overlay
 };
 
@@ -71,7 +72,6 @@ export const menu = {
 /* HUD status text (top right). */
 export const hudStatus = {
   searching: "Signal: searching", // before the opening line has played
-  detected: "Signal: detected", // after it
   programs: "Mission files", // in the programs section
   inbound: "All missions: inbound", // finale, while the dots gather
   online: "All missions: online", // finale, once the logo has formed
