@@ -62,7 +62,7 @@ touched, and every deleted row is kept in the audit log.
 ## Opening registration (checklist)
 
 1. Coordinator confirms fee, team size, rules, date, venue, prizes → enter them in **Programs**, tick *Fee confirmed*, tick *Registration open*.
-2. Upload the real UPI QR as `public/payments/upi-qr.png` and set the UPI ID in **Settings**.
+2. Upload the real UPI QR as `public/payments/upi-qr.png` (the placeholder was removed for release: until the real file exists, the payment step shows the UPI ID as text) and set the UPI ID in **Settings**.
 3. **Settings** → *Registration open* (master switch).
 4. In the code: `data/site.js` → `REGISTRATION_OPEN = true`, deploy.
 
