@@ -693,7 +693,13 @@ html.route-held .page-spacer {
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: none; /* scrolls if it must, never shows a track */
-  background: var(--astra-panel);
+  /* The hero's dark-emerald mood, not a flat black: a deep fog bank rising from the bottom,
+     a faint emerald lift top-left, over the green-black panel (theme tokens only). */
+  background:
+    radial-gradient(130% 75% at 50% 112%, var(--bg-fog-deep), transparent 62%),
+    radial-gradient(70% 55% at 8% -6%, var(--bg-fog-high), transparent 70%),
+    radial-gradient(60% 45% at 100% 40%, color-mix(in srgb, var(--astra-accent) 6%, transparent), transparent 70%),
+    var(--astra-panel);
   color: var(--astra-white);
   color-scheme: dark;
   visibility: hidden;
