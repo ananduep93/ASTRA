@@ -178,8 +178,7 @@ html[data-world="live"] .hero-title-wrap {
   visibility: hidden;
 }
 /* The home page's intro chrome stays mounted for the page load (components/Route/HomeChrome.jsx): never off home. */
-:root[data-page="programs"] .skip-intro,
-:root[data-page="programs"] .skip-veil,
+:root[data-page="programs"] .enter-gate,
 :root[data-page="programs"] .scroll-cue,
 :root[data-page="programs"] .intro-poster {
   display: none;
@@ -976,44 +975,110 @@ button.squad-row:focus-visible .squad-name {
   user-select: none;
 }
 
-/* ------------------------------------------------------------ skip intro */
-.skip-intro {
+/* ------------------------------------------------------------ enter gate */
+/* "Enter ASTRA" (components/Story/EnterGate.jsx): a pill under the emblem while the intro holds.
+   The fill wipes in on hover (clip-path), the arrow nudges, a soft ring breathes while it waits. */
+.enter-gate {
   position: fixed;
-  bottom: calc(var(--hud-edge-b) + 18px);
+  bottom: calc(var(--hud-edge-b) + 40px);
   left: 50%;
   z-index: 12; /* outside #page-wrapper: above the page content (10), under the menu (55) */
-  display: grid;
-  place-items: center;
-  width: 44px; /* small sign, still a full 44px tap target */
-  height: 44px;
-  padding: 0;
-  border: 1px solid color-mix(in srgb, var(--astra-accent) 45%, transparent);
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--astra-black) 55%, transparent);
-  color: color-mix(in srgb, var(--astra-white) 85%, transparent);
+  display: inline-flex;
+  min-height: 52px;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0 1.6rem 0 1.85rem;
+  border: 1px solid color-mix(in srgb, var(--astra-accent) 70%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--astra-black) 60%, transparent);
+  color: var(--astra-white);
+  font-family: var(--astra-font-body);
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  width: max-content;
   cursor: pointer;
   opacity: 0;
-  transform: translateX(-50%);
+  translate: -50% 0;
+  isolation: isolate;
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
 }
-.skip-intro[hidden] {
+.enter-gate[hidden] {
   display: none;
 }
-@media (hover: hover) {
-  .skip-intro:hover {
-    border-color: var(--astra-accent-hover);
-    color: var(--astra-white);
+.enter-gate-fill {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--astra-accent);
+  clip-path: inset(0 100% 0 0 round 999px);
+  transition: clip-path var(--astra-dur-base) var(--astra-ease-out);
+}
+.enter-gate-text {
+  display: inline-block;
+  transition: color var(--astra-dur-fast) var(--astra-ease-out);
+}
+.enter-gate-arrow {
+  display: inline-block;
+  transition: transform var(--astra-dur-base) var(--astra-ease-out);
+}
+/* The breathing ring while it waits (its own layer: transform + opacity only). */
+.enter-gate::after {
+  position: absolute;
+  inset: -1px;
+  border: 1px solid var(--astra-accent);
+  border-radius: inherit;
+  content: "";
+  opacity: 0;
+  pointer-events: none;
+  animation: astra-enter-ring 2.4s var(--astra-ease-out) 1s infinite;
+}
+@keyframes astra-enter-ring {
+  0% {
+    opacity: 0.7;
+    transform: scale(1);
+  }
+  70%,
+  100% {
+    opacity: 0;
+    transform: scale(1.25, 1.6);
   }
 }
-.skip-intro:focus-visible {
-  outline: 2px solid var(--astra-accent);
-  outline-offset: 3px;
+@media (hover: hover) {
+  .enter-gate:hover .enter-gate-fill {
+    clip-path: inset(0 0 0 0 round 999px);
+  }
+  .enter-gate:hover .enter-gate-text,
+  .enter-gate:hover .enter-gate-arrow {
+    color: var(--astra-black);
+  }
+  .enter-gate:hover .enter-gate-arrow {
+    transform: translateX(5px);
+  }
 }
-/* The scroll cue (components/Story/ScrollCue.jsx): above the Skip button, once the intro lock lifts.
+.enter-gate:focus-visible {
+  outline: 2px solid var(--astra-accent);
+  outline-offset: 4px;
+}
+.enter-gate[data-pressed] .enter-gate-fill {
+  clip-path: inset(0 0 0 0 round 999px);
+}
+.enter-gate[data-pressed] .enter-gate-text,
+.enter-gate[data-pressed] .enter-gate-arrow {
+  color: var(--astra-black);
+}
+.enter-gate[data-pressed]::after {
+  animation: none;
+}
+/* The scroll cue (components/Story/ScrollCue.jsx): at the bottom centre, once the intro lock lifts.
    A word and a thin line with a light running down it. Opacity in/out from GSAP; no bounce. */
 .scroll-cue {
   position: fixed;
   left: 50%;
-  bottom: calc(var(--hud-edge-b) + 18px + 44px + 20px); /* clear of the Skip button (44px tall) */
+  bottom: calc(var(--hud-edge-b) + 40px); /* where the Enter button was (it is gone by then) */
   z-index: 11;
   display: flex;
   flex-direction: column;
@@ -1063,17 +1128,6 @@ button.squad-row:focus-visible .squad-name {
     opacity: 0.5;
   }
 }
-/* The jump's short black veil (above the page and HUD, under the menu). */
-.skip-veil {
-  position: fixed;
-  inset: 0;
-  z-index: 58;
-  background: var(--astra-black);
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-}
-
 /* ---------------------------------------------------------------- footer */
 /* Off-white, after the finale. Its top edge rising over the fixed finale is the wipe. */
 .site-footer {
@@ -1339,25 +1393,12 @@ button.squad-row:focus-visible .squad-name {
 }
 
 /* --------------------------------------------------------- transmission */
-/* The opening line under the headline, and the comet that brings the logo in. */
+/* The logo arrival: small dots gather into the HUD mark, the logo scales up out of them. */
 .transmission {
   position: fixed;
   inset: 0;
   z-index: 2;
   pointer-events: none;
-}
-.transmission-line {
-  position: absolute;
-  top: 0;
-  right: var(--astra-space-gutter);
-  left: var(--astra-space-gutter);
-  font-size: max(0.875rem, var(--astra-text-small));
-  font-weight: 600;
-  letter-spacing: 0.14em;
-  text-align: center;
-  text-transform: uppercase;
-  text-wrap: balance; /* no single word left alone on a phone */
-  opacity: 0; /* shown when it types in */
 }
 .transmission-comet,
 .transmission-trail i {
@@ -1403,6 +1444,19 @@ button.squad-row:focus-visible .squad-name {
   flex-direction: column;
   justify-content: flex-end;
   padding: calc(var(--hud-clear) + var(--astra-space-md)) calc(var(--astra-space-gutter) + 18px) var(--astra-space-lg) var(--astra-space-gutter);
+}
+/* Live home: the header is for screen readers only. The list starts at the top of the page, so
+   scrolling back up from the first program goes straight back to the hero (lib/heroExit.js) instead
+   of showing a header the forward path never shows. The static page keeps it visible. */
+:root[data-world="live"] .mindex:not(.mindex--all) .mindex-head {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 .mindex-label {
   display: flex;
@@ -2527,7 +2581,6 @@ button.squad-row:focus-visible .squad-name {
   .menu-overlay,
   #page-wrapper,
   .page-dim,
-  .skip-veil,
   .footer-reveal,
   .footer-word-in,
   .footer-emblem,

@@ -5,11 +5,6 @@
  * whatever the team wants. Nothing here is an event fact: dates, venues,
  * fees and rules stay "TBA" until the organisers confirm them.
  */
-/* Opening: types in under the ASTRA 2027 headline once the stars have formed it. */
-export const transmission = {
-  line: "Signal detected.", // EDITABLE
-};
-
 /* The programs section (right after the star-iris). */
 export const programsCopy = {
   label: "Mission files", // EDITABLE
@@ -80,7 +75,7 @@ export const menu = {
 
 /* HUD status text (top right). */
 export const hudStatus = {
-  searching: "Signal: searching", // before the opening line has played
+  searching: "Signal: searching", // until the logo has arrived in the corner
   programs: "Mission files", // in the programs section
   inbound: "All missions: inbound", // finale, while the dots gather
   online: "All missions: online", // finale, once the wordmark has formed

@@ -16,7 +16,9 @@
  *    emblemIntro.lockTimeout seconds after the dots have formed, an absolute cap, the tab
  *    coming back from hidden, a width or orientation change (these finish the opening at once);
  *  - then shows the scroll cue (introStatus.lock -> components/Story/ScrollCue.jsx);
- *  - Skip / a menu jump / a programmatic trip end the intro (settled hero);
+ *  - the intro holds on the emblem until "Enter ASTRA" (components/Story/EnterGate.jsx); nothing
+ *    times out while it waits;
+ *  - a menu jump / a programmatic trip end the intro (settled hero);
  *  - stall guards: the canvas never starts (emblemIntro.pendingLimit) or the intro time
  *    stops moving while the tab is visible (emblemIntro.stallSeconds) -> settled hero.
  */
@@ -33,6 +35,7 @@ import {
   skipEmblemIntro,
   emblemMeta,
   installIntroDebug,
+  atGate,
 } from "@/lib/intro";
 import { lockScroll, unlockScroll } from "@/lib/scrollLock";
 import { tripActive } from "@/lib/scrollStore";
@@ -81,9 +84,10 @@ export default function IntroPoster() {
       // at: page time (ms since navigation) the scroll came back; why: what lifted it.
       introStatus.lock = { at: Math.round(performance.now()), why };
     };
-    // A safety net fired: finish the opening at once (settled hero, line, HUD mark), then unlock.
+    // A safety net fired: finish the opening at once (settled hero, HUD mark), then unlock.
+    // Never while it waits for "Enter ASTRA": the visitor is in control there (EnterGate).
     const finish = (why) => {
-      if (!locked) return;
+      if (!locked || atGate()) return;
       if (introActive() || !arrived()) endIntro();
       release(why);
     };
@@ -120,7 +124,8 @@ export default function IntroPoster() {
         else if (tripActive()) skipEmblemIntro();
         else if (introStatus.state === "pending" && (now - mounted) / 1000 > E.pendingLimit) skipEmblemIntro();
         else if (introStatus.state === "running" && !introStatus.paused && !document.hidden) {
-          if (introStatus.t !== lastT) {
+          if (atGate()) lastMove = now; // holding for Enter on purpose: not a stall
+          else if (introStatus.t !== lastT) {
             lastT = introStatus.t;
             lastMove = now;
           } else if ((now - lastMove) / 1000 > E.stallSeconds) skipEmblemIntro();
@@ -130,10 +135,12 @@ export default function IntroPoster() {
       if (!introActive() && introStatus.variant !== "static") hide();
       if (locked) {
         if (!introActive() && arrived()) release("arrival");
-        else {
+        else if (!(introActive() && introStatus.gate === "closed")) {
+          // (While the intro waits for "Enter ASTRA" nothing times out: the safety cap counts from the press.)
+          const from = introStatus.gate === "open" ? introStatus.gateOpenedAt : mounted;
           if (!formedAt && introFormed()) formedAt = now;
           if (formedAt && (now - formedAt) / 1000 > E.lockTimeout) finish("timeout");
-          else if ((now - mounted) / 1000 > E.pendingLimit + timelineFor(introStatus.variant).duration + E.lockTimeout)
+          else if ((now - from) / 1000 > E.pendingLimit + timelineFor(introStatus.variant).duration + E.lockTimeout)
             finish("cap");
         }
       }

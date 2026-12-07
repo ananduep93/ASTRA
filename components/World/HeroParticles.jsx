@@ -39,6 +39,7 @@ import {
   loadEmblemPoints,
   emblemHeightPx,
   emblemMeta,
+  gateClamp,
 } from "@/lib/intro";
 
 const WHITE = new THREE.Color(colors.white);
@@ -392,6 +393,9 @@ const vertexShader = /* glsl */ `
     float farFade = 1.0 - smoothstep(uFogNear, uFogFar, dist);  // fog: fade out, works on any background
     vAlpha = nearFade * farFade * twinkle * glow * uAlpha * exitA;
     vRed = step(0.5, aKind) * (1.0 - step(1.5, aKind));
+    // No background stars: the "star" dots are only seen while they are part of the emblem, and fade
+    // out as they leave it (the hero and the intro keep a clean dark background).
+    vAlpha *= mix(1.0, onEmblem, step(1.5, aKind));
   }
 `;
 
@@ -691,7 +695,8 @@ export default function HeroParticles({ count, detailCount = count }) {
           introStatus.t = Math.max(0, introStatus.seek);
           introStatus.seek = null;
         } else if (!introStatus.paused && !introStatus.frozen) {
-          introStatus.t += Math.min(delta, scrollSmoothing.maxDelta); // a long frame or a hidden tab never jumps ahead
+          // A long frame or a hidden tab never jumps ahead; the ENTER hold stops the clock (lib/intro.js).
+          introStatus.t = gateClamp(introStatus.t + Math.min(delta, scrollSmoothing.maxDelta));
         }
         fr = introFrame(introStatus.t, introStatus.variant);
         if (fr.done && !introStatus.paused) {
