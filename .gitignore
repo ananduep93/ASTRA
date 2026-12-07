@@ -24,5 +24,3 @@ next-env.d.ts
 /reels/
 /Program Details/
 /Claude outputs/
-# reel-3 has another account's watermark: not published until permission
-/public/reels/reel-3.*

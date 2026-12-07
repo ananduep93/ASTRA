@@ -65,6 +65,7 @@
 }
 .reel-video {
   display: block;
+  cursor: pointer;
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -142,4 +143,42 @@
     width: min(70vw, 17rem);
     scroll-snap-align: center;
   }
+}
+
+/* The posters, after the reels. */
+.memories-photos {
+  display: grid;
+  gap: 1rem;
+  pointer-events: auto;
+}
+.memories-photos .memories-hint {
+  text-align: center;
+}
+.memories-trail-box {
+  position: relative;
+  height: clamp(18rem, 55svh, 34rem);
+  border: 1px solid color-mix(in srgb, var(--astra-white) 12%, transparent);
+  border-radius: 14px;
+  overflow: hidden;
+}
+.memories-trail-box .trail {
+  z-index: 0;
+}
+.memories-strip {
+  display: flex;
+  gap: 0.75rem;
+  margin: 0 calc(-1 * clamp(1rem, 4vw, 3rem));
+  padding: 0 clamp(1rem, 4vw, 3rem);
+  overflow-x: auto;
+  list-style: none;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+}
+.memories-strip-img {
+  flex: none;
+  width: min(60vw, 14rem);
+  aspect-ratio: 16 / 9;
+  border-radius: 12px;
+  background: var(--astra-panel) center / cover no-repeat;
+  scroll-snap-align: center;
 }
