@@ -9,6 +9,7 @@ import { registerCopy as COPY } from "@/data/register";
 export const metadata = {
   title: "Register · ASTRA 2027",
   description: "Register for an ASTRA 2027 program.",
+  alternates: { canonical: "/register" },
 };
 
 export default function Page() {

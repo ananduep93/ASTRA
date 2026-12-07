@@ -16,6 +16,8 @@ import Footer from "@/components/Footer/Footer";
 import HeroExit from "@/components/Story/HeroExit";
 import { finale as FIN, touchScroll } from "@/lib/motion";
 
+export const metadata = { alternates: { canonical: "/" } };
+
 /** Scroll room for a fixed part of the story (removed in static mode). Touch screens get more (CSS, no reload jump). */
 function Spacer({ vh }) {
   return (
