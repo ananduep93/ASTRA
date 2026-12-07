@@ -2431,6 +2431,21 @@ button.squad-row:focus-visible .squad-name {
   font-weight: 600;
   text-transform: uppercase;
 }
+/* Rules can be a paragraph: a full-width row whose text scrolls inside a short box, so the
+   panel never grows over the shape (a phone at 360px included). */
+.detail-facts div[data-key="rules"] {
+  grid-column: 1 / -1;
+  flex-direction: column;
+  gap: 2px;
+}
+.detail-facts div[data-key="rules"] dd {
+  max-height: min(7.5em, 16svh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  line-height: 1.45;
+  white-space: pre-line;
+}
 .detail-register {
   display: flex;
   min-height: 48px;

@@ -572,7 +572,17 @@ export default function ProgramField({ count, detailCount = count }) {
         d.version = detailState.version;
         const phase = detailState.phase;
         if (!detailState.open) {
-          // Hidden: at once (the printed card took over), or fading (nothing to land on).
+          // Hidden: at once (the printed card took over), or fading (nothing to land on), or
+          // "index": the swap's close has flown the dots back onto the list shape, so the mission
+          // index takes them over exactly where they are (no fade, no re-form).
+          if (phase === "index") {
+            const I1 = ix.current;
+            I1.handFrom = d.indexTo ?? d.to;
+            I1.handId = detailState.programId;
+            I1.handAt = now; // only good for a moment: the index must take it over right away
+            I1.alpha = Math.max(I1.alpha, d.alpha);
+          }
+          d.indexTo = null;
           d.phase = phase === "fade" ? "fade" : null;
           if (phase !== "fade") {
             d.active = false;
@@ -616,8 +626,20 @@ export default function ProgramField({ count, detailCount = count }) {
             u.uSigParams.value.set(0, 0, 0, 0);
           } else {
             const program = programs.find((p) => p.id === detailState.programId);
-            const next = sampleDetailCached(count, program, detailState.rect, n);
+            // "return" (the swap's close): back onto the mission index's shape, as the index draws it.
+            const back = phase === "return" && !!indexState.rect;
+            const next = back ? sampleDetailCached(count, program, indexState.rect, n, true) : sampleDetailCached(count, program, detailState.rect, n);
             to = next.points;
+            d.indexTo = null;
+            if (back) {
+              // The index plane sits offsetY px lower; this plane does not: shift the target to match.
+              d.indexTo = next.points;
+              const dy = indexState.offsetY * wpp;
+              if (dy) {
+                to = Float32Array.from(next.points);
+                for (let i = 1; i < to.length; i += 3) to[i] -= dy;
+              }
+            }
             u.uCenter.value.set(next.frame.cx, next.frame.cy);
             if (glow.current) {
               glow.current.position.set(next.frame.cx, next.frame.cy, -0.2);
@@ -626,7 +648,10 @@ export default function ProgramField({ count, detailCount = count }) {
             }
             u.uSigParams.value.fromArray(signatureParams(detailState.squad, next.frame));
             d.stagger = F.stagger;
-            if (phase === "open" && detailState.from) {
+            if (back) {
+              from = current ?? to;
+              d.duration = DET.swap.close;
+            } else if (phase === "open" && detailState.from) {
               // A fresh buffer every open: nothing of a previous program can survive.
               from = new Float32Array(count * 3);
               fillHalftone(from, n, detailState.from, wpp, seededRandom(55));
@@ -639,9 +664,10 @@ export default function ProgramField({ count, detailCount = count }) {
               d.turb = turbNow;
               d.duration = DET.switchForm;
             } else if (fromIndex) {
+              // The swap's open: one clean ease-in-out flight from the list shape (right) into the
+              // detail's art (left; up on phones), no turbulence.
               from = current;
-              u.uTurb.value = MI.turbulence;
-              d.duration = DET.form;
+              d.duration = DET.swap.open;
             } else {
               from = cloudPoints(count, next.frame.cx, next.frame.cy);
               d.duration = DET.form * 2;
@@ -726,7 +752,11 @@ export default function ProgramField({ count, detailCount = count }) {
     const handing = exitState.enabled && exitState.state !== "index";
     const want = handing
       ? exitState.fieldAlpha > 0 && indexState.rect ? exitState.firstId : null
-      : indexState.on && indexState.rect ? indexState.id : null;
+      : indexState.on && indexState.rect
+        ? indexState.id
+        : I.handFrom && now - I.handAt < 0.5
+          ? I.handId
+          : null;
     const fin = finaleAt(toVh(scrollState.smooth));
     // Into the finale, the index shape does not fade: the finale takes its dots over as they are.
     if (want || (I.alpha > 0 && !fin)) {
@@ -749,14 +779,19 @@ export default function ProgramField({ count, detailCount = count }) {
         const next = sampleDetailCached(count, program, indexState.rect, nDetail, true);
         const m = Math.min(1, (now - I.start) / MI.form);
         const moving = mode.current === "index" && !!I.to && I.alpha > 0.05;
+        // Handed back by the detail's swap close: the dots are on this very shape already.
+        const handed = !handing && !!I.handFrom && I.handId === want;
         const from = handing
           ? next.points
-          : moving
-            ? currentPoints({ from: I.from, to: I.to, stagger: F.stagger }, data.seed, nDetail, m)
-            : fromFinale ?? cloudPoints(count, next.frame.cx, next.frame.cy);
+          : handed
+            ? I.handFrom
+            : moving
+              ? currentPoints({ from: I.from, to: I.to, stagger: F.stagger }, data.seed, nDetail, m)
+              : fromFinale ?? cloudPoints(count, next.frame.cx, next.frame.cy);
         const to = next.points;
         fill(pts, from, to);
-        Object.assign(I, { id: want, from, to, start: handing ? now - MI.form : now });
+        Object.assign(I, { id: want, from, to, start: handing || handed ? now - MI.form : now });
+        I.handFrom = null;
         const sq = program.squad;
         u.uCenter.value.set(next.frame.cx, next.frame.cy);
         u.uSigParams.value.fromArray(signatureParams(sq, next.frame));

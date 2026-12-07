@@ -356,7 +356,9 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs", va
         // The menu has the page tilted away: its rects are not real, so hold everything as it is.
         // Same while a page transition carries this page off (lib/pageTransition.js).
         if (menuUi.frozen || routeState.leaving || routeHeld()) return;
-        if (detailUi.open) return off(); // the detail takes the dots over
+        // The detail takes the dots over; while it closes, the list follows the page again (under
+        // the fading surface), so it is already on the program shown when the surface is gone.
+        if (detailUi.open && !detailUi.closing) return off();
         if (!isLive() || !M.ok) {
           off();
           clearStates();
