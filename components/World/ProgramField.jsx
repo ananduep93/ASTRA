@@ -559,10 +559,10 @@ export default function ProgramField({ count, detailCount = count }) {
     if (amb) amb.visible = false;
 
     /* ---- program detail: time-driven, in front of wherever the camera is ---- */
-    if (detailState.warm) {
-      // Prepare the next shape in a quiet frame (while the card grows), so the take-over frame is light.
-      const { programId, rect } = detailState.warm;
-      detailState.warm = null;
+    if (detailState.warm?.length) {
+      // Prepare a shape in a quiet frame (while the card grows, or the neighbours of the open
+      // mission once it has landed), one per frame, so the frame that needs it is light.
+      const { programId, rect } = detailState.warm.shift();
       const program = programs.find((p) => p.id === programId);
       if (program && rect) sampleDetailCached(count, program, rect, nDetail);
     }

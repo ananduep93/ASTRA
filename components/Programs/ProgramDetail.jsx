@@ -614,6 +614,24 @@ export default function ProgramDetail({ basePath = null, title = null }) {
     [view, urlFor]
   );
 
+  // Once the page is quiet, the canvas prepares the previous and next missions' shapes, so a
+  // prev / next press never samples a shape in its own frame. Same box as the open (artRect).
+  useEffect(() => {
+    const list = view.list;
+    if (!view.id || !list || list.length < 2) return;
+    const idle = window.requestIdleCallback ?? ((fn) => setTimeout(fn, 400));
+    const cancel = window.cancelIdleCallback ?? clearTimeout;
+    const h = idle(
+      () => {
+        if (!liveCanvas() || !detailState.open) return;
+        const i = list.indexOf(view.id);
+        for (const d of [1, -1]) warmDetailShape(list[(i + d + list.length) % list.length], artRect.current);
+      },
+      { timeout: 1500 }
+    );
+    return () => cancel(h);
+  }, [view.id, view.list]);
+
   /* ------------------------------------------------ events and routing */
   // A link opens a program after a short delay (the scroll lands first). Any newer
   // open or close cancels that pending open, so it can never reopen a closed detail.
