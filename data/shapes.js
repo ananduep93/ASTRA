@@ -67,6 +67,79 @@ const tShirt = (cx, top, s) =>
     )
   );
 
+
+/** A capsule (thick line with round ends) from (x0, y0) to (x1, y1), radius r. */
+const capsule = (x0, y0, x1, y1, r, n = 10) => {
+  const a = Math.atan2(y1 - y0, x1 - x0);
+  const arc = (cx, cy, from) =>
+    Array.from({ length: n + 1 }, (_, k) => {
+      const t = from + (k / n) * Math.PI;
+      return [cx + r * Math.cos(t), cy + r * Math.sin(t)];
+    });
+  return polygon([...arc(x1, y1, a - Math.PI / 2), ...arc(x0, y0, a + Math.PI / 2)]);
+};
+/**
+ * A body along the axis A -> B whose half-width at t (0..1 along the axis) is w(t): a tapered
+ * band, sampled n times on each side (brush parts, strokes).
+ */
+const alongAxis = ([ax, ay], [bx, by], t0, t1, w, n = 16) => {
+  const L = Math.hypot(bx - ax, by - ay);
+  const ux = (bx - ax) / L, uy = (by - ay) / L;
+  const at = (t, side) => {
+    const hw = w(t) * side;
+    return [ax + ux * L * t - uy * hw, ay + uy * L * t + ux * hw];
+  };
+  const ts = Array.from({ length: n + 1 }, (_, k) => t0 + ((t1 - t0) * k) / n);
+  return polygon([...ts.map((t) => at(t, 1)), ...ts.reverse().map((t) => at(t, -1))]);
+};
+/** Cubic Bezier point at t. */
+const bez = (p0, p1, p2, p3, t) => {
+  const u = 1 - t;
+  return [0, 1].map((k) => u * u * u * p0[k] + 3 * u * u * t * p1[k] + 3 * u * t * t * p2[k] + t * t * t * p3[k]);
+};
+/**
+ * A tapered stroke along a cubic Bezier, half-width w(t), cut into pieces wherever `keepOut(x, y)`
+ * is true (so a stroke can pass BEHIND another part with a clear gap instead of merging into it:
+ * as dots, touching fills read as one blob).
+ */
+const bezierStroke = (p0, p1, p2, p3, w, keepOut = () => false, n = 64) => {
+  const pts = Array.from({ length: n + 1 }, (_, k) => {
+    const t = k / n;
+    const [x, y] = bez(p0, p1, p2, p3, t);
+    const [x2, y2] = bez(p0, p1, p2, p3, Math.min(1, t + 1e-3));
+    const [x1, y1] = bez(p0, p1, p2, p3, Math.max(0, t - 1e-3));
+    const l = Math.hypot(x2 - x1, y2 - y1) || 1;
+    return { t, x, y, nx: -(y2 - y1) / l, ny: (x2 - x1) / l };
+  });
+  const runs = [];
+  let run = [];
+  for (const p of pts) {
+    if (keepOut(p.x, p.y)) {
+      if (run.length > 1) runs.push(run);
+      run = [];
+    } else run.push(p);
+  }
+  if (run.length > 1) runs.push(run);
+  return runs.map((r) =>
+    polygon([
+      ...r.map((p) => [p.x + p.nx * w(p.t), p.y + p.ny * w(p.t)]),
+      ...[...r].reverse().map((p) => [p.x - p.nx * w(p.t), p.y - p.ny * w(p.t)]),
+    ])
+  );
+};
+/** Distance from (x, y) to the segment A -> B. */
+const segDist = (x, y, [ax, ay], [bx, by]) => {
+  const dx = bx - ax, dy = by - ay;
+  const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)));
+  return Math.hypot(x - ax - t * dx, y - ay - t * dy);
+};
+
+/* Face Painting geometry: the brush lies on this axis (handle end -> bristle tip). */
+const BRUSH_A = [14, 90];
+const BRUSH_B = [82, 22];
+/* Corporate Walk: hips and the stride. */
+const WALK = { shoulderL: [41.5, 30.5], shoulderR: [58.5, 30.5] };
+
 export const SHAPES = {
   /* ------------------------------------------- the 5 original hero shapes */
 
@@ -117,17 +190,7 @@ export const SHAPES = {
 
   /* ------------------------------------------------------ 10 new shapes */
 
-  // Face Painting: a face outline (eyes, smile) with paint on both cheeks:
-  // a star on one, a short brush swoosh on the other (kept clear of the mouth).
-  faceBrush: {
-    parts: [
-      { d: join(ellipse(50, 50, 34, 42), ellipse(50, 50, 26.5, 34.5)), rule: "evenodd" },
-      { d: join(circle(39, 36, 4.6), circle(61, 36, 4.6)), rule: "nonzero" },
-      { d: arcBand(50, 52, 14, 19.5, 30, 150), rule: "nonzero" },
-      { d: polygon(starPoints(67, 52, 9, 4, 5)), rule: "nonzero" },
-      { d: "M25 54 C28 48 34 46 41 47 L41 52 C35 51 31 53 28 57 Z", rule: "nonzero" },
-    ],
-  },
+
 
   // Theme Dance: two beamed music notes riding a flowing wave.
   noteWave: {
@@ -169,23 +232,7 @@ export const SHAPES = {
     ),
   },
 
-  // RJ Hunt: a microphone on a stand with sound waves on both sides.
-  micWaves: {
-    parts: [
-      { d: "M40 22 A10 10 0 0 1 60 22 L60 46 A10 10 0 0 1 40 46 Z", rule: "nonzero" },
-      { d: arcBand(50, 44, 15, 20, 0, 180), rule: "nonzero" },
-      { d: join(rect(47.5, 63, 5, 15), rect(35, 78, 30, 5)), rule: "nonzero" },
-      {
-        d: join(
-          arcBand(50, 34, 26, 31, -38, 38),
-          arcBand(50, 34, 37, 42, -32, 32),
-          arcBand(50, 34, 26, 31, 142, 218),
-          arcBand(50, 34, 37, 42, 148, 212)
-        ),
-        rule: "nonzero",
-      },
-    ],
-  },
+
 
   // Logo Design: a pen-tool nib drawing a curve that carries three anchor points.
   penCurve: {
@@ -193,6 +240,82 @@ export const SHAPES = {
       { d: join("M50 6 L67 32 L59 58 L50 66 L41 58 L33 32 Z", rect(48, 30, 4, 22), circle(50, 30, 4.5)), rule: "evenodd" },
       { d: "M6 86 C24 66 40 62 50 72 C60 82 76 78 94 62 L96 70 C78 88 60 92 48 80 C38 70 26 74 10 92 Z", rule: "nonzero" },
       { d: join(rect(2, 81, 11, 11), rect(44.5, 70, 11, 11), rect(87, 59, 11, 11)), rule: "nonzero" },
+    ],
+  },
+
+  /* ---------------------------------- redrawn: clear outlines at 390px */
+
+  // Face Painting: a paintbrush (handle, ferrule, bristles) lying diagonally, with a curved paint
+  // stroke behind it. Every gap is at least ~8 units: sampling thickens shapes by HALFTONE.bold
+  // (3.2), so narrower gaps close and the parts read as one blob.
+  brushStroke: {
+    parts: [
+      { d: join(alongAxis(BRUSH_A, BRUSH_B, 0, 0.47, (t) => 2.6 + 1.6 * (t / 0.47)), circle(BRUSH_A[0], BRUSH_A[1], 2.6)), rule: "nonzero" },
+      { d: alongAxis(BRUSH_A, BRUSH_B, 0.55, 0.67, () => 5.4, 4), rule: "nonzero" },
+      { d: alongAxis(BRUSH_A, BRUSH_B, 0.75, 1, (t) => { const u = (t - 0.75) / 0.25; return (5.6 + 2.4 * Math.sin(Math.PI * Math.min(u, 0.5))) * Math.pow(1 - u, 0.55); }), rule: "nonzero" },
+      {
+        d: join(
+          ...bezierStroke(
+            [5, 62], [26, 22], [58, 98], [96, 46],
+            (t) => 1.2 + 6.4 * Math.pow(Math.sin(Math.PI * t), 0.55),
+            (x, y) => segDist(x, y, BRUSH_A, BRUSH_B) < 14
+          )
+        ),
+        rule: "nonzero",
+      },
+    ],
+  },
+
+  // RJ Hunt: a vintage microphone: a tall capsule drawn as an outline with two grille bars, in a
+  // U-shaped yoke on a short stand, with two sound-wave rings on each side (wide gaps, see above).
+  vintageMic: {
+    parts: [
+      {
+        d: join(
+          "M36 22 A14 14 0 0 1 64 22 L64 42 A14 14 0 0 1 36 42 Z",
+          "M41.5 22.5 A8.5 8.5 0 0 1 58.5 22.5 L58.5 41.5 A8.5 8.5 0 0 1 41.5 41.5 Z"
+        ),
+        rule: "evenodd",
+      },
+      { d: join(rect(41, 24.5, 18, 3), rect(41, 36.5, 18, 3)), rule: "nonzero" },
+      { d: arcBand(50, 44, 19.5, 23.5, 28, 152), rule: "nonzero" },
+      { d: join(rect(47.8, 67, 4.4, 14), "M33 87 Q33 81 39 81 L61 81 Q67 81 67 87 L67 89 L33 89 Z"), rule: "nonzero" },
+      {
+        d: join(
+          ...[[31, 34.5, 30], [42.5, 46, 27]].flatMap(([r1, r2, a]) => [
+            arcBand(50, 32, r1, r2, -a, a),
+            arcBand(50, 32, r1, r2, 180 - a, 180 + a),
+          ])
+        ),
+        rule: "nonzero",
+      },
+    ],
+  },
+
+  // Corporate Walk: a figure in a suit mid-stride, a briefcase in the back hand, on a thin runway
+  // line. Head, case and line keep clear gaps from the body (see the note above).
+  suitWalk: {
+    parts: [
+      { d: circle(50, 10, 6.8), rule: "nonzero" },
+      {
+        d: join(
+          polygon([[38.5, 25], [61.5, 25], [59, 56], [41, 56]]),
+          polygon([[45.5, 25], [54.5, 25], [50, 37]])
+        ),
+        rule: "evenodd",
+      },
+      { d: join(capsule(...WALK.shoulderL, 27, 49, 3.4), capsule(...WALK.shoulderR, 69, 46, 3.4)), rule: "nonzero" },
+      { d: join(arcBand(25, 57.5, 2.6, 5, 180, 360), "M16 57.5 L33.5 57.5 Q35 57.5 35 59 L35 71 Q35 72.5 33.5 72.5 L16 72.5 Q14.5 72.5 14.5 71 L14.5 59 Q14.5 57.5 16 57.5 Z"), rule: "nonzero" },
+      {
+        d: join(
+          capsule(53.5, 56, 67, 83, 4.4),
+          capsule(46.5, 56, 41, 83, 4.4),
+          polygon([[63, 82], [75, 82.5], [76, 87], [63, 87]]),
+          polygon([[37, 82], [46, 82], [46, 87], [34, 87]])
+        ),
+        rule: "nonzero",
+      },
+      { d: rect(4, 95, 92, 2.2), rule: "nonzero" },
     ],
   },
 
@@ -214,26 +337,13 @@ export const SHAPES = {
     ],
   },
 
-  // Corporate Walk: a briefcase with a handle, a seam and a clasp.
-  briefcase: {
-    parts: [
-      { d: arcBand(50, 30, 9, 15, 180, 360), rule: "nonzero" },
-      {
-        d: join(
-          "M14 28 L86 28 Q94 28 94 36 L94 80 Q94 88 86 88 L14 88 Q6 88 6 80 L6 36 Q6 28 14 28 Z",
-          rect(6, 50, 88, 6)
-        ),
-        rule: "evenodd",
-      },
-      { d: rect(42, 45, 16, 16), rule: "nonzero" },
-    ],
-  },
+
 };
 
 /** The shape of every program, by program id from data/programs.js. No defaults. */
 export const PROGRAM_SHAPES = {
   photography: "lens",
-  "face-painting": "faceBrush",
+  "face-painting": "brushStroke",
   "theme-dance": "noteWave",
   "fashion-show-group": "threeShirts",
   "fashion-show-single": "dressOnHanger",
@@ -244,8 +354,8 @@ export const PROGRAM_SHAPES = {
   "mini-militia": "crosshair",
   "best-manager": "trophy",
   "business-quiz": "questionBubble",
-  "corporate-walk": "briefcase",
-  "rj-hunt": "micWaves",
+  "corporate-walk": "suitWalk",
+  "rj-hunt": "vintageMic",
   "scavenger-hunt": "mapPin",
 };
 
