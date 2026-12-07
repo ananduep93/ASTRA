@@ -40,6 +40,18 @@ import { programs } from "@/data/programs";
 import { FEATURED, ORDERED, TOTAL, numberOf, listName } from "@/lib/programOrder";
 import { leaveTo } from "@/lib/pageTransition";
 import ShapeArt from "./ShapeArt";
+import StrokeText from "@/components/StrokeText";
+
+/** StrokeText gate: the name has risen out of its mask (the list's own reveal is done), so the
+ *  outline never draws unseen (e.g. under the hero, or before the hero -> index transition ends). */
+const nameRisen = (el) => {
+  if (exitState.enabled && exitState.state !== "index") return false; // the hero still covers the list
+  if (el.closest(".mindex")?.dataset.ready !== "true") return false; // the index is not shown yet
+  const name = el.querySelector(".index-name-in");
+  if (!name) return true;
+  const a = name.getBoundingClientRect();
+  return a.height > 0 && Math.abs(a.top - el.getBoundingClientRect().top) < a.height * 0.05;
+};
 
 const pad = (n) => String(n).padStart(2, "0");
 
@@ -552,9 +564,10 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs", va
                         {p.squad}
                       </span>
                     </span>
-                    <span className="index-name" aria-hidden="true">
+                    {/* The name's outline draws on once when the row first enters, then fills (StrokeText). */}
+                    <StrokeText className="index-name" aria-hidden="true" text={listName(p)} drawKey={`row:${p.id}`} gate={nameRisen}>
                       <span className="index-name-in">{listName(p)}</span>
-                    </span>
+                    </StrokeText>
                     {staticWorld && <ShapeArt programId={p.id} className="index-art" />}
                   </button>
                 </li>
