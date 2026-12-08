@@ -9,14 +9,15 @@
  * canvas in idle time, then reused), never hundreds of SVG circles. Until the
  * image is ready (and on the server / without JavaScript) a faint silhouette
  * shows instead. Used on the rail cards, the flying print and the detail's
- * static shape (low tier, reduced motion). A program with a poster (data/programs.js) shows the
- * poster image instead.
+ * static shape (low tier, reduced motion). A program with a poster (data/programs.js) prints
+ * its POSTER as dots instead: a straight grid, each dot in the poster's colour there
+ * (lib/posterDots.js); `ink` and `accent` do not apply to it.
  *   ink   "white" | "black"   colour of the dots
  *   size  px of the square image (the SVG viewBox), enough for its largest use
  */
 import { useEffect, useState } from "react";
 import { programs } from "@/data/programs";
-import { SHAPES, shapeFor } from "@/data/shapes";
+import { SHAPES, POSTER_SHAPE, shapeFor } from "@/data/shapes";
 import { HALFTONE, printUrl } from "@/lib/halftone";
 import { colors, squadAccent } from "@/lib/theme";
 
@@ -36,13 +37,9 @@ export default function ShapeArt({ programId, className = "", accent = false, in
     };
   }, [program, ink, accent, size, key]);
 
-  if (program?.poster) {
-    // eslint-disable-next-line @next/next/no-img-element -- a fixed-size poster, served as WebP already
-    return <img className={`shape-art shape-poster ${className}`} src={program.poster} alt="" aria-hidden="true" draggable={false} decoding="async" loading="lazy" width={810} height={1080} />;
-  }
-  const shape = program && SHAPES[shapeFor(program)];
+  const shape = program && (program.poster ? POSTER_SHAPE : SHAPES[shapeFor(program)]);
   if (!shape) return null;
-  if (print?.key === key) {
+  if (print?.key === key && print.url) {
     // eslint-disable-next-line @next/next/no-img-element -- a generated blob image, not a static asset
     return <img className={`shape-art ${className}`} src={print.url} alt="" aria-hidden="true" draggable={false} decoding="async" />;
   }

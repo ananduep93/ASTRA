@@ -39,6 +39,7 @@ import { detailState } from "@/lib/detail";
 import { indexState, overlayUi } from "@/lib/missionIndex";
 import { exitState } from "@/lib/heroExit";
 import { HALFTONE } from "@/lib/halftone";
+import { loadPoster, posterPixels, posterColor } from "@/lib/posterDots";
 import { qualityLive } from "@/lib/quality";
 import { worldUniforms, bgMaskGLSL } from "./worldUniforms";
 import { pointerUniforms, pointerGLSL } from "./pointerField";
@@ -49,6 +50,19 @@ const SQUARE_DOTS = ["Gaming"]; // pixel-like dots for this squad's detail
 const ACCENT = new THREE.Color(colors.accent);
 const TMP = new THREE.Vector3();
 const AMBIENT_TO = new THREE.Color(); // the ambient glow's target colour this frame
+
+/**
+ * Poster programs (data/programs.js `poster`): every dot carries the colour of the poster under
+ * it (lib/posterDots.js), as a vec4 per dot (linear rgb, then 1 = "use this colour"). Dots of the
+ * other shapes carry NONE (0 = the usual white / squad-accent look). The colour moves with the
+ * dot: aCFrom -> aCTo along the same eased path as its position.
+ */
+const POSTER_GAIN = 1.5; // a little brighter: on black, the gaps between the dots dim the picture
+const SRGB_TO_LINEAR = Float32Array.from({ length: 256 }, (_, i) => {
+  const c = i / 255;
+  return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+});
+const linear = (v) => SRGB_TO_LINEAR[Math.max(0, Math.min(255, Math.round(v)))] * POSTER_GAIN;
 
 /** World units per screen pixel on a plane journey.viewDistance in front of the camera. */
 const localPerPx = () => (2 * journey.viewDistance * Math.tan(HALF_FOV)) / window.innerHeight;
@@ -113,11 +127,21 @@ function finaleFrom(count, shape, n, fin) {
 function sampleDetail(count, program, rect, n = count, fit = false) {
   const wpp = localPerPx();
   const out = new Float32Array(count * 3);
-  // A program with a poster: the dots form the poster's card, then the image fades in over them
-  // (ProgramDetail .detail-poster, MissionIndex .mindex-poster).
-  const shape = program.poster ? POSTER_SHAPE : SHAPES[shapeFor(program)];
-  const sample = sampleShape(shape, rect, F.framePadding, HALFTONE.bold);
-  if (sample) fillTargets(out.subarray(0, n * 3), sample, wpp, seededRandom(31 + programs.indexOf(program)), () => false);
+  const rand = seededRandom(31 + programs.indexOf(program));
+  // A program with a poster: the dots ARE the poster, a grid of dots each in the poster's colour
+  // there (until its pixels are read: the plain card shape, white).
+  const pixels = posterPixels(program);
+  let sample = null;
+  let colors = null;
+  let grid = null;
+  if (pixels) {
+    ({ colors, grid } = posterTargets(out, n, pixels, rect, wpp, rand));
+    sample = true;
+  } else {
+    const shape = program.poster ? POSTER_SHAPE : SHAPES[shapeFor(program)];
+    sample = sampleShape(shape, rect, F.framePadding, HALFTONE.bold);
+    if (sample) fillTargets(out.subarray(0, n * 3), sample, wpp, rand, () => false);
+  }
   for (let i = 0; i < n; i++) out[i * 3 + 2] *= 0.6; // nearly flat, a hint of depth
   const [cx, cy] = screenToLocal(rect.left + rect.width / 2, rect.top + rect.height / 2, hero.camera.fov);
   if (fit && sample) {
@@ -141,7 +165,89 @@ function sampleDetail(count, program, rect, n = count, fit = false) {
   }
   const halfW = (rect.width / 2) * wpp;
   const bottom = screenToLocal(0, rect.bottom - rect.height * F.framePadding, hero.camera.fov)[1];
-  return { points: out, frame: { cx, cy, halfW, bottom } };
+  return { points: out, colors, grid, frame: { cx, cy, halfW, bottom } };
+}
+
+/**
+ * The poster as dots: a straight grid (`grid.cols` x `grid.rows`, 3:4, row by row) over the
+ * poster card's box in `rect` (the same box POSTER_SHAPE draws in), each dot in the poster's
+ * colour there. Dots past the grid sit on random cells, black (invisible: they add nothing).
+ * Fills `out` (xyz); returns the colours (vec4 per dot) and the grid.
+ */
+function posterTargets(out, n, pixels, rect, wpp, rand) {
+  const W = window.innerWidth;
+  const H = window.innerHeight;
+  const size = Math.min(rect.width, rect.height) * (1 - 2 * F.framePadding);
+  const bw = size * 0.75;
+  const bh = size;
+  const left = rect.left + (rect.width - bw) / 2;
+  const top = rect.top + (rect.height - bh) / 2;
+  const rows = Math.max(1, Math.floor(Math.sqrt((n * 4) / 3)));
+  const cols = Math.max(1, Math.min(Math.floor(n / rows), Math.round(rows * 0.75)));
+  const cells = cols * rows;
+  const colors = new Float32Array(out.length / 3 * 4);
+  const c = [0, 0, 0];
+  for (let i = 0; i < n; i++) {
+    const cell = i < cells ? i : Math.floor(rand() * cells);
+    const q = cell % cols;
+    const r = Math.floor(cell / cols);
+    const u = (q + 0.5) / cols;
+    const v = (r + 0.5) / rows;
+    // A hair of jitter: a living print, not a rigid screen grid.
+    const px = left + (u + (rand() - 0.5) * 0.12 / cols) * bw;
+    const py = top + (v + (rand() - 0.5) * 0.12 / rows) * bh;
+    out[i * 3] = (px - W / 2) * wpp;
+    out[i * 3 + 1] = -(py - H / 2) * wpp;
+    out[i * 3 + 2] = (rand() - 0.5) * 0.04;
+    if (i < cells) {
+      posterColor(pixels, u, v, 1 / cols, c);
+      colors[i * 4] = linear(c[0]);
+      colors[i * 4 + 1] = linear(c[1]);
+      colors[i * 4 + 2] = linear(c[2]);
+    }
+    colors[i * 4 + 3] = 1;
+  }
+  return { colors, grid: { cols, rows } };
+}
+
+/**
+ * Put the first `n` dots on a POSTER's printed dots (halftone from dotsOnScreen, with its
+ * `poster` grid), each on the printed dot of the same place in the poster as its own cell of
+ * `grid` (the live poster's grid), in that dot's colour (into `colOut`, vec4 per dot).
+ */
+function fillPosterPrint(out, colOut, n, halftone, grid, wpp, rand) {
+  const W = window.innerWidth;
+  const H = window.innerHeight;
+  const { xy, r, poster } = halftone;
+  const { cols: pc, rows: pr, rgb } = poster;
+  const cells = grid.cols * grid.rows;
+  for (let i = 0; i < n; i++) {
+    const inGrid = i < cells;
+    const dot = inGrid
+      ? Math.min(pr - 1, Math.floor(((Math.floor(i / grid.cols) + 0.5) * pr) / grid.rows)) * pc +
+        Math.min(pc - 1, Math.floor((((i % grid.cols) + 0.5) * pc) / grid.cols))
+      : Math.floor(rand() * pc * pr);
+    const a = rand() * Math.PI * 2;
+    const d = Math.sqrt(rand()) * r * 0.7;
+    out[i * 3] = (xy[dot * 2] + Math.cos(a) * d - W / 2) * wpp;
+    out[i * 3 + 1] = -(xy[dot * 2 + 1] + Math.sin(a) * d - H / 2) * wpp;
+    out[i * 3 + 2] = 0;
+    colOut[i * 4] = inGrid && rgb ? linear(rgb[dot * 3]) : 0;
+    colOut[i * 4 + 1] = inGrid && rgb ? linear(rgb[dot * 3 + 1]) : 0;
+    colOut[i * 4 + 2] = inGrid && rgb ? linear(rgb[dot * 3 + 2]) : 0;
+    colOut[i * 4 + 3] = 1;
+  }
+}
+
+/** Where the dots' colours are now (vec4 per dot), like currentPoints for their positions. */
+function currentColors(cFrom, cTo, stagger, seed, n, m) {
+  const out = Float32Array.from(cTo);
+  for (let i = 0; i < n; i++) {
+    const st = Math.min(1, Math.max(0, (m - seed[i] * stagger) / (1 - stagger)));
+    const e = easeInOut(st);
+    for (let c = 0; c < 4; c++) out[i * 4 + c] = cFrom[i * 4 + c] + (cTo[i * 4 + c] - cFrom[i * 4 + c]) * e;
+  }
+  return out;
 }
 
 /**
@@ -152,7 +258,7 @@ function sampleDetail(count, program, rect, n = count, fit = false) {
 const sampleCache = new Map();
 function sampleDetailCached(count, program, rect, n, fit = false) {
   const r = (v) => Math.round(v);
-  const key = `${program.id}|${count}|${n}|${fit}|${r(rect.left)},${r(rect.top)},${r(rect.width)},${r(rect.height)}|${window.innerWidth}x${window.innerHeight}`;
+  const key = `${program.id}|${posterPixels(program) ? "p" : ""}|${count}|${n}|${fit}|${r(rect.left)},${r(rect.top)},${r(rect.width)},${r(rect.height)}|${window.innerWidth}x${window.innerHeight}`;
   let hit = sampleCache.get(key);
   if (!hit) {
     if (sampleCache.size > 64) sampleCache.clear();
@@ -248,6 +354,8 @@ const vertexShader = /* glsl */ `
   attribute vec3 aFrom;
   attribute vec3 aTo;
   attribute float aSeed;
+  attribute vec4 aCFrom;    // poster colour (rgb) and how much it is used (w), at the start / end
+  attribute vec4 aCTo;
 
   uniform float uMorph;     // 0..1 from shape "from" to shape "to"
   uniform float uTime;
@@ -267,6 +375,7 @@ const vertexShader = /* glsl */ `
   varying float vAccent;
   varying float vBoost;
   varying float vSize;
+  varying vec4 vCol;
 
   float easeInOut(float t) { return t < 0.5 ? 4.0 * t * t * t : 1.0 - pow(-2.0 * t + 2.0, 3.0) / 2.0; }
   float hash(float n) { return fract(sin(n) * 43758.5453); }
@@ -338,13 +447,16 @@ const vertexShader = /* glsl */ `
 
     vec4 mvPosition = modelViewMatrix * vec4(p, 1.0);
     float dist = -mvPosition.z;
-    gl_PointSize = clamp(uSize * (1.0 + boost * 0.8) * uScale / max(dist, 0.001), 1.0, uMaxPx);
+    // Poster dots are a little bigger: the picture's grid reads as solid dots of colour.
+    float poster = mix(aCFrom.w, aCTo.w, easeInOut(clamp(st, 0.0, 1.0)));
+    gl_PointSize = clamp(uSize * (1.0 + boost * 0.8) * (1.0 + 0.4 * poster) * uScale / max(dist, 0.001), 1.0, uMaxPx);
     vSize = gl_PointSize; // device px: the fragment shader keeps the edge exactly one device pixel wide
     gl_Position = projectionMatrix * mvPosition;
     gl_Position.xy += pointerShift(gl_Position); // lean away from the mouse, ripple on a click
     vAlpha = uAlpha * smoothstep(0.3, 2.0, dist) * mix(0.9, 1.0, boost);
     vAccent = step(fract(aSeed * 91.71), uAccentShare);
     vBoost = boost;
+    vCol = mix(aCFrom, aCTo, easeInOut(clamp(st, 0.0, 1.0)));
   }
 `;
 
@@ -358,6 +470,7 @@ const fragmentShader = /* glsl */ `
   varying float vAccent;
   varying float vBoost;
   varying float vSize;
+  varying vec4 vCol;
   ${bgMaskGLSL}
 
   void main() {
@@ -367,13 +480,15 @@ const fragmentShader = /* glsl */ `
     // whatever the point size or pixel ratio. uGlow > 0 (the shapes on black) draws a slightly
     // smaller core plus a thin, faint rim (no wide soft falloff: that is what read as blur on phones).
     float aa = 1.0 / max(vSize, 1.0);
-    float r = uGlow > 0.0 ? 0.26 : 0.5 - aa;
+    // Poster dots (vCol.w): a fuller disc and no rim, so the picture reads as solid dots of colour.
+    float r = uGlow > 0.0 ? mix(0.26, 0.4, vCol.w) : 0.5 - aa;
     float core = 1.0 - smoothstep(r - aa, r, d);
-    float rim = uGlow * 0.3 * (1.0 - smoothstep(r, r + 2.0 * aa, d)) * step(r - aa, d);
+    float rim = uGlow * 0.3 * (1.0 - vCol.w) * (1.0 - smoothstep(r, r + 2.0 * aa, d)) * step(r - aa, d);
     float a = (core + rim) * vAlpha;
     if (a < 0.01) discard;
     vec3 col = mix(uLight, uDark, bgWhite(gl_FragCoord.xy)); // opposite of the background
     col = mix(col, uAccent, vAccent);
+    col = mix(col, vCol.rgb, vCol.w); // a poster dot: the poster's own colour
     gl_FragColor = vec4(col, min(1.0, a * (1.0 + vBoost)));
     #include <colorspace_fragment>
   }
@@ -469,7 +584,9 @@ export default function ProgramField({ count, detailCount = count }) {
     const seed = new Float32Array(count);
     const rand = seededRandom(1515);
     for (let i = 0; i < count; i++) seed[i] = rand();
-    return { from, to, seed };
+    const cFrom = new Float32Array(count * 4);
+    const cTo = new Float32Array(count * 4);
+    return { from, to, seed, cFrom, cTo, none: new Float32Array(count * 4) };
   }, [count]);
 
   const material = useMemo(
@@ -541,13 +658,33 @@ export default function ProgramField({ count, detailCount = count }) {
     };
   }, [count]);
 
-  const fill = (pts, from, to) => {
+  // Positions, and the colours (null: the plain look, no poster colour).
+  const fill = (pts, from, to, cFrom = null, cTo = null) => {
     const geo = pts.geometry;
     geo.attributes.aFrom.array.set(from);
     geo.attributes.aTo.array.set(to);
+    geo.attributes.aCFrom.array.set(cFrom ?? data.none);
+    geo.attributes.aCTo.array.set(cTo ?? data.none);
     geo.attributes.aFrom.needsUpdate = true;
     geo.attributes.aTo.needsUpdate = true;
+    geo.attributes.aCFrom.needsUpdate = true;
+    geo.attributes.aCTo.needsUpdate = true;
   };
+
+  // Read the posters early (small, cached): their dots need the pixels the moment a shape forms.
+  useEffect(() => {
+    let live = true;
+    for (const p of programs) {
+      if (!p.poster) continue;
+      // If its plain card is on screen already (read too late), it re-forms as the poster, from where it is.
+      loadPoster(p).then(() => {
+        if (live && ix.current.id === p.id) ix.current.id = null;
+      });
+    }
+    return () => {
+      live = false;
+    };
+  }, []);
 
   useFrame((state) => {
     const pts = ref.current;
@@ -582,6 +719,7 @@ export default function ProgramField({ count, detailCount = count }) {
           if (phase === "index") {
             const I1 = ix.current;
             I1.handFrom = d.indexTo ?? d.to;
+            I1.handCol = d.cTo;
             I1.handId = detailState.programId;
             I1.handAt = now; // only good for a moment: the index must take it over right away
             I1.alpha = Math.max(I1.alpha, d.alpha);
@@ -593,6 +731,8 @@ export default function ProgramField({ count, detailCount = count }) {
             d.alpha = 0;
             d.from = null; // nothing of this program is reused by the next open
             d.to = null;
+            d.cFrom = d.cTo = null;
+            d.grid = null;
             d.turb = 0;
           }
         } else {
@@ -601,10 +741,15 @@ export default function ProgramField({ count, detailCount = count }) {
           const m = Math.min(1, (now - d.start) / d.duration);
           // Where the dots are right now (if a detail morph is on screen): interrupted moves start there.
           let current = d.active && mode.current === "detail" && d.to ? currentPoints(d, data.seed, n, m) : null;
+          let currentCol = current && d.cTo ? currentColors(d.cFrom, d.cTo, d.stagger, data.seed, n, m) : null;
           // Opened from the mission index: the dots leave the index shape (no cloud, no jump).
           const I0 = ix.current;
           const fromIndex = !current && phase === "cloud" && mode.current === "index" && !!I0.to && I0.alpha > 0.05;
-          if (fromIndex) current = currentPoints({ from: I0.from, to: I0.to, stagger: F.stagger }, data.seed, n, Math.min(1, (now - I0.start) / MI.form));
+          if (fromIndex) {
+            const mi = Math.min(1, (now - I0.start) / MI.form);
+            current = currentPoints({ from: I0.from, to: I0.to, stagger: F.stagger }, data.seed, n, mi);
+            currentCol = I0.cTo ? currentColors(I0.cFrom, I0.cTo, F.stagger, data.seed, n, mi) : null;
+          }
           I0.id = null; // the index re-forms fresh after the detail
           const turbNow = current && d.phase === "switch" ? Math.max(turbCurve(m), d.turb * (1 - Math.min(1, m / 0.45))) : 0;
           if (phase === "open" || phase === "cloud" || !current) {
@@ -615,6 +760,9 @@ export default function ProgramField({ count, detailCount = count }) {
           }
           let from;
           let to;
+          let cFrom = null;
+          let cTo = null;
+          let grid = d.grid;
           const sig = detailState.squad;
           u.uBurst.value = 0;
           u.uTurb.value = 0;
@@ -623,8 +771,13 @@ export default function ProgramField({ count, detailCount = count }) {
           if (phase === "close") {
             // Close: from wherever they are back onto the card's printed dots (a plain fall).
             to = new Float32Array(count * 3);
-            fillHalftone(to, n, detailState.to, wpp, seededRandom(77));
+            if (detailState.to?.poster && grid) {
+              // A poster: each dot falls onto the printed dot of its own place in the poster, in its colour.
+              cTo = new Float32Array(count * 4);
+              fillPosterPrint(to, cTo, n, detailState.to, grid, wpp, seededRandom(77));
+            } else fillHalftone(to, n, detailState.to, wpp, seededRandom(77));
             from = current ?? to;
+            cFrom = currentCol ?? cTo;
             d.duration = DET.collapseDots;
             d.stagger = 0.15;
             u.uSigParams.value.set(0, 0, 0, 0);
@@ -634,6 +787,8 @@ export default function ProgramField({ count, detailCount = count }) {
             const back = phase === "return" && !!indexState.rect;
             const next = back ? sampleDetailCached(count, program, indexState.rect, n, true) : sampleDetailCached(count, program, detailState.rect, n);
             to = next.points;
+            cTo = next.colors;
+            grid = next.grid;
             d.indexTo = null;
             if (back) {
               // The index plane sits offsetY px lower; this plane does not: shift the target to match.
@@ -652,17 +807,24 @@ export default function ProgramField({ count, detailCount = count }) {
             }
             u.uSigParams.value.fromArray(signatureParams(detailState.squad, next.frame));
             d.stagger = F.stagger;
+            cFrom = cTo; // default: each dot keeps its colour (cloud)
             if (back) {
               from = current ?? to;
+              cFrom = currentCol ?? cTo;
               d.duration = DET.swap.close;
             } else if (phase === "open" && detailState.from) {
               // A fresh buffer every open: nothing of a previous program can survive.
               from = new Float32Array(count * 3);
-              fillHalftone(from, n, detailState.from, wpp, seededRandom(55));
+              if (detailState.from.poster && grid) {
+                // A poster: every dot leaves the printed dot of its own place in the poster.
+                cFrom = new Float32Array(count * 4);
+                fillPosterPrint(from, cFrom, n, detailState.from, grid, wpp, seededRandom(55));
+              } else fillHalftone(from, n, detailState.from, wpp, seededRandom(55));
               u.uBurst.value = DET.burst;
               d.duration = DET.form;
             } else if (phase === "switch" && current) {
               from = current;
+              cFrom = currentCol;
               u.uTurb.value = DET.turbulence;
               u.uTurbStart.value = turbNow;
               d.turb = turbNow;
@@ -671,14 +833,15 @@ export default function ProgramField({ count, detailCount = count }) {
               // The swap's open: one clean ease-in-out flight from the list shape (right) into the
               // detail's art (left; up on phones), no turbulence.
               from = current;
+              cFrom = currentCol;
               d.duration = DET.swap.open;
             } else {
               from = cloudPoints(count, next.frame.cx, next.frame.cy);
               d.duration = DET.form * 2;
             }
           }
-          fill(pts, from, to);
-          Object.assign(d, { active: true, phase, from, to, start: now });
+          fill(pts, from, to, cFrom, cTo);
+          Object.assign(d, { active: true, phase, from, to, cFrom: cFrom ?? data.none, cTo: cTo ?? data.none, grid, start: now });
           detailState.fresh = d.version; // every buffer now belongs to this change
           if (phase !== "cloud" || fromIndex) d.alpha = 1; // the dots replace the printed dots in the same frame
           mode.current = "detail";
@@ -770,12 +933,15 @@ export default function ProgramField({ count, detailCount = count }) {
         if (mode.current === "finale" && Fs.current.to) {
           const f = Fs.current;
           fromFinale = currentPoints({ from: f.from, to: f.to, stagger: FIN.stagger }, data.seed, nDetail, u.uMorph.value);
+          I.finaleCol = f.cFrom ? currentColors(f.cFrom, data.none, FIN.stagger, data.seed, nDetail, u.uMorph.value) : null;
           I.alpha = Math.max(I.alpha, f.alpha);
           f.from = f.to = null;
+          f.cFrom = null;
           f.alpha = 0;
         }
         I.id = null; // the buffers hold something else: start fresh
         I.from = I.to = null;
+        I.cFrom = I.cTo = null;
       }
       if (want && want !== I.id) {
         // A new active row: fresh buffers, from wherever the dots are now (or a tight cloud).
@@ -793,9 +959,21 @@ export default function ProgramField({ count, detailCount = count }) {
               ? currentPoints({ from: I.from, to: I.to, stagger: F.stagger }, data.seed, nDetail, m)
               : fromFinale ?? cloudPoints(count, next.frame.cx, next.frame.cy);
         const to = next.points;
-        fill(pts, from, to);
-        Object.assign(I, { id: want, from, to, start: handing || handed ? now - MI.form : now });
+        const cTo = next.colors ?? data.none;
+        const cFrom = handing
+          ? cTo
+          : handed
+            ? I.handCol ?? cTo
+            : moving && I.cTo
+              ? currentColors(I.cFrom, I.cTo, F.stagger, data.seed, nDetail, m)
+              : fromFinale
+                ? I.finaleCol ?? data.none
+                : cTo;
+        fill(pts, from, to, cFrom, cTo);
+        Object.assign(I, { id: want, from, to, cFrom, cTo, start: handing || handed ? now - MI.form : now });
         I.handFrom = null;
+        I.handCol = null;
+        I.finaleCol = null;
         const sq = program.squad;
         u.uCenter.value.set(next.frame.cx, next.frame.cy);
         u.uSigParams.value.fromArray(signatureParams(sq, next.frame));
@@ -889,10 +1067,13 @@ export default function ProgramField({ count, detailCount = count }) {
       // Start from wherever the dots are: the last index shape (as it is, mid-morph or not),
       // or a soft round cloud when there is nothing on screen (a reload / jump into the finale).
       let shape = null;
+      let shapeCol = null;
       let alpha0 = 0;
       Fz.accent.copy(ACCENT);
       if (mode.current === "index" && I.to && I.alpha > 0.01) {
-        shape = currentPoints({ from: I.from, to: I.to, stagger: F.stagger }, data.seed, nDetail, Math.min(1, (now - I.start) / MI.form));
+        const mi = Math.min(1, (now - I.start) / MI.form);
+        shape = currentPoints({ from: I.from, to: I.to, stagger: F.stagger }, data.seed, nDetail, mi);
+        if (I.cTo) shapeCol = currentColors(I.cFrom, I.cTo, F.stagger, data.seed, nDetail, mi);
         const dy = -indexState.offsetY * wpp; // the index plane followed its box; bake that in
         for (let i = 0; i < nDetail; i++) shape[i * 3 + 1] += dy;
         alpha0 = I.alpha;
@@ -906,7 +1087,8 @@ export default function ProgramField({ count, detailCount = count }) {
       Fz.alpha = alpha0;
       Fz.fromShape = !!shape;
       Fz.t = null;
-      fill(pts, Fz.from, Fz.to);
+      Fz.cFrom = shapeCol; // a poster's colours ease back to the wordmark's white as it gathers
+      fill(pts, Fz.from, Fz.to, shapeCol, null);
       pts.geometry.setDrawRange(0, Infinity);
       // Dissolve outward from the shape's own centre, then curl into the wordmark.
       let mx = finale.current.cx;
@@ -985,6 +1167,8 @@ export default function ProgramField({ count, detailCount = count }) {
         <bufferAttribute attach="attributes-aFrom" args={[data.from, 3]} />
         <bufferAttribute attach="attributes-aTo" args={[data.to, 3]} />
         <bufferAttribute attach="attributes-aSeed" args={[data.seed, 1]} />
+        <bufferAttribute attach="attributes-aCFrom" args={[data.cFrom, 4]} />
+        <bufferAttribute attach="attributes-aCTo" args={[data.cTo, 4]} />
       </bufferGeometry>
     </points>
   );
