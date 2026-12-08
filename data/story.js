@@ -5,6 +5,11 @@
  * whatever the team wants. Nothing here is an event fact: dates, venues,
  * fees and rules stay "TBA" until the organisers confirm them.
  */
+/* The hero: a shortcut to the cards view (the scroll story stays the main way in). */
+export const heroCopy = {
+  cards: (n) => `Browse all ${n} missions`, // EDITABLE
+};
+
 /* The programs section (right after the star-iris). */
 export const programsCopy = {
   label: "Mission files", // EDITABLE
@@ -33,6 +38,8 @@ export const indexCopy = {
 /* /programs: every mission, filterable by category. */
 export const programsPageCopy = {
   title: (n) => `All ${n} missions`, // EDITABLE
+  home: "Home", // the button back to the story
+  homeCover: "ASTRA 2027", // the label on the transition cover going home
   filterLabel: "Filter by category",
   all: "All",
   listLabel: (cat) => (cat ? `${cat} missions` : "All missions"),

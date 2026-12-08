@@ -109,7 +109,7 @@ function tiltFor(W, H) {
  * html background: the menu panel colour while the menu is up, so no black strip at the edge.
  */
 function gutter(on) {
-  document.documentElement.style.backgroundColor = on ? "var(--astra-panel)" : "";
+  document.documentElement.style.backgroundColor = on ? "var(--astra-bone)" : "";
 }
 
 /** Which item is "where you are" right now. */

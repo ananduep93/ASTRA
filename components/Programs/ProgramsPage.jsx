@@ -10,6 +10,7 @@
  * direct load of that URL. The 3D canvas behind is the shared one (app/(site)/(world)/layout.js).
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { SQUADS, programsBySquad } from "@/data/programs";
 import { ORDERED } from "@/lib/programOrder";
 import { catSlug, catVar } from "@/lib/category";
@@ -17,6 +18,7 @@ import { programsPageCopy as COPY } from "@/data/story";
 import { PROGRAMS_TITLE } from "@/lib/programMeta";
 import { getLenis } from "@/lib/scrollStore";
 import { CAT_EVENT } from "@/lib/route";
+import { leaveTo } from "@/lib/pageTransition";
 import MissionIndex from "./MissionIndex";
 import ProgramDetail from "./ProgramDetail";
 
@@ -75,13 +77,26 @@ export default function ProgramsPage() {
     chips[to].focus();
   };
 
+  /** Back to the story's start, with the page transition (a real link without JavaScript). */
+  const onHome = (e) => {
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    leaveTo("/", { label: COPY.homeCover });
+  };
+
   const options = [null, ...CATS];
   const bar = (
     <div className="programs-bar">
-      <h1 id="mindex-title" className="programs-bar-title">
+      <Link href="/" className="programs-home" onClick={onHome} data-arrive>
+        <span className="programs-home-arrow" aria-hidden="true">
+          ←
+        </span>
+        {COPY.home}
+      </Link>
+      <h1 id="mindex-title" className="programs-bar-title" data-arrive>
         {COPY.title(ORDERED.length)}
       </h1>
-      <div className="programs-chips" role="toolbar" aria-label={COPY.filterLabel} onKeyDown={onChipKey}>
+      <div className="programs-chips" role="toolbar" aria-label={COPY.filterLabel} onKeyDown={onChipKey} data-arrive>
         {options.map((c) => {
           const on = c === cat;
           return (
@@ -94,7 +109,8 @@ export default function ProgramsPage() {
               style={c ? { "--squad": catVar(c) } : undefined}
               onClick={() => !on && choose(c)}
             >
-              {c ?? COPY.all}
+              <span className="programs-chip-dot" aria-hidden="true" />
+              <span className="programs-chip-label">{c ?? COPY.all}</span>
               <span className="programs-chip-n" aria-hidden="true">
                 {(c ? programsBySquad(c) : ORDERED).length}
               </span>

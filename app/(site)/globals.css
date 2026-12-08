@@ -170,6 +170,86 @@ html[data-world="live"] .hero-title-wrap {
 .transmission {
   transform-origin: 0% 100%;
 }
+/* The hero's shortcut to the cards view (components/Hero/HeroCardsLink.jsx): bottom centre, above
+   the scroll cue, in its own fixed layer; it sinks and fades as the hero leaves. Clicks only while shown. */
+.hero-cards-link {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--hud-edge-b, 24px) + 118px);
+  z-index: 11; /* over the page content (10), like the scroll cue */
+  display: inline-flex;
+  min-height: 48px;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.55rem 1.1rem 0.55rem 0.9rem;
+  border: 1px solid color-mix(in srgb, var(--astra-accent) 70%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--astra-black) 55%, transparent);
+  backdrop-filter: blur(6px);
+  color: var(--astra-white);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-decoration: none;
+  text-transform: uppercase;
+  white-space: nowrap;
+  pointer-events: none;
+  translate: -50% 0;
+  visibility: hidden;
+  transition:
+    background-color var(--astra-dur-fast) var(--astra-ease-out),
+    border-color var(--astra-dur-fast) var(--astra-ease-out);
+}
+.hero-cards-link[data-on="true"] {
+  pointer-events: auto;
+}
+.hero-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 6px);
+  gap: 3px;
+}
+.hero-cards-grid i {
+  width: 6px;
+  height: 6px;
+  border-radius: 1px;
+  background: var(--astra-accent);
+  transition: transform var(--astra-dur-fast) var(--astra-ease-out);
+}
+.hero-cards-arrow {
+  display: inline-block;
+  transition: transform var(--astra-dur-fast) var(--astra-ease-out);
+}
+@media (hover: hover) {
+  .hero-cards-link:hover {
+    border-color: var(--astra-accent);
+    background: color-mix(in srgb, var(--astra-accent) 16%, var(--astra-black));
+  }
+  .hero-cards-link:hover .hero-cards-arrow {
+    transform: translateX(4px);
+  }
+  .hero-cards-link:hover .hero-cards-grid i:nth-child(1) { transform: translate(-1px, -1px); }
+  .hero-cards-link:hover .hero-cards-grid i:nth-child(2) { transform: translate(1px, -1px); }
+  .hero-cards-link:hover .hero-cards-grid i:nth-child(3) { transform: translate(-1px, 1px); }
+  .hero-cards-link:hover .hero-cards-grid i:nth-child(4) { transform: translate(1px, 1px); }
+}
+.hero-cards-link:focus-visible {
+  outline: 2px solid var(--astra-accent);
+  outline-offset: 4px;
+}
+/* No JavaScript: the hero is a plain section, the link sits in its flow under the title. */
+:root:not([data-intro]) .hero-cards-link {
+  position: static;
+  display: flex;
+  width: max-content;
+  margin: 0 auto var(--astra-space-lg);
+  translate: none;
+  visibility: visible;
+  pointer-events: auto;
+}
+/* Never on /programs or /register (home only). */
+:root:is([data-page="programs"], [data-page="register"]) .hero-cards-link {
+  display: none;
+}
 /* The index sits under the hero sheet from y 0: hidden until the gate (components/Story/HeroExit.jsx,
    html[data-hero]) and the canvas have decided what shows (live, the rows then wait in their masks). */
 /* (Home only: /programs has no hero, its list is .mindex--all.) */
@@ -693,15 +773,13 @@ html.route-held .page-spacer {
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: none; /* scrolls if it must, never shows a track */
-  /* The hero's dark-emerald mood, not a flat black: a deep fog bank rising from the bottom,
-     a faint emerald lift top-left, over the green-black panel (theme tokens only). */
+  /* White paper (the footer's bone) with deep green-black ink; a faint emerald lift in one corner. */
+  --astra-accent: var(--astra-accent-deep); /* accent shapes on paper: the deep emerald reads on white */
   background:
-    radial-gradient(130% 75% at 50% 112%, var(--bg-fog-deep), transparent 62%),
-    radial-gradient(70% 55% at 8% -6%, var(--bg-fog-high), transparent 70%),
-    radial-gradient(60% 45% at 100% 40%, color-mix(in srgb, var(--astra-accent) 6%, transparent), transparent 70%),
-    var(--astra-panel);
-  color: var(--astra-white);
-  color-scheme: dark;
+    radial-gradient(60% 45% at 100% 0%, color-mix(in srgb, var(--astra-accent-deep) 7%, transparent), transparent 70%),
+    var(--astra-bone);
+  color: var(--astra-bone-ink);
+  color-scheme: light;
   visibility: hidden;
 }
 .menu-overlay::-webkit-scrollbar {
@@ -1340,10 +1418,69 @@ button.squad-row:focus-visible .squad-name {
   padding-top: var(--astra-space-md);
   border-top: 1px solid color-mix(in srgb, currentColor 15%, transparent);
 }
-@media (min-width: 768px) {
+@media (min-width: 560px) {
   .footer-grid {
-    grid-template-columns: 1.2fr 1fr 1fr;
+    grid-template-columns: 1fr 1fr;
   }
+}
+@media (min-width: 1024px) {
+  .footer-grid {
+    grid-template-columns: 1.1fr 1fr 1fr 1fr;
+  }
+}
+/* Find us: the college and a maps link. */
+.footer-place {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  font-size: 1rem;
+}
+.footer-place-name {
+  font-family: var(--astra-font-display);
+  font-size: 1.5rem;
+  font-weight: 800;
+  line-height: 1;
+  text-transform: uppercase;
+}
+.footer-maps {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  align-self: flex-start;
+  min-height: 2.75rem; /* 44px target */
+  padding: 0 1rem;
+  border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+  border-radius: 999px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: inherit;
+  text-decoration: none;
+  transition:
+    background-color var(--astra-dur-fast) var(--astra-ease-out),
+    border-color var(--astra-dur-fast) var(--astra-ease-out);
+}
+.footer-maps svg {
+  color: var(--astra-accent-deep);
+}
+.footer-maps:hover {
+  border-color: currentColor;
+  background: color-mix(in srgb, currentColor 6%, transparent);
+}
+.footer-maps:focus-visible {
+  outline: 2px solid var(--astra-accent-deep);
+  outline-offset: 2px;
+}
+/* Coordinators: names, one per line. */
+.footer-people {
+  display: grid;
+  gap: 0.15rem;
+  list-style: none;
+}
+.footer-people li {
+  padding: 0.4rem 0;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 10%, transparent);
+  font-size: 1.0625rem;
+  font-weight: 500;
 }
 .footer-col {
   display: flex;
@@ -1688,39 +1825,171 @@ button.squad-row:focus-visible .squad-name {
   flex-wrap: wrap;
   gap: 0.5rem;
 }
+/* Chips (redesigned 2026-12-08): glass pills, a category-colour dot, the count in a small round
+   badge. The chosen one is solid paper with ink. Phones: one row that scrolls sideways (snap),
+   faded at the right edge, so the list starts higher (no three-row wrap). */
 .programs-chip {
+  position: relative;
   display: inline-flex;
+  flex: none;
   min-height: 44px;
   align-items: center;
-  gap: 0.5rem;
-  padding: 0.45rem 0.85rem;
-  border: 1px solid color-mix(in srgb, var(--astra-white) 28%, transparent);
-  border-radius: 2px;
+  gap: 0.55rem;
+  padding: 0.4rem 0.5rem 0.4rem 0.95rem;
+  border: 1px solid color-mix(in srgb, var(--astra-white) 16%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--astra-white) 5%, transparent);
   color: var(--astra-white);
   font-size: 0.8125rem;
   font-weight: 600;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
+  white-space: nowrap;
   cursor: pointer;
+  scroll-snap-align: start;
+  -webkit-tap-highlight-color: transparent;
   transition:
     background-color var(--astra-dur-fast) var(--astra-ease-out),
-    border-color var(--astra-dur-fast) var(--astra-ease-out);
+    border-color var(--astra-dur-fast) var(--astra-ease-out),
+    color var(--astra-dur-fast) var(--astra-ease-out),
+    transform var(--astra-dur-fast) var(--astra-ease-out);
 }
-.programs-chip:hover {
-  border-color: var(--astra-accent);
+.programs-chip-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--squad, var(--astra-accent));
+  transition: transform var(--astra-dur-fast) var(--astra-ease-out);
+}
+.programs-chip-n {
+  display: inline-grid;
+  min-width: 1.7rem;
+  height: 1.7rem;
+  place-items: center;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--astra-white) 10%, transparent);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  transition: background-color var(--astra-dur-fast) var(--astra-ease-out);
+}
+@media (hover: hover) {
+  .programs-chip:hover {
+    border-color: color-mix(in srgb, var(--squad, var(--astra-accent)) 80%, transparent);
+    background: color-mix(in srgb, var(--squad, var(--astra-accent)) 12%, transparent);
+  }
+  .programs-chip:hover .programs-chip-dot {
+    transform: scale(1.4);
+  }
+}
+.programs-chip:active {
+  transform: scale(0.96);
 }
 .programs-chip[aria-pressed="true"] {
-  border-color: var(--astra-accent);
-  background: color-mix(in srgb, var(--astra-accent) 16%, transparent);
+  border-color: var(--astra-white);
+  background: var(--astra-white);
+  color: var(--astra-black);
   cursor: default;
+}
+.programs-chip[aria-pressed="true"] .programs-chip-n {
+  background: var(--astra-black);
+  color: var(--astra-white);
 }
 .programs-chip:focus-visible {
   outline: 2px solid var(--astra-accent);
   outline-offset: 3px;
 }
-.programs-chip-n {
-  opacity: 0.55;
-  font-variant-numeric: tabular-nums;
+@media (max-width: 639px) {
+  .programs-chips {
+    flex-wrap: nowrap;
+    margin-right: calc(-1 * var(--astra-space-gutter) - 18px);
+    padding: 2px calc(var(--astra-space-gutter) + 18px) 2px 0;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+    mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent);
+  }
+  .programs-chips::-webkit-scrollbar {
+    display: none;
+  }
+}
+/* Back to the story: a small outline pill above the title. */
+.programs-home {
+  display: inline-flex;
+  align-self: flex-start;
+  min-height: 40px;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.35rem 1rem 0.35rem 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--astra-white) 22%, transparent);
+  border-radius: 999px;
+  color: var(--astra-white);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-decoration: none;
+  text-transform: uppercase;
+  transition:
+    border-color var(--astra-dur-fast) var(--astra-ease-out),
+    background-color var(--astra-dur-fast) var(--astra-ease-out);
+}
+.programs-home-arrow {
+  display: inline-block;
+  transition: transform var(--astra-dur-fast) var(--astra-ease-out);
+}
+@media (hover: hover) {
+  .programs-home:hover {
+    border-color: var(--astra-accent);
+    background: color-mix(in srgb, var(--astra-accent) 12%, transparent);
+  }
+  .programs-home:hover .programs-home-arrow {
+    transform: translateX(-4px);
+  }
+}
+.programs-home:focus-visible {
+  outline: 2px solid var(--astra-accent);
+  outline-offset: 3px;
+}
+/* The page-change cover (lib/pageTransition.js): wipes up over the leaving page, names where you
+   are going, then lifts off the new one. Above the page and the canvas, under the nav chrome. */
+.route-cover {
+  position: fixed;
+  inset: 0;
+  z-index: 53;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background:
+    radial-gradient(70% 50% at 50% 100%, color-mix(in srgb, var(--astra-accent-deep) 30%, transparent), transparent 70%),
+    var(--astra-panel);
+  color: var(--astra-white);
+  clip-path: inset(100% 0% 0% 0%);
+  pointer-events: none;
+  visibility: hidden;
+}
+.route-cover-edge {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--astra-accent);
+}
+.route-cover-label {
+  display: block;
+  overflow: hidden;
+  padding: 0.08em var(--astra-space-gutter);
+  font-family: var(--astra-font-display);
+  font-size: clamp(2.75rem, 12vw, 9rem);
+  font-weight: 800;
+  line-height: 0.95;
+  text-align: center;
+  text-transform: uppercase;
+}
+.route-cover-label > span {
+  display: block;
 }
 .mindex--all .mindex-deck {
   padding-top: var(--hud-clear);

@@ -5,6 +5,7 @@
 // then the off-white footer with the ASTRA 2027 wordmark. The 3D canvas, the menu and the register sheet live in the shared
 // layout (app/(site)/(world)/layout.js); this page provides the real text, the buttons and the scroll length.
 import HeroTitle from "@/components/Hero/HeroTitle";
+import HeroCardsLink from "@/components/Hero/HeroCardsLink";
 import Transmission from "@/components/Story/Transmission";
 import MissionIndex from "@/components/Programs/MissionIndex";
 import CardsOverlay from "@/components/Programs/CardsOverlay";
@@ -26,6 +27,8 @@ export default function Home() {
         {/* The hero: a fixed sheet over the index (no scroll room); the first scroll plays the
             hero -> index transition (components/Story/HeroExit.jsx, lib/heroExit.js). */}
         <HeroTitle />
+        {/* The hero's shortcut to the cards view: its own fixed layer (above the index under the sheet). */}
+        <HeroCardsLink />
         <Transmission />
         <MissionIndex />
         {/* "Last year at ASTRA": dark, right after the missions (the finale screen was removed 2026-12-08). */}

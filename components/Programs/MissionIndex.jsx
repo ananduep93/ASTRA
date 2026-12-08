@@ -60,7 +60,7 @@ const pad = (n) => String(n).padStart(2, "0");
 function onAllClick(e) {
   if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
   e.preventDefault();
-  leaveTo(e.currentTarget.getAttribute("href"), { firstId: ORDERED[0]?.id });
+  leaveTo(e.currentTarget.getAttribute("href"), { firstId: ORDERED[0]?.id, label: ICOPY.all(TOTAL) });
 }
 const isLive = () => document.documentElement.dataset.world === "live";
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -443,7 +443,10 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs", va
         // already in the finale); back in once both are before it again.
         if (home) {
           const exitY = Number(el.dataset.exitY) || Infinity;
-          setListOut(y >= exitY - 1 || partAt(toVh(scrollState.smooth)) === "finale", !ready);
+          // The list stays while "Last year at ASTRA" slides over it (components/Memories, the
+          // handover) and goes once that section covers the screen.
+          const outY = exitY + vh * MI.handoverVh;
+          setListOut(y >= outY - 1 || partAt(toVh(scrollState.smooth)) === "finale", !ready);
           finaleGate.hold = Number(gsap.getProperty(win, "opacity")) > 0.001;
         }
 
@@ -459,10 +462,10 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs", va
         // Leash: the page stays within leashRows of the shown stop (both ways) while the deck is in play.
         const end = S - 1;
         const inDeck = y > M.trackTop - vh && y < rowY(end) + vh * 0.5;
-        indexLeash.on = active && inDeck;
+        indexLeash.on = MI.leash && active && inDeck;
         indexLeash.min = shown > 0 ? rowY(shown - MI.leashRows) : -Infinity;
         let max = shown < end ? rowY(shown + MI.leashRows) : Infinity;
-        if (allLink && !coarse.matches) {
+        if (allLink && !coarse.matches && MI.allRest > 0) {
           // Wheel / trackpad only. On touch screens the stop does not hold (2026-12-08): the hold
           // waited for the finger to lift and rest, so a second swipe was swallowed whole on phones;
           // a touch flick now goes on with the finger (its momentum is the phone's own).
