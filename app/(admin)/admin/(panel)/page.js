@@ -36,28 +36,33 @@ async function Home({ searchParams }) {
       <Notice sp={sp} />
 
       <div className="adm-big">
-        <Link href="/admin/payments" className="adm-card adm-bigcard" data-attention={t.awaiting > 0 || undefined}>
-          <strong>{t.awaiting}</strong>
-          <span>payment{t.awaiting === 1 ? "" : "s"} to check</span>
-          <em>{t.awaiting > 0 ? "Check now →" : "All clear"}</em>
-        </Link>
         <Link href="/admin/registrations?status=confirmed" className="adm-card adm-bigcard">
           <strong>{t.confirmed}</strong>
-          <span>confirmed registration{t.confirmed === 1 ? "" : "s"}</span>
+          <span>paid registration{t.confirmed === 1 ? "" : "s"}</span>
+          <em>See the list →</em>
+        </Link>
+        <Link href="/admin/registrations?status=pending_payment" className="adm-card adm-bigcard">
+          <strong>{t.unpaid ?? 0}</strong>
+          <span>unpaid (registered, not paid yet)</span>
           <em>See the list →</em>
         </Link>
         <div className="adm-card adm-bigcard">
           <strong>{fmtMoney(d.revenue.confirmed_paise)}</strong>
-          <span>money confirmed</span>
-          <em>{fmtMoney(d.revenue.pending_paise)} waiting to be checked</em>
+          <span>money received</span>
+          <em>{fmtMoney(d.revenue.unpaid_paise ?? 0)} still unpaid</em>
         </div>
       </div>
+      {t.awaiting > 0 && (
+        <p className="adm-sub" style={{ marginTop: "0.75rem" }}>
+          {t.awaiting} old UPI payment(s) still to check. <Link href="/admin/payments">Check them →</Link>
+        </p>
+      )}
 
       <h2 className="adm-h2">Programs</h2>
       <div className="adm-scroll" style={{ marginTop: "0.5rem" }}>
         <table className="adm-table">
           <thead>
-            <tr><th>Program</th><th>Registration</th><th>Confirmed</th><th>To check</th><th>Seats left</th></tr>
+            <tr><th>Program</th><th>Registration</th><th>Paid</th><th>Unpaid</th><th>Seats left</th></tr>
           </thead>
           <tbody>
             {d.programs.map((p) => (
@@ -65,7 +70,7 @@ async function Home({ searchParams }) {
                 <td><Link href={`/admin/programs?slug=${p.slug}`}>{p.name}</Link></td>
                 <td>{p.open ? "Open" : "Closed"}</td>
                 <td>{p.confirmed}</td>
-                <td>{p.awaiting}</td>
+                <td>{p.unpaid ?? 0}</td>
                 <td>{p.seats_left ?? "No limit"}</td>
               </tr>
             ))}
@@ -76,7 +81,7 @@ async function Home({ searchParams }) {
       <details className="adm-card adm-details" style={{ marginTop: "1rem" }}>
         <summary>More numbers</summary>
         <div className="adm-grid" style={{ marginTop: "0.75rem" }}>
-          {[["All registrations", t.all], ["Seat held, not paid yet", t.held], ["Rejected", t.rejected], ["Expired", t.expired], ["Cancelled", t.cancelled], ["Checked in", t.checked_in]].map(([label, n]) => (
+          {[["All registrations", t.all], ["Rejected", t.rejected], ["Expired", t.expired], ["Cancelled", t.cancelled], ["Checked in", t.checked_in]].map(([label, n]) => (
             <div key={label} className="adm-stat"><strong>{n}</strong><span>{label}</span></div>
           ))}
         </div>

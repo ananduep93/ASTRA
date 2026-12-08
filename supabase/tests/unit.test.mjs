@@ -2,7 +2,9 @@
 // (node --conditions=react-server so the "server-only" guard resolves the way it does on the server)
 import { isTestMode } from "../../lib/server/testMode.js";
 import { readFilters, registrationsQuery } from "../../lib/server/adminQueries.js";
-import { buildRegisterSchema } from "../../lib/server/validate.js";
+import { buildRegisterSchema, payActionSchema } from "../../lib/server/validate.js";
+import { hmacOk } from "../../lib/server/payments/razorpay.js";
+import crypto from "node:crypto";
 import { programs } from "../../data/programs.js";
 
 let pass = 0, fail = 0;
@@ -55,6 +57,23 @@ for (const slug of ["reverse-marketing", "shark-tank", "best-social-worker", "ma
   ok(!buildRegisterSchema(slug).safeParse(body(slug, { fee_paise: 0 })).success, `${slug}: a tampered price is rejected`);
 }
 ok(buildRegisterSchema("photography").safeParse(body("photography", { extra: { alt_phone: "" } })).success, "an existing program still validates as before");
+
+console.log("\n# razorpay signatures");
+const sig = (msg, key) => crypto.createHmac("sha256", key).update(msg).digest("hex");
+ok(hmacOk("order_A1b2C3d4|pay_Z9y8X7w6", sig("order_A1b2C3d4|pay_Z9y8X7w6", "k1"), "k1"), "a correct checkout signature passes");
+ok(!hmacOk("order_A1b2C3d4|pay_Z9y8X7w6", sig("order_A1b2C3d4|pay_Z9y8X7w6", "k2"), "k1"), "a signature made with another secret fails");
+ok(!hmacOk("order_A1b2C3d4|pay_OTHER123", sig("order_A1b2C3d4|pay_Z9y8X7w6", "k1"), "k1"), "a signature for another payment fails");
+ok(!hmacOk("x", "zz", "k1") && !hmacOk("x", sig("x", "k1"), ""), "junk signature or missing secret fails");
+ok(hmacOk('{"event":"payment.captured"}', sig('{"event":"payment.captured"}', "wh"), "wh"), "webhook body signature passes");
+ok(!hmacOk('{"event":"payment.captured" }', sig('{"event":"payment.captured"}', "wh"), "wh"), "a changed webhook body fails");
+
+console.log("\n# payment actions");
+const pa = (b) => payActionSchema.safeParse(b).success;
+ok(pa({ action: "order", reference: "AST27-ABCDEF", phone: "9876543210" }), "order action ok");
+ok(pa({ action: "verify", reference: "ast27-abcdef", orderId: "order_A1b2C3d4", paymentId: "pay_Z9y8X7w6", signature: "a".repeat(64) }), "verify action ok");
+ok(!pa({ action: "verify", reference: "AST27-ABCDEF", orderId: "order_A1b2C3d4", paymentId: "pay_Z9y8X7w6", signature: "a".repeat(64), amount: 1 }), "extra keys (like an amount) are rejected");
+ok(!pa({ action: "order", reference: "AST27-ABCDEF", phone: "12345" }), "bad phone rejected");
+ok(!pa({ action: "refund", reference: "AST27-ABCDEF" }), "unknown action rejected");
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -5,7 +5,9 @@
 //   site is statically prerendered (a per-request nonce would make every page dynamic).
 // - img-src allows blob:/data: (card prints, lib/halftone.js) and the Supabase host only for the
 //   short-lived signed payment-proof URLs shown in /admin.
-// - The browser never connects to Supabase: connect-src is 'self'.
+// - The browser never connects to Supabase: connect-src is 'self' (+ Razorpay's own checkout hosts).
+// - Razorpay Checkout: its script from checkout.razorpay.com, its payment window is an iframe from
+//   api.razorpay.com (the card / UPI details are typed THERE, never on this site).
 const dev = process.env.NODE_ENV !== "production";
 let supabaseOrigin = "";
 try {
@@ -16,11 +18,12 @@ try {
 
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""}`,
+  `script-src 'self' 'unsafe-inline' https://checkout.razorpay.com${dev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
   `img-src 'self' data: blob:${supabaseOrigin ? ` ${supabaseOrigin}` : ""}`,
   "font-src 'self' data:",
-  `connect-src 'self'${dev ? " ws: wss:" : ""}`,
+  `connect-src 'self' https://api.razorpay.com https://lumberjack.razorpay.com${dev ? " ws: wss:" : ""}`,
+  "frame-src https://api.razorpay.com https://checkout.razorpay.com",
   "worker-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",
@@ -33,7 +36,7 @@ const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "X-Frame-Options", value: "DENY" },
-  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
+  { key: "Permissions-Policy", value: 'camera=(), microphone=(), geolocation=(), payment=(self "https://api.razorpay.com" "https://checkout.razorpay.com")' },
 ];
 
 const nextConfig = {

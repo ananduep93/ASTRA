@@ -7,6 +7,11 @@
  * The browser only talks to our server (/api/register...). Price, seats and status are decided in
  * the database; the server re-checks every field. Draft answers (not phone / email) survive a
  * refresh in sessionStorage; a started payment resumes too (the phone is asked again).
+ *
+ * Payment: Razorpay Checkout (their own secure window: UPI, cards, net banking). The order is made
+ * by our server with the fee from the database; the result is checked on our server (signature +
+ * amount) before the registration shows as Paid. Until then it is saved as Unpaid and "Pay now"
+ * can be pressed again any time.
  */
 import "./register.css";
 import { useEffect, useId, useRef, useState } from "react";
@@ -15,8 +20,9 @@ import { BASE_FIELDS, formFor } from "@/data/registration-forms";
 import { prizeRows } from "@/lib/prizes";
 import { messageFor, post } from "@/lib/messages";
 import { registerCopy as COPY, statusLabel } from "@/data/register";
+import { colors } from "@/lib/theme";
 
-const QR_SRC = "/payments/upi-qr.png";
+const CHECKOUT_JS = "https://checkout.razorpay.com/v1/checkout.js";
 // Valid under the browser's "v" regex flag (a bare "-" inside [...] is not).
 export const PHONE_PATTERN = String.raw`(\+?91|0)?[\s\-]*[6-9]([\s\-]*[0-9]){9}\s*`;
 const DRAFT = (slug) => `astra27-draft:${slug}`;
@@ -60,6 +66,7 @@ export default function RegisterForm({ slug, onPick, headingId }) {
   function finishPending(p) {
     const stored = { ...p };
     delete stored.phone; // the phone stays in memory only
+    delete stored.checkout; // so do the Razorpay order and its prefilled contact details
     write(PENDING, stored);
     setPending(p);
     go(p.done ? "done" : "pay");
@@ -115,7 +122,7 @@ export default function RegisterForm({ slug, onPick, headingId }) {
         />
       )}
       {step === "pay" && pending && (
-        <PayStep pending={pending} onDone={(p) => finishPending(p)} onRestart={restart} setError={setError} />
+        <PayStep pending={pending} onDone={(p) => finishPending(p)} setError={setError} />
       )}
       {step === "done" && pending && <Done pending={pending} onAnother={restart} />}
     </div>
@@ -267,13 +274,12 @@ function DetailsForm({ program, onBack, onDone, onError }) {
       program: program.name,
       reference: res.reference,
       amountPaise: res.amountPaise,
-      holdExpiresAt: res.holdExpiresAt,
-      upiId: res.upiId,
-      upiPayee: res.upiPayee,
-      provider: res.payment?.provider ?? "upi_qr", // chosen by the server
+      provider: res.payment?.provider ?? "razorpay", // chosen by the server
+      checkout: res.payment?.checkout ?? null, // memory only
+      payError: res.payment?.error ?? null, // e.g. Razorpay was down: "Pay now" retries
       isTest: Boolean(res.isTest),
       phone: form.phone, // memory only: not written to storage below
-      done: res.status !== "held",
+      done: res.status !== "pending_payment", // a free program is confirmed at once
       status: res.status,
     });
   }
@@ -371,147 +377,144 @@ function DetailsForm({ program, onBack, onDone, onError }) {
 }
 
 /* ------------------------------------------------------------ pay */
-function PayStep({ pending, onDone, onRestart, setError }) {
-  const [left, setLeft] = useState(null);
-  const [utr, setUtr] = useState("");
-  const [payerUpi, setPayerUpi] = useState("");
-  const [payerName, setPayerName] = useState("");
+// Razorpay's checkout script, loaded once, only when someone reaches the pay step.
+let checkoutScript = null;
+function loadCheckout() {
+  if (typeof window === "undefined") return Promise.resolve(false);
+  if (window.Razorpay) return Promise.resolve(true);
+  checkoutScript ??= new Promise((resolve) => {
+    const s = document.createElement("script");
+    s.src = CHECKOUT_JS;
+    s.async = true;
+    s.onload = () => resolve(Boolean(window.Razorpay));
+    s.onerror = () => {
+      checkoutScript = null; // allow a retry
+      s.remove();
+      resolve(false);
+    };
+    document.head.appendChild(s);
+  });
+  return checkoutScript;
+}
+
+function PayStep({ pending, onDone, setError }) {
   const [phone, setPhone] = useState(pending.phone ?? "");
   const [busy, setBusy] = useState(false);
-  const [qrMissing, setQrMissing] = useState(false);
-  const file = useRef(null);
+  const [note, setNote] = useState(pending.payError ? messageFor(pending.payError) : null);
+  const checkout = useRef(pending.checkout ?? null);
+  const isTest = pending.provider === "test";
 
-  // Keep the pending registration across a refresh, without the phone number.
+  // Keep the pending registration across a refresh, without the phone or the order.
   useEffect(() => {
     const rest = { ...pending };
     delete rest.phone;
+    delete rest.checkout;
     write(PENDING, rest);
   }, [pending]);
 
+  // Warm the script up so "Pay now" opens fast.
   useEffect(() => {
-    if (!pending.holdExpiresAt) return;
-    const end = new Date(pending.holdExpiresAt).getTime();
-    const tick = () => setLeft(Math.max(0, Math.round((end - Date.now()) / 1000)));
-    const first = setTimeout(tick, 0);
-    const id = setInterval(tick, 1000);
-    return () => {
-      clearTimeout(first);
-      clearInterval(id);
-    };
-  }, [pending.holdExpiresAt]);
+    if (!isTest) loadCheckout();
+  }, [isTest]);
 
-  if (pending.expired || left === 0) {
-    return (
-      <div className="reg-form">
-        <p className="reg-error" role="alert">{messageFor("expired")}</p>
-        <div className="reg-actions">
-          <button type="button" className="reg-btn" onClick={onRestart}>{COPY.startAgain}</button>
-        </div>
-      </div>
-    );
-  }
+  const fail = (code) => {
+    setBusy(false);
+    if (code === "already_paid") return onDone({ ...pending, done: true, status: "confirmed" });
+    setError(messageFor(code));
+  };
 
-  const mm = left == null ? "--:--" : `${String(Math.floor(left / 60)).padStart(2, "0")}:${String(left % 60).padStart(2, "0")}`;
-
-  // TEST MODE: no QR, no UTR. Two buttons; the server records a fake TEST- UTR (or nothing).
+  // TEST MODE: two buttons, no money, no Razorpay.
   async function simulate(outcome) {
     if (busy) return;
     setBusy(true);
     setError(null);
-    const fd = new FormData();
-    fd.set("reference", pending.reference);
-    fd.set("phone", phone);
-    fd.set("simulate", outcome);
-    const res = await post("/api/register/payment", fd);
+    setNote(null);
+    const res = await post("/api/register/payment", { action: "simulate", reference: pending.reference, phone, outcome });
     setBusy(false);
-    if (!res.ok) {
-      setError(res.error === "payment_failed" ? COPY.testFailed : messageFor(res.error));
-      if (res.error === "expired") onDone({ ...pending, expired: true });
-      return;
-    }
-    onDone({ ...pending, done: true, status: res.status, utr: res.utr });
+    if (!res.ok) return setError(res.error === "payment_failed" ? COPY.testFailed : messageFor(res.error));
+    onDone({ ...pending, done: true, status: res.status });
   }
 
-  if (pending.provider === "test") {
-    return (
-      <div className="reg-form">
+  async function verify(r) {
+    const res = await post("/api/register/payment", {
+      action: "verify",
+      reference: pending.reference,
+      orderId: r.razorpay_order_id,
+      paymentId: r.razorpay_payment_id,
+      signature: r.razorpay_signature,
+    });
+    // "unavailable" here means our server could not double-check with Razorpay right now; the
+    // webhook still records the payment, so send the student to the status page, not back to pay.
+    if (res.ok || res.error === "unavailable") return onDone({ ...pending, done: true, status: res.ok ? res.status : "processing" });
+    fail(res.error);
+  }
+
+  async function payNow() {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    setNote(null);
+    // A fresh order after a refresh (the order is never stored in the browser).
+    if (!checkout.current) {
+      const res = await post("/api/register/payment", { action: "order", reference: pending.reference, phone });
+      if (!res.ok) return fail(res.error);
+      checkout.current = res.checkout;
+    }
+    if (!(await loadCheckout())) return fail("unavailable");
+    const c = checkout.current;
+    const rzp = new window.Razorpay({
+      key: c.key,
+      order_id: c.orderId,
+      amount: c.amount,
+      currency: c.currency,
+      name: "ASTRA 2027",
+      description: c.description,
+      prefill: c.prefill,
+      notes: { reference: c.reference },
+      theme: { color: colors.accentDeep },
+      handler: (r) => verify(r),
+      modal: {
+        ondismiss: () => {
+          setBusy(false);
+          setNote(COPY.payCancelled);
+        },
+      },
+    });
+    rzp.on("payment.failed", () => setNote(COPY.payFailed)); // Razorpay's window lets them retry
+    rzp.open();
+  }
+
+  return (
+    <div className="reg-form" aria-busy={busy}>
+      {isTest && (
         <div className="reg-testpay" role="region" aria-label={COPY.testPayTitle}>
           <p className="reg-testpay-title">{COPY.testPayTitle}</p>
           <p className="reg-note">{COPY.testPayNote}</p>
         </div>
-        <dl className="reg-facts">
-          <div><dt>{COPY.reference}</dt><dd className="reg-mono">{pending.reference}</dd></div>
-          <div><dt>{COPY.amount}</dt><dd>{rupees(pending.amountPaise)} · TEST</dd></div>
-          <div><dt>{COPY.holdLeft}</dt><dd className="reg-mono">{mm}</dd></div>
-        </dl>
-        {!pending.phone && (
-          <Field label={COPY.phoneAgain} value={phone} onChange={(e) => setPhone(e.target.value)} type="tel" inputMode="tel" autoComplete="tel-national" required pattern={PHONE_PATTERN} maxLength={20} />
-        )}
-        <div className="reg-actions">
-          <button type="button" className="reg-btn" disabled={busy || !phone} onClick={() => simulate("success")}>{COPY.testSuccess}</button>
-          <button type="button" className="reg-btn reg-btn--ghost" disabled={busy || !phone} onClick={() => simulate("failure")}>{COPY.testFailure}</button>
-        </div>
-      </div>
-    );
-  }
-
-  async function submit(e) {
-    e.preventDefault();
-    if (busy) return;
-    setBusy(true);
-    setError(null);
-    const fd = new FormData();
-    fd.set("reference", pending.reference);
-    fd.set("phone", phone);
-    fd.set("utr", utr);
-    fd.set("payer_upi_id", payerUpi);
-    fd.set("payer_name", payerName);
-    const f = file.current?.files?.[0];
-    if (f) fd.set("screenshot", f);
-    const res = await post("/api/register/payment", fd);
-    setBusy(false);
-    if (!res.ok) {
-      setError(messageFor(res.error));
-      if (res.error === "expired") onDone({ ...pending, expired: true });
-      return;
-    }
-    onDone({ ...pending, done: true, status: res.status });
-  }
-
-  const amount = (pending.amountPaise / 100).toFixed(2);
-  const upiLink = pending.upiId
-    ? `upi://pay?pa=${encodeURIComponent(pending.upiId)}&pn=${encodeURIComponent(pending.upiPayee ?? "")}&am=${amount}&cu=INR&tn=${encodeURIComponent(pending.reference)}`
-    : null;
-
-  return (
-    <form onSubmit={submit} className="reg-form" aria-busy={busy}>
+      )}
       <dl className="reg-facts">
         <div><dt>{COPY.reference}</dt><dd className="reg-mono">{pending.reference}</dd></div>
-        <div><dt>{COPY.amount}</dt><dd>{rupees(pending.amountPaise)}</dd></div>
-        <div><dt>{COPY.upiId}</dt><dd className="reg-mono">{pending.upiId || "TBA"}</dd></div>
-        <div><dt>{COPY.holdLeft}</dt><dd className="reg-mono">{mm}</dd></div>
+        <div><dt>{COPY.amount}</dt><dd>{rupees(pending.amountPaise)}{isTest ? " · TEST" : ""}</dd></div>
+        <div><dt>{COPY.statusLabel}</dt><dd>{statusLabel.pending_payment}</dd></div>
       </dl>
-      <div className="reg-qr">
-        {qrMissing ? (
-          <p className="reg-note">{COPY.upiId}: {pending.upiId || "TBA"}</p>
-        ) : (
-          // eslint-disable-next-line @next/next/no-img-element -- a plain uploaded file, no resizing needed
-          <img src={QR_SRC} alt={COPY.qrAlt} width={220} height={220} onError={() => setQrMissing(true)} />
-        )}
-      </div>
-      {upiLink && <a className="reg-btn reg-btn--ghost" href={upiLink}>{COPY.openUpi}</a>}
-      <p className="reg-note">{COPY.payNote(pending.reference)}</p>
+      {!isTest && <p className="reg-note">{COPY.payNote}</p>}
+      {note && <p className="reg-note" role="status">{note}</p>}
       {!pending.phone && (
         <Field label={COPY.phoneAgain} value={phone} onChange={(e) => setPhone(e.target.value)} type="tel" inputMode="tel" autoComplete="tel-national" required pattern={PHONE_PATTERN} maxLength={20} />
       )}
-      <Field label={COPY.utr} value={utr} onChange={(e) => setUtr(e.target.value)} required autoComplete="off" pattern="[A-Za-z0-9\s]{8,40}" hint={COPY.utrHint} />
-      <Field label={COPY.payerUpi} value={payerUpi} onChange={(e) => setPayerUpi(e.target.value)} required autoComplete="off" inputMode="email" maxLength={95} placeholder="name@okaxis" hint={COPY.payerHint} />
-      <Field label={COPY.payerName} value={payerName} onChange={(e) => setPayerName(e.target.value)} required minLength={2} maxLength={80} autoComplete="off" />
-      <FileField label={COPY.screenshot} hint={COPY.screenshotHint} inputRef={file} />
       <div className="reg-actions">
-        <button type="submit" className="reg-btn" disabled={busy}>{busy ? COPY.working : COPY.submitUtr}</button>
+        {isTest ? (
+          <>
+            <button type="button" className="reg-btn" disabled={busy || !phone} onClick={() => simulate("success")}>{COPY.testSuccess}</button>
+            <button type="button" className="reg-btn reg-btn--ghost" disabled={busy || !phone} onClick={() => simulate("failure")}>{COPY.testFailure}</button>
+          </>
+        ) : (
+          <button type="button" className="reg-btn" disabled={busy || !phone} onClick={payNow}>
+            {busy ? COPY.working : note ? COPY.payAgain : COPY.payNow(rupees(pending.amountPaise))}
+          </button>
+        )}
       </div>
-    </form>
+    </div>
   );
 }
 
@@ -524,9 +527,9 @@ function Done({ pending, onAnother }) {
       <dl className="reg-facts">
         <div><dt>{COPY.programLabel}</dt><dd>{pending.program}</dd></div>
         <div><dt>{COPY.amount}</dt><dd>{rupees(pending.amountPaise)}</dd></div>
-        <div><dt>{COPY.statusLabel}</dt><dd>{statusLabel[pending.status] ?? statusLabel.payment_submitted}</dd></div>
+        <div><dt>{COPY.statusLabel}</dt><dd>{statusLabel[pending.status] ?? pending.status}</dd></div>
       </dl>
-      <p className="reg-note">{COPY.doneNote}</p>
+      <p className="reg-note">{pending.status === "confirmed" ? COPY.doneNote : COPY.processingNote}</p>
       <div className="reg-actions">
         <a className="reg-btn reg-btn--ghost" href="/status">{COPY.checkStatus}</a>
         <button type="button" className="reg-link" onClick={onAnother}>{COPY.another}</button>
@@ -556,17 +559,6 @@ function SelectField({ label, options, ...select }) {
         <option value="">{COPY.choose}</option>
         {options.map((o) => <option key={o} value={o}>{o}</option>)}
       </select>
-    </div>
-  );
-}
-
-function FileField({ label, hint, inputRef }) {
-  const id = useId();
-  return (
-    <div className="reg-field">
-      <label htmlFor={id}>{label}</label>
-      <input id={id} ref={inputRef} type="file" accept="image/png,image/jpeg,image/webp" aria-describedby={`${id}-hint`} />
-      <p id={`${id}-hint`} className="reg-hint">{hint}</p>
     </div>
   );
 }

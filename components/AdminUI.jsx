@@ -7,10 +7,11 @@ export const fmtDate = (iso) =>
 export const fmtMoney = (paise) => (paise == null ? "–" : rupeesText(paise));
 /** Plain words for each status (what an organiser needs to know). */
 export const STATUS_WORDS = {
-  held: "Seat held, not paid yet",
-  pending_payment: "Payment pending",
-  payment_submitted: "Paid, to check",
-  confirmed: "Confirmed",
+  pending_payment: "Unpaid",
+  confirmed: "Paid",
+  // Older statuses (before the Razorpay flow), still shown for old rows:
+  held: "Unpaid (old hold)",
+  payment_submitted: "UPI, to check",
   rejected: "Rejected",
   expired: "Expired",
   cancelled: "Cancelled",

@@ -180,9 +180,16 @@ async function Detail({ a, id, here, closeHref }) {
         </>
       )}
       <h3 className="adm-h2">Payment</h3>
-      {r.utr ? (
+      {r.payment_provider === "razorpay" || r.provider_order_id ? (
         <dl className="adm-dl">
-          <dt>Method</dt><dd>{r.payment_method === "upi_qr" ? "UPI QR" : r.payment_method === "test" ? "TEST payment (no money)" : r.payment_method}</dd>
+          <dt>Method</dt><dd>Razorpay{r.payment_mode ? ` · ${r.payment_mode}` : ""}</dd>
+          <dt>Order ID</dt><dd className="adm-mono">{r.provider_order_id ?? "—"}</dd>
+          <dt>Payment ID</dt><dd className="adm-mono">{r.provider_payment_id ?? "Not paid yet"}</dd>
+          {r.paid_at && (<><dt>Paid</dt><dd>{fmtDate(r.paid_at)}</dd></>)}
+        </dl>
+      ) : r.utr ? (
+        <dl className="adm-dl">
+          <dt>Method</dt><dd>{r.payment_method === "upi_qr" ? "UPI QR (old)" : r.payment_method === "test" ? "TEST payment (no money)" : r.payment_method}</dd>
           <dt>UTR</dt><dd className="adm-mono">{r.utr}</dd>
           <dt>Paid from</dt><dd className="adm-mono">{r.payer_upi_id}</dd>
           <dt>Payer name</dt><dd>{r.payer_name}</dd>
@@ -190,8 +197,13 @@ async function Detail({ a, id, here, closeHref }) {
           {r.verified_at && (<><dt>Verified</dt><dd>{fmtDate(r.verified_at)}</dd></>)}
           {r.status === "payment_submitted" && (<><dt /><dd><Link href={`/admin/payments?id=${r.id}`}>Review this payment</Link></dd></>)}
         </dl>
+      ) : r.status === "confirmed" && r.paid_at ? (
+        <dl className="adm-dl">
+          <dt>Method</dt><dd>{r.payment_method === "test" ? "TEST payment (no money)" : r.amount_paise === 0 ? "Free program" : (r.payment_method ?? "—")}</dd>
+          <dt>Paid</dt><dd>{fmtDate(r.paid_at)}</dd>
+        </dl>
       ) : (
-        <p className="adm-sub">No payment submitted.</p>
+        <p className="adm-sub">{r.status === "pending_payment" ? "Unpaid: no payment yet." : "No payment."}</p>
       )}
 
       <h3 className="adm-h2">Contact</h3>

@@ -1,12 +1,14 @@
 # ASTRA 2027 backend (Supabase, server-only)
 
 Supabase project: **ASTRA**, ref `calokrfipiopedzrtxeb` (`https://calokrfipiopedzrtxeb.supabase.co`).
-Guest registration (no participant accounts), one registration per program, UPI payment verified by an admin.
+Guest registration (no participant accounts), one registration per phone per program, paid online with Razorpay
+(since migration 009: Unpaid → Paid, no seat holds, no admin approval).
 **The browser never talks to Supabase and never holds a key.** Every read and write goes through Next.js
 server code (Route Handlers and Server Actions) using server-only environment variables.
 
 ```
 browser ──► /api/programs, /api/register, /api/register/payment, /api/register/status
+Razorpay ─► /api/payments/razorpay (webhook, signed)
         ──► /admin (Server Components + Server Actions, httpOnly session cookies)
                  │  SUPABASE_SECRET_KEY (data)      SUPABASE_PUBLISHABLE_KEY (admin login only)
                  ▼
@@ -43,66 +45,58 @@ lengths and formats; indexes on phone, email, program+status, status+created, co
 Seeded with the 2026 fees as **drafts** (all `fee_confirmed = false`, all closed). E-Sports carries the open question
 "BGMI and E-Football: one event or two?".
 
-### Status flow
+### Status flow (migration 009, the simple flow)
 ```
-create_registration ─► held (held_until = now + 15 min) ──UTR──► payment_submitted ──approve──► confirmed ──► checked in
-                         │                                                       └─reject──► rejected (reason shown)
-                         └─ held_until passes ─► expired (seat is free again)
-admin: confirm (e.g. paid at the desk), reject, cancel. No hard deletes. Fee 0 ⇒ confirmed at once.
-pending_payment is allowed by the schema but unused by the UPI flow (reserved for a gateway).
+create_registration ─► pending_payment ("Unpaid") ──Razorpay payment, checked on the server──► confirmed ("Paid") ──► checked in
+   fee 0 ⇒ confirmed at once.   Payment failed / window closed ⇒ stays Unpaid, "Pay now" again any time.
+   Same phone + program while Unpaid ⇒ the details are updated, the SAME reference is kept.
+admin: confirm (e.g. paid at the desk), cancel. No hard deletes.
+Old rows may still be held / payment_submitted / rejected / expired (the earlier UPI flow); /admin shows them.
 ```
 
 ## 2. Functions (server only)
 
 | Function | Does |
 |---|---|
-| `create_registration(p jsonb)` | Rate limit → validate → **lock the program row** → expire run-out holds → idempotency → duplicate (phone+program) → capacity → insert with `held_until` and the fee from `programs` |
-| `submit_upi_payment(ref, phone, utr, payer_upi_id, payer_name)` | Needs reference **and** phone and a live hold; records the self-reported payment |
-| `set_payment_screenshot(id, path)` | Once, while awaiting verification |
+| `create_registration(p jsonb)` | Rate limit → validate → **lock the program row** → idempotency → same phone+program: Unpaid ⇒ update details, Paid ⇒ `duplicate` → capacity (paid only) → insert as `pending_payment` with the fee from `programs` |
+| `get_payable_registration(ref, phone)` | What the Razorpay order needs (amount from the database) |
+| `set_gateway_order(ref, phone, order_id, amount)` | Stores the Razorpay order id; refuses if paid, full, or the amount differs from the fee |
+| `confirm_gateway_payment(order_id, receipt, payment_id, amount, mode)` | Marks Paid; idempotent by payment id; amount must equal the fee (else noted in `admin_notes`, not confirmed); a second payment for a paid row is noted for refund |
+| `submit_test_payment(ref, phone, success)` | TEST MODE only (test rows): success ⇒ Paid, failure ⇒ stays Unpaid |
 | `lookup_registration(ref, phone)` | Status check, rate limited per IP and phone |
 | `get_public_programs()`, `get_public_settings()` | Safe public fields only (draft fees come back NULL) |
 | `rate_limit(bucket, max, window, peek)` | Admin login lockout |
 | `admin_review_payment`, `admin_set_status`, `admin_check_in`, `admin_merge_colleges`, `admin_dashboard` | Check the acting admin again (role, `is_active`, `program_slugs`) from the `x-astra-actor` header only the server sends |
 
-Capacity = confirmed + pending_payment + payment_submitted + holds whose `held_until` is still in the future.
-Run-out holds are expired inside `create_registration` / `lookup_registration`, and every 5 minutes by a pg_cron job
-(`astra-expire-holds`), which also deletes old rate-limit rows. Correctness never depends on the job.
+Capacity counts **paid** registrations (and old `payment_submitted` ones). Unpaid ones do not take a seat; when the
+last seat is paid, the others are refused with `sold_out` before Razorpay is opened (`set_gateway_order`). A payment
+that still arrives for a full program is recorded as Paid (money taken) and shows in /admin.
 
-## 3. Payments: one interface (`lib/server/payments`)
+## 3. Payments (`lib/server/payments`)
 
-```
-PaymentProvider {
-  id                                    -> stored in registrations.payment_provider ('test' | 'upi_qr' | later 'gateway')
-  createPayment(registration, ctx)      -> what the payment step shows (no secrets)
-  readProof(file)                       -> optional upload check before anything is recorded
-  confirmPayment(client, input, proof)  -> records the payment through a SECURITY DEFINER SQL function
-}
-```
+The SERVER picks the provider (`paymentProvider()`): `test` in TEST MODE, otherwise `razorpay`.
 
-The SERVER picks the provider (`paymentProvider()`): `test` in TEST MODE, otherwise `upi_qr`.
+| Provider | How it works |
+|---|---|
+| `test` | Local dev only. "Simulate payment success" ⇒ Paid, "Simulate payment failure" ⇒ stays Unpaid. The database refuses it on non-test rows. |
+| `razorpay` | Razorpay Checkout (UPI, cards, net banking on Razorpay's own window). |
 
-| Provider | Status | How it works |
-|---|---|---|
-| `test` | implemented, local dev only | "Simulate payment success" → fake UTR `TEST-XXXXXXXXXX`, payer `test@upi`, status `payment_submitted` (an admin still approves). "Simulate payment failure" → nothing recorded, hold keeps running. The database refuses it on non-test rows. |
-| `upi_qr` | implemented | Participant pays the college UPI ID / QR, then reports UTR + payer UPI ID + payer name (self-reported); optional screenshot in the private bucket. Admin verifies against the bank statement. |
-| `gateway` | **not built** (payment method not decided) | see below |
+### Razorpay flow (`lib/server/payments/razorpay.js`)
+1. `POST /api/register` saves the row (Unpaid) and creates a Razorpay **order** on the server: amount =
+   `registrations.amount_paise` from the database, receipt = our reference, `payment_capture` on. The order id is
+   stored (`provider_order_id`). If Razorpay is down the registration is still saved; "Pay now" retries
+   (`POST /api/register/payment {action:"order", reference, phone}`).
+2. The browser opens Razorpay Checkout with that order id. On success it sends
+   `{action:"verify", orderId, paymentId, signature}`; the server checks HMAC-SHA256(`order_id|payment_id`, key secret)
+   in constant time, reads the payment back from Razorpay (order id, status `captured`, amount) and calls
+   `confirm_gateway_payment`.
+3. **Webhook** `POST /api/payments/razorpay` (events `payment.captured`, `order.paid`): HMAC-SHA256 of the raw
+   body with `RAZORPAY_WEBHOOK_SECRET`. Covers a student who closes the tab mid-payment. Repeats are harmless.
+   500 only on our own errors (Razorpay retries), 200 otherwise.
+4. Stored on the row: `payment_method = 'gateway'`, `payment_provider = 'razorpay'`, `provider_order_id`,
+   `provider_payment_id` (unique), `payment_mode` (upi / card / netbanking …), `paid_at`.
 
-### Adding a payment gateway later (what it needs)
-1. **Server-created order:** `createPayment(registration)` calls the gateway's API from the server with
-   `registration.amount_paise` read from the database (never from the browser) and the reference as the
-   receipt id; store `payment_provider = 'gateway'` and `provider_order_id` on the row. The browser only
-   gets the order id / checkout token.
-2. **Webhook route** (e.g. `app/api/payments/webhook/route.js`): verify the provider's **signature** with a
-   server-only secret (new env var, never `NEXT_PUBLIC_`), reject anything unsigned or stale.
-3. **Re-check on the server:** the paid amount and currency must equal `registrations.amount_paise` for that
-   `provider_order_id`; otherwise flag it, do not confirm.
-4. **Idempotent:** webhooks are retried; a SECURITY DEFINER SQL function should confirm only rows still in
-   `held` / `pending_payment`, key on `provider_payment_id` (make it unique when used) and return "already done"
-   on repeats.
-5. Then `status = 'confirmed'` (or `payment_submitted` for manual review), `payment_method = 'gateway'`,
-   `provider_payment_id`, `paid_at`; audit happens through the existing trigger.
-Columns that already exist for this: `payment_method`, `payment_provider`, `provider_order_id`,
-`provider_payment_id`, `paid_at`, `amount_paise`, `status`. No gateway library is installed.
+Refunds are done by hand in the Razorpay dashboard (the row's `admin_notes` says when one is needed).
 
 ## 3b. TEST MODE (local testing on the main project)
 
@@ -145,7 +139,8 @@ rows, each deletion audited.
 | `SUPABASE_URL` | `https://calokrfipiopedzrtxeb.supabase.co` |
 | `SUPABASE_PUBLISHABLE_KEY` | Admin login sessions (server side only) |
 | `SUPABASE_SECRET_KEY` | All data access + the admin idle-cookie signature. Never in the browser, chat, git or screenshots |
-| `UPI_ID`, `UPI_PAYEE` | Fallback for the payment step (the admin Settings value wins) |
+| `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | Razorpay API keys (Dashboard → Account & Settings → API Keys). Use the **Test** keys (`rzp_test_…`) until everything is checked |
+| `RAZORPAY_WEBHOOK_SECRET` | The secret you type when adding the webhook (Dashboard → Webhooks → URL `https://<site>/api/payments/razorpay`, events `payment.captured` + `order.paid`) |
 | `ASTRA_TEST_MODE` | `.env.local` ONLY, `true` turns on TEST MODE in `npm run dev`. Never in Vercel (ignored there anyway) |
 | `ALLOW_TEST_PROGRAMS` | Only when running `npm run test:live`: lets the API accept the hidden `zz-live-*` programs |
 
@@ -157,11 +152,13 @@ Set them in `.env.local` and in Vercel → Project → Settings → Environment 
 `20261205000001_tables.sql`, `…002_functions.sql`, `…003_security.sql`, `…004_seed_programs.sql`,
 `…005_program_details_2026.sql` (2026 fees/prizes/team sizes as drafts), `…006_test_mode.sql` (`is_test`, test payments),
 `20261208000007_new_programs_2027.sql` (Reverse Marketing, Shark Tank, Best Social Worker: insert only, closed, fee/team TBA),
-`20261208000008_marketing_game_2027.sql` (Marketing Game, Department of Commerce: insert only, closed, fee/team TBA).
-001-007 are applied to `calokrfipiopedzrtxeb` (via the Supabase MCP, `apply_migration`; 007 on 2026-12-08). **008 is NOT applied yet.**
+`20261208000008_marketing_game_2027.sql` (Marketing Game, Department of Commerce: insert only, closed, fee/team TBA),
+`20261209000009_simple_razorpay.sql` (the simple Unpaid → Paid flow with Razorpay).
+001-007 are applied to `calokrfipiopedzrtxeb` (via the Supabase MCP, `apply_migration`; 007 on 2026-12-08). **008 and 009 are NOT applied yet.**
+The site code from 2026-12-09 needs 009: apply it before deploying that code.
 For a new project: SQL Editor (paste each in order) or `npx supabase db push`.
 
-Tests: `npm run test:unit` (test-mode guard, admin filters), `npm run test:db` (78 checks on local Postgres), `npm run test:live` (needs the three env vars and a running site:
+Tests: `npm run test:unit` (test-mode guard, admin filters), `npm run test:db` (101 checks on local Postgres), `npm run test:live` (needs the three env vars and a running site:
 `npm run build && npm start`).
 
 ## 7. Change fees / open a program

@@ -27,12 +27,12 @@ async function Who() {
   const role = a.profile.role;
   const items = [
     ["/admin", "Home"],
-    ["/admin/payments", "Check payments"],
     ["/admin/registrations", "Registrations"],
     ["/admin/check-in", "Check-in"],
     ["/admin/programs", "Programs"],
   ];
   const more = [
+    ["/admin/payments", "Old UPI payments"],
     ...(role === "super_admin" ? [["/admin/settings", "Settings"]] : []),
     ["/admin/colleges", "College names"],
     ...(role === "super_admin" ? [["/admin/users", "Admins"], ["/admin/audit", "History (audit log)"]] : []),

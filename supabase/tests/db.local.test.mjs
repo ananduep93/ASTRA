@@ -63,6 +63,8 @@ for (const role of ["anon", "authenticated"]) {
     ok(!!(await tryq("select public.create_registration('{}'::jsonb)")).err, `${role}: cannot call create_registration`);
     ok(!!(await tryq("select public.get_public_programs()")).err, `${role}: cannot call get_public_programs`);
     ok(!!(await tryq("select public.admin_review_payment(gen_random_uuid(), true, null)")).err, `${role}: cannot call admin functions`);
+    ok(!!(await tryq("select public.confirm_gateway_payment('order_AAAAAAAA1', 'x', 'pay_AAAAAAAA1', 1, null)")).err, `${role}: cannot mark a payment paid`);
+    ok(!!(await tryq("select public.set_gateway_order('x', 'x', 'order_AAAAAAAA1', 1)")).err, `${role}: cannot set an order`);
     ok(!!(await tryq("update public.registrations set status = 'confirmed'")).err, `${role}: cannot update registrations`);
   });
 }
@@ -93,41 +95,59 @@ ok((await register(reg({ phone: "9700000005", program_slug: "photography" }))).e
 ok((await register(reg({ phone: "9700000006", program_slug: "test-team" }))).error === "invalid_team", "team below min");
 ok((await register(reg({ phone: "9700000007", program_slug: "test-team", team_members: [1, 2, 3, 4].map((i) => ({ name: "Member " + i })) }))).error === "invalid_team", "team above max");
 const tampered = await register(reg({ phone: "9700000008", program_slug: "test-other", amount_paise: 1, fee_paise: 1, status: "confirmed" }));
-ok(tampered.ok && tampered.amount_paise === 10000 && tampered.status === "held", "fee / status in the request ignored");
+ok(tampered.ok && tampered.amount_paise === 10000 && tampered.status === "pending_payment", "fee / status in the request ignored (new = Unpaid)");
+ok(!("held_until" in tampered), "no seat hold any more");
 
-console.log("\n# capacity: 20 requests for the last seat (sequential here)");
-const results = [];
-for (let i = 0; i < 20; i++) results.push(await register(reg({ phone: "98765432" + String(i).padStart(2, "0") })));
-ok(results.filter((r) => r.ok).length === 1 && results.filter((r) => r.error === "sold_out").length === 19, "exactly 1 seat, 19 sold_out");
-const winner = results.find((r) => r.ok);
-ok(/^AST27-[2-9A-HJ-NP-Z]{6}$/.test(winner.reference) && winner.held_until, `reference ${winner.reference}, held_until set`);
+console.log("\n# Razorpay: order, payment, repeats (seats = paid only)");
+const order = (ref, phone, id, amt) => server(async () => (await one("select public.set_gateway_order($1,$2,$3,$4) r", [ref, phone, id, amt])).r);
+const confirm = (orderId, receipt, payId, amt, mode = "upi") => server(async () => (await one("select public.confirm_gateway_payment($1,$2,$3,$4,$5) r", [orderId, receipt, payId, amt, mode])).r);
+const r1 = await register(reg({ phone: "9876543201" }));
+const r2 = await register(reg({ phone: "9876543202" }));
+ok(r1.ok && r2.ok && r1.status === "pending_payment", "capacity 1: two UNPAID registrations are both fine (seats count paid only)");
+ok(/^AST27-[2-9A-HJ-NP-Z]{6}$/.test(r1.reference), `reference ${r1.reference}`);
+ok((await order(r1.reference, "9999999999", "order_AAAAAAAA1", 10000)).error === "not_found", "wrong phone cannot create an order");
+ok((await order(r1.reference, "9876543201", "order_AAAAAAAA1", 1)).error === "invalid", "order amount must equal the fee from the database");
+ok((await order(r1.reference, "9876543201", "bad", 10000)).error === "invalid", "order id format checked");
+ok((await order(r1.reference, "9876543201", "order_AAAAAAAA1", 10000)).ok, "order stored");
+ok((await order(r1.reference, "9876543201", "order_AAAAAAAA2", 10000)).ok, "retry: a new order replaces it");
+ok((await confirm("order_AAAAAAAA2", r1.reference, "pay_BBBBBBBB1", 500)).error === "amount_mismatch", "paid amount != fee: refused");
+const mm = await one("select status, admin_notes from public.registrations where reference=$1", [r1.reference]);
+ok(mm.status === "pending_payment" && /does not match/.test(mm.admin_notes), "mismatch: stays Unpaid, note for the admin");
+const c1 = await confirm("order_AAAAAAAA1", r1.reference, "pay_BBBBBBBB2", 10000, "upi");
+ok(c1.ok && c1.status === "confirmed", "payment of an older order of the same registration (found by receipt) = Paid");
+const pr1 = await one("select status, provider_payment_id, provider_order_id, payment_provider, payment_mode, paid_at from public.registrations where reference=$1", [r1.reference]);
+ok(pr1.provider_payment_id === "pay_BBBBBBBB2" && pr1.provider_order_id === "order_AAAAAAAA1" && pr1.payment_provider === "razorpay" && pr1.payment_mode === "upi" && pr1.paid_at, "payment ids, mode and time stored");
+ok((await confirm("order_AAAAAAAA1", r1.reference, "pay_BBBBBBBB2", 10000)).already === true, "same payment twice (webhook + checkout) = already done");
+const c3 = await confirm("order_AAAAAAAA2", r1.reference, "pay_BBBBBBBB3", 10000);
+ok(c3.ok && c3.already && /refund/.test((await one("select admin_notes from public.registrations where reference=$1", [r1.reference])).admin_notes), "a second payment for a Paid registration: kept Paid once, refund note");
+ok((await order(r1.reference, "9876543201", "order_AAAAAAAA3", 10000)).error === "already_paid", "no new order once Paid");
+ok((await confirm("order_ZZZZZZZZ9", "AST27-ZZZZZZ", "pay_CCCCCCCC1", 10000)).error === "not_found", "unknown order -> not_found");
+ok((await order(r2.reference, "9876543202", "order_AAAAAAAA4", 10000)).error === "sold_out", "the one seat is paid: no order for the other unpaid one");
+ok((await register(reg({ phone: "9876543203" }))).error === "sold_out", "full program refuses new registrations");
+ok((await register(reg({ phone: "9876543201" }))).error === "duplicate", "Paid: the same phone + program cannot register again");
 
-console.log("\n# idempotency, duplicates, team");
+console.log("\n# idempotency, resubmit while Unpaid, team");
 const tp = { idempotency_key: crypto.randomUUID(), program_slug: "test-team", phone: "9000000001", team_name: "Team A", team_members: [{ name: "Member Two", phone: "+91 90000 00002", student_id: "R9" }] };
 const a = await register(reg(tp)), b = await register(reg(tp));
 ok(a.ok && b.ok && a.reference === b.reference, "same key -> same reference");
 ok((await one("select count(*)::int c from public.registrations where idempotency_key=$1", [tp.idempotency_key])).c === 1, "one row for that key");
-ok((await register(reg({ ...tp, idempotency_key: crypto.randomUUID() }))).error === "duplicate", "same phone + program blocked");
+const a2 = await register(reg({ ...tp, idempotency_key: crypto.randomUUID(), team_name: "Team A2" }));
+ok(a2.ok && a2.reference === a.reference && a2.resubmitted, "same phone + program while Unpaid: details updated, same reference");
+ok((await one("select count(*)::int c from public.registrations where phone='9000000001' and program_slug='test-team'")).c === 1, "still one row");
 const row = await one("select team_members, team_name, is_team, program_name, student_id, course, year from public.registrations where reference=$1", [a.reference]);
-ok(row.team_members[0].phone === "9000000002" && row.team_name === "Team A" && row.is_team && row.program_name === "Test Team", "one wide row: team jsonb normalised, program name copied");
+ok(row.team_members[0].phone === "9000000002" && row.team_name === "Team A2" && row.is_team && row.program_name === "Test Team", "one wide row: team jsonb normalised, program name copied");
 
-console.log("\n# payment (UPI QR + UTR + payer details)");
+console.log("\n# old UPI QR path (rows made before 2026-12-09 still work in /admin)");
+await db.query("update public.registrations set status='held', held_until=now()+interval '15 minutes' where reference = any($1)", [[a.reference, r2.reference]]);
 const pay = (ref, phone, utr, upi = "anu@okaxis", name = "Anu Test") => server(async () => (await one("select public.submit_upi_payment($1,$2,$3,$4,$5) r", [ref, phone, utr, upi, name])).r);
 ok((await pay(a.reference, "9999999999", "123456789012")).error === "not_found", "wrong phone cannot pay");
 ok((await pay(a.reference, "9000000001", "12")).error === "invalid_utr", "bad UTR");
-ok((await pay(a.reference, "9000000001", "123456789012", "not-a-upi")).error === "invalid_upi", "bad payer UPI ID");
 const p1 = await pay(a.reference, "9000000001", "123456789012");
 ok(p1.ok && p1.status === "payment_submitted", "payment submitted");
-const paid = await one("select payment_method, utr, payer_upi_id, payer_name, paid_at, held_until from public.registrations where reference=$1", [a.reference]);
-ok(paid.payment_method === "upi_qr" && paid.payer_upi_id === "anu@okaxis" && paid.paid_at && paid.held_until === null, "payment columns filled, hold cleared");
-ok((await pay(winner.reference, "9876543200", "123456789012")).error === "utr_used", "UTR reuse blocked");
+ok((await pay(r2.reference, "9876543202", "123456789012")).error === "utr_used", "UTR reuse blocked");
 ok((await server(async () => (await one("select public.set_payment_screenshot($1, 'x/y.png') r", [p1.id])).r)) === true, "screenshot path set once");
-
-console.log("\n# hold expiry frees the seat");
 await db.exec(`update public.registrations set held_until = now() - interval '1 minute' where status = 'held'`);
-ok((await pay(winner.reference, "9876543200", "999988887777")).error === "expired", "late payment -> expired");
-await db.exec(`update public.registrations set held_until = now() - interval '1 minute' where status = 'held'`);
-ok((await register(reg({ phone: "9800000099" }))).ok, "run-out hold = free seat (expired lazily inside create_registration)");
+ok((await pay(r2.reference, "9876543202", "999988887777")).error === "expired", "an old run-out hold -> expired");
 
 console.log("\n# lookup + rate limit");
 const look = (ref, phone) => server(async () => (await one("select public.lookup_registration($1,$2) r", [ref, phone])).r);
@@ -162,7 +182,7 @@ ok((await asAdmin("co", "select public.admin_merge_colleges(array['test college'
 const merged = await asAdmin("sa", "select public.admin_merge_colleges(array['test college'], 'Test College, Kozhikode') r");
 ok(merged.ok && merged.count > 0 && (await one("select count(*)::int c from public.audit_log where action='college.merge'")).c === merged.count, "merge = bulk UPDATE, one audit row per registration");
 const dash = await asAdmin("sa", "select public.admin_dashboard(null) r");
-ok(dash.totals.confirmed === 1 && dash.revenue.confirmed_paise === 50000 && dash.programs.length === 22, "dashboard totals and revenue (19 programs + 3 test fixtures, nothing hard-coded)");
+ok(dash.totals.confirmed === 2 && dash.revenue.confirmed_paise === 60000 && dash.programs.length === 22, "dashboard totals and revenue (19 programs + 3 test fixtures, nothing hard-coded)");
 ok((await asAdmin("co", "select public.admin_dashboard($1) r", [["test-other"]])).programs.length === 1, "dashboard scoped by program_slugs");
 
 console.log("\n# TEST MODE (is_test rows)");
@@ -171,21 +191,22 @@ ok((await register(reg({ phone: "9600000001", program_slug: "photography" }))).e
 // ... the server's test flag lets it through, same rules otherwise, row marked is_test
 const t1 = await register(reg({ phone: "9600000001", program_slug: "photography", test: "true" }));
 ok(t1.ok && t1.is_test === true && t1.amount_paise === 10000, "test flag: closed program accepted, is_test, draft fee charged");
-ok((await register(reg({ phone: "9600000001", program_slug: "photography", test: "true" }))).error === "duplicate", "test mode keeps the duplicate-phone rule");
+ok((await register(reg({ phone: "9600000001", program_slug: "photography", test: "true" }))).reference === t1.reference, "test mode keeps one registration per phone + program (resubmit)");
+ok((await order(t1.reference, "9600000001", "order_TTTTTTTT1", 10000)).error === "wrong_status", "no Razorpay order for a test row");
 const tpay = (ref, phone, success) => server(async () => (await one("select public.submit_test_payment($1,$2,$3) r", [ref, phone, success])).r);
 ok((await tpay(t1.reference, "9600000001", false)).error === "payment_failed", "simulated failure: nothing recorded");
-ok((await one("select status from public.registrations where reference=$1", [t1.reference])).status === "held", "after failure the hold is still running");
+ok((await one("select status from public.registrations where reference=$1", [t1.reference])).status === "pending_payment", "after failure it stays Unpaid");
 const ts = await tpay(t1.reference, "9600000001", true);
-ok(ts.ok && /^TEST-[0-9A-F]{10}$/.test(ts.utr), `simulated success: fake UTR ${ts.utr}`);
-const trow = await one("select status, payment_method, payment_provider, payer_upi_id, is_test from public.registrations where reference=$1", [t1.reference]);
-ok(trow.status === "payment_submitted" && trow.payment_method === "test" && trow.payment_provider === "test" && trow.payer_upi_id === "test@upi" && trow.is_test, "test payment columns stored");
+ok(ts.ok && ts.status === "confirmed", "simulated success: Paid");
+const trow = await one("select status, payment_method, payment_provider, is_test from public.registrations where reference=$1", [t1.reference]);
+ok(trow.status === "confirmed" && trow.payment_method === "test" && trow.payment_provider === "test" && trow.is_test, "test payment columns stored");
 ok((await tpay(a.reference, "9000000001", true)).error === "not_found", "test payment refused on a real row");
 ok(!!(await tryq("update public.registrations set payment_method='test' where reference=$1", [a.reference])).err, "constraint: a real row can never carry a test payment");
 const team = await register(reg({ phone: "9600000002", program_slug: "face-painting", test: "true", team_name: "Painters", team_members: [{ name: "Member Two" }] }));
 ok(team.ok, "test mode: team program with unconfirmed size accepted (size not enforced while NULL)");
 const dReal = await asAdmin("sa", "select public.admin_dashboard(null) r");
 const dAll = await asAdmin("sa", "select public.admin_dashboard(null, true) r");
-ok(dReal.totals.all === dAll.totals.all - 2 && dReal.test_rows === 2 && dReal.revenue.pending_paise === dAll.revenue.pending_paise - 10000, `dashboard excludes test rows (real ${dReal.totals.all}, with test ${dAll.totals.all})`);
+ok(dReal.totals.all === dAll.totals.all - 2 && dReal.test_rows === 2 && dReal.revenue.confirmed_paise === dAll.revenue.confirmed_paise - 10000, `dashboard excludes test rows (real ${dReal.totals.all}, with test ${dAll.totals.all})`);
 const realBefore = (await one("select count(*)::int c from public.registrations where not is_test")).c;
 ok((await asAdmin("co", "select public.admin_delete_test_registrations() r")).error === "forbidden", "coordinator cannot delete test rows");
 const del = await asAdmin("sa", "select public.admin_delete_test_registrations() r");

@@ -1,3 +1,4 @@
+// NOTE 2026-12-09: sections 3-5 still test the OLD hold + UPI flow. Update them after migration 009 is applied to the live project.
 // LIVE test against the Supabase project and a running site (npm run build && npm start).
 // Needs SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, SUPABASE_SECRET_KEY in .env.local, and the site
 // started with ALLOW_TEST_PROGRAMS=1 (lets the API accept the hidden zz-live-* programs; never set

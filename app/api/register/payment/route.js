@@ -1,47 +1,41 @@
-// POST /api/register/payment (multipart form). The provider is chosen on the SERVER
-// (lib/server/payments): in test mode the "test" provider (simulate=success|failure, no money),
-// otherwise UPI QR (UTR + payer UPI ID + payer name, optional screenshot).
-import { z } from "zod";
+// POST /api/register/payment (JSON). The provider is chosen on the SERVER (lib/server/payments):
+//  - Razorpay: { action: "order", reference, phone } -> what Razorpay Checkout needs;
+//              { action: "verify", reference, orderId, paymentId, signature } -> marks it Paid after
+//              the signature and the amount are checked (the webhook does the same if this never arrives).
+//  - TEST MODE: { action: "simulate", reference, phone, outcome } (no money moves).
 import { db } from "@/lib/server/db";
 import { paymentProvider } from "@/lib/server/payments";
-import { paymentSchema, codeFor, normPhone } from "@/lib/server/validate";
+import { payActionSchema, codeFor } from "@/lib/server/validate";
 import { ipOf, json } from "@/lib/server/request";
 
-const testSchema = z.strictObject({
-  reference: z.string().trim().toUpperCase().regex(/^AST27-[23456789A-HJ-NP-Z]{6}$/),
-  phone: z.string().max(20).transform(normPhone).pipe(z.string()),
-  simulate: z.enum(["success", "failure"]),
-});
+const status = (error) => (error === "rate_limited" ? 429 : error === "unavailable" ? 503 : 400);
 
 export async function POST(request) {
-  let form;
+  let body;
   try {
-    form = await request.formData();
+    body = await request.json();
   } catch {
     return json({ ok: false, error: "invalid" }, 400);
   }
+  const parsed = payActionSchema.safeParse(body);
+  if (!parsed.success) return json({ ok: false, error: codeFor(parsed.error) }, 400);
+  const v = parsed.data;
   const provider = paymentProvider();
   const client = db({ ip: ipOf(request) });
 
   if (provider.id === "test") {
-    const parsed = testSchema.safeParse({ reference: form.get("reference"), phone: form.get("phone"), simulate: form.get("simulate") });
-    if (!parsed.success) return json({ ok: false, error: codeFor(parsed.error) }, 400);
-    const res = await provider.confirmPayment(client, parsed.data);
-    if (!res.ok) return json({ ok: false, error: res.error }, res.error === "rate_limited" ? 429 : 400);
-    return json(res);
+    if (v.action !== "simulate") return json({ ok: false, error: "invalid" }, 400);
+    const res = await provider.confirmPayment(client, { reference: v.reference, phone: v.phone, simulate: v.outcome });
+    return res.ok ? json(res) : json({ ok: false, error: res.error }, status(res.error));
   }
 
-  const parsed = paymentSchema.safeParse({
-    reference: form.get("reference"),
-    phone: form.get("phone"),
-    utr: form.get("utr"),
-    payer_upi_id: form.get("payer_upi_id"),
-    payer_name: form.get("payer_name"),
-  });
-  if (!parsed.success) return json({ ok: false, error: codeFor(parsed.error) }, 400);
-  const proof = await provider.readProof(form.get("screenshot"));
-  if (!proof.ok) return json({ ok: false, error: proof.error }, 400);
-  const res = await provider.confirmPayment(client, parsed.data, proof.upload);
-  if (!res.ok) return json({ ok: false, error: res.error }, res.error === "rate_limited" ? 429 : 400);
-  return json(res);
+  if (v.action === "order") {
+    const res = await provider.createOrder(client, { reference: v.reference, phone: v.phone });
+    return res.ok ? json(res) : json({ ok: false, error: res.error }, status(res.error));
+  }
+  if (v.action === "verify") {
+    const res = await provider.verifyCheckout(client, v);
+    return res.ok ? json(res) : json({ ok: false, error: res.error }, status(res.error));
+  }
+  return json({ ok: false, error: "invalid" }, 400);
 }
