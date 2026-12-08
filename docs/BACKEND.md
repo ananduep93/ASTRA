@@ -154,8 +154,7 @@ Set them in `.env.local` and in Vercel → Project → Settings → Environment 
 `20261208000007_new_programs_2027.sql` (Reverse Marketing, Shark Tank, Best Social Worker: insert only, closed, fee/team TBA),
 `20261208000008_marketing_game_2027.sql` (Marketing Game, Department of Commerce: insert only, closed, fee/team TBA),
 `20261209000009_simple_razorpay.sql` (the simple Unpaid → Paid flow with Razorpay).
-001-007 are applied to `calokrfipiopedzrtxeb` (via the Supabase MCP, `apply_migration`; 007 on 2026-12-08). **008 and 009 are NOT applied yet.**
-The site code from 2026-12-09 needs 009: apply it before deploying that code.
+001-009 are applied to `calokrfipiopedzrtxeb` (via the Supabase MCP, `apply_migration`; 007 on 2026-12-08, 008 and 009 on 2026-12-08).
 For a new project: SQL Editor (paste each in order) or `npx supabase db push`.
 
 Tests: `npm run test:unit` (test-mode guard, admin filters), `npm run test:db` (101 checks on local Postgres), `npm run test:live` (needs the three env vars and a running site:
