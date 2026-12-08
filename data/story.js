@@ -70,19 +70,11 @@ export const menu = {
   title: "Navigate the story",
   home: "Home",
   programs: "Programs",
-  finale: "Finale / Register",
 };
 
 /* HUD status text (top right). */
 export const hudStatus = {
   searching: "Signal: searching", // until the logo has arrived in the corner
   programs: "Mission files", // in the programs section
-  inbound: "All missions: inbound", // finale, while the dots gather
-  online: "All missions: online", // finale, once the wordmark has formed
 };
 
-/* The finale after the programs. */
-export const finale = {
-  line: "Fifteen missions. One sky.", // EDITABLE
-  cta: "Registration opens soon", // stays disabled until the real form (Phase 7)
-};
