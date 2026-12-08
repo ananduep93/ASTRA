@@ -228,6 +228,7 @@ function signatureParams(squad, frame) {
   const s = journey.signatures[squad];
   switch (squad) {
     case "Arts":
+    case "Social Work": // the shader's default (curl) branch, with its own calmer settings
       return [s.curl, s.swirl, 0, 0];
     case "Tech":
       return [0, s.grid, frame.halfW, frame.cx];
@@ -249,7 +250,7 @@ const vertexShader = /* glsl */ `
   uniform float uTime;
   uniform float uAlpha;
   uniform float uScale, uMaxPx, uSize, uStagger;
-  uniform int uSig;         // 0 Arts, 1 Tech, 2 Gaming, 3 Business, 4 Fun
+  uniform int uSig;         // 0 Arts, 1 Tech, 2 Gaming, 3 Business, 4 Fun, 5 Social Work (curl branch)
   uniform vec4 uSigParams;
   uniform float uAccentShare; // share of dots in the accent colour
   uniform float uBurst;       // open: dots first fly this far outward from uCenter (world units)

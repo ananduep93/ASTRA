@@ -62,6 +62,8 @@ import { slugOf, shown as showing } from "@/lib/route";
 import { programTitle } from "@/lib/programMeta";
 import { useLivePrograms } from "@/lib/livePrograms";
 import { openRegisterPage } from "@/lib/registerRoute";
+import { catVar } from "@/lib/category";
+import { prizeRows } from "@/lib/prizes";
 
 if (typeof window !== "undefined") gsap.registerPlugin(SplitText);
 
@@ -337,12 +339,13 @@ export default function ProgramDetail({ basePath = null, title = null }) {
     const target = contentSquare(artRect.current); // where the print lands (the detail's art area)
     setPhase("opening");
     lock(true);
-    under.current.style.setProperty("--squad", `var(--squad-${prog.squad})`);
+    under.current.style.setProperty("--squad", catVar(prog.squad));
     const printDots = fromCard ? dotsOnScreen(prog, target) : null; // the dots start on the landed print
 
     // Text parts start hidden; they come in alongside the dots.
     const texts = [
       el.querySelector(".detail-rule"),
+      el.querySelector(".detail-sub"),
       ...el.querySelectorAll(".detail-facts > div"),
       el.querySelector(".detail-register"),
       el.querySelector(".detail-nav"),
@@ -758,7 +761,7 @@ export default function ProgramDetail({ basePath = null, title = null }) {
       hidden
       onPointerDown={onPointerDown}
       onPointerUp={onPointerUp}
-      style={shown ? { "--squad": `var(--squad-${shown.squad})` } : undefined}
+      style={shown ? { "--squad": catVar(shown.squad) } : undefined}
     >
       {shown && (
         <div className="detail-inner">
@@ -780,16 +783,44 @@ export default function ProgramDetail({ basePath = null, title = null }) {
               {shown.name}
             </h2>
             <span className="detail-rule" aria-hidden="true" />
+            {(shown.subtitle || shown.hostedBy) && (
+              <p className="detail-sub">
+                {shown.subtitle && <span>{shown.subtitle}</span>}
+                {shown.hostedBy && <span>{COPY.hostedBy(shown.hostedBy)}</span>}
+              </p>
+            )}
             <dl className="detail-facts">
-              {COPY.fields.map((f) => (
-                <div key={f.key} data-key={f.key}>
-                  <dt>{f.label}</dt>
-                  {/* Long rules scroll inside their own box (data-lenis-prevent: the wheel scrolls it). */}
-                  <dd data-lenis-prevent={f.key === "rules" ? "" : undefined}>
-                    {(livePrograms.find((p) => p.id === shown.id) ?? shown)[f.key]}
-                  </dd>
-                </div>
-              ))}
+              {COPY.fields.map((f) => {
+                const live = livePrograms.find((p) => p.id === shown.id) ?? shown;
+                if (f.key === "prizes") {
+                  const rows = prizeRows(live);
+                  return (
+                    <div key={f.key} data-key={f.key}>
+                      <dt>{f.label}</dt>
+                      <dd>
+                        {rows.length ? (
+                          <ul className="detail-prizes">
+                            {rows.map((r) => (
+                              <li key={r.place}>
+                                <span className="detail-prize-place">{r.place}</span> {r.amount}
+                              </li>
+                            ))}
+                          </ul>
+                        ) : (
+                          COPY.prizesSoon
+                        )}
+                      </dd>
+                    </div>
+                  );
+                }
+                return (
+                  <div key={f.key} data-key={f.key}>
+                    <dt>{f.label}</dt>
+                    {/* Long rules scroll inside their own box (data-lenis-prevent: the wheel scrolls it). */}
+                    <dd data-lenis-prevent={f.key === "rules" ? "" : undefined}>{live[f.key]}</dd>
+                  </div>
+                );
+              })}
             </dl>
             {livePrograms.find((p) => p.id === shown.id)?.open ? (
               <button type="button" className="detail-register" data-live="true" onClick={(e) => openRegisterPage(shown.id, e.currentTarget)}>

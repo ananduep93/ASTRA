@@ -1,5 +1,5 @@
 /**
- * The five squad emblems. Original marks built on the ASTRA star + comet idea
+ * The category emblems (one per category in data/programs.js). Original marks built on the ASTRA star + comet idea
  * (no existing brand, team or hero marks). Each is drawn on a 100 x 100 grid,
  * bold and filled so it reads at 24px. The same format as data/shapes.js:
  *   { parts: [{ d, rule }, ...] }   several filled paths (their union)
@@ -88,6 +88,13 @@ export const EMBLEMS = {
       { d: circle(20, 80, 8) },
       { d: polygon([[8, 50], [14, 58], [8, 66], [2, 58]]) },
       { d: circle(38, 92, 6) },
+    ],
+  },
+  // Social Work: a heart with a small four-point star rising from its top right.
+  "Social Work": {
+    parts: [
+      { d: "M50 92 L14 58 C2 46 4 26 20 20 C32 16 44 22 50 34 C56 22 68 16 80 20 C96 26 98 46 86 58 Z" },
+      { d: star(84, 14, 13, 4, 4) },
     ],
   },
 };

@@ -31,6 +31,7 @@ import gsap from "gsap";
 import { SplitText } from "gsap/SplitText";
 import { useGSAP } from "@gsap/react";
 import { programs, SQUADS, programsBySquad } from "@/data/programs";
+import { catKey, catVar } from "@/lib/category";
 import { programsCopy as COPY } from "@/data/story";
 import { ease, duration, stagger, programs as PGM, prefersReducedMotion } from "@/lib/motion";
 import { overlayUi } from "@/lib/missionIndex";
@@ -46,7 +47,7 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 const ROWS = SQUADS.map((squad) => ({ squad, items: programsBySquad(squad) }));
 /** A squad's colour (lib/theme.js) as a local CSS variable. */
-const squadVars = (squad) => ({ "--squad": `var(--squad-${squad})` });
+const squadVars = (squad) => ({ "--squad": catVar(squad) });
 
 /* ------------------------------------------------------------------ rails */
 
@@ -370,14 +371,14 @@ export default function Programs() {
           <section
             key={squad}
             className="rail-row"
-            aria-labelledby={`rail-${squad}`}
+            aria-labelledby={`rail-${catKey(squad)}`}
             style={squadVars(squad)}
           >
             <header className="rail-head">
               <span className="badge rail-badge">
                 <Emblem squad={squad} />
               </span>
-              <h3 id={`rail-${squad}`} className="rail-title">
+              <h3 id={`rail-${catKey(squad)}`} className="rail-title">
                 {COPY.squadTitle(squad)}
               </h3>
               <p className="rail-count">{COPY.count(items.length)}</p>

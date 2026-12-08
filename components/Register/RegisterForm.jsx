@@ -12,6 +12,7 @@ import "./register.css";
 import { useEffect, useId, useRef, useState } from "react";
 import { useLivePrograms, reloadLivePrograms, rupees } from "@/lib/livePrograms";
 import { BASE_FIELDS, formFor } from "@/data/registration-forms";
+import { prizeRows } from "@/lib/prizes";
 import { messageFor, post } from "@/lib/messages";
 import { registerCopy as COPY, statusLabel } from "@/data/register";
 
@@ -154,6 +155,9 @@ function teamText(p) {
   return p.isTeam ? COPY.teamOf(p.minTeam, p.maxTeam) : COPY.individual;
 }
 
+/** "1st ₹2,000 · 2nd ₹1,000", "1st ₹2,000" (no 2nd prize) or "Prizes announced soon" (display only). */
+const prizeLine = (p) => prizeRows(p).map((r) => `${r.place} ${r.amount}`).join(" · ") || COPY.prizesSoon;
+
 function Brief({ live, program, onNext, onBack }) {
   if (live.status === "loading") return <p className="reg-note" aria-live="polite">{COPY.loading}</p>;
   if (!program) return <p className="reg-note">{COPY.offline}</p>;
@@ -163,7 +167,7 @@ function Brief({ live, program, onNext, onBack }) {
       {live.status === "failed" && <p className="reg-note" role="alert">{COPY.offline}</p>}
       <dl className="reg-facts">
         <div><dt>{COPY.fee}</dt><dd>{program.fee}</dd></div>
-        <div><dt>{COPY.prizes}</dt><dd>{program.prizeFirst} / {program.prizeSecond}</dd></div>
+        <div><dt>{COPY.prizes}</dt><dd>{prizeLine(program)}</dd></div>
         <div><dt>{COPY.team}</dt><dd>{teamText(program)}</dd></div>
         <div><dt>{COPY.date}</dt><dd>{program.date}</dd></div>
         <div><dt>{COPY.venue}</dt><dd>{program.venue}</dd></div>

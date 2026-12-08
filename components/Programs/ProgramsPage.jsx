@@ -1,9 +1,9 @@
 "use client";
 
 /**
- * /programs: all 15 missions in the same design as home's mission index (components/Programs/
+ * /programs: all missions in the same design as home's mission index (components/Programs/
  * MissionIndex.jsx, variant "all": the shape on one side, the rows on the other, the same detail
- * panel and REGISTER sheet), with category chips (Arts, Tech, Gaming, Business, Fun, from
+ * panel and REGISTER sheet), with category chips (Arts, Tech, Gaming, Business, Fun, Social Work, from
  * data/programs.js) at the top of the deck. The chosen chip filters the rows and is kept in the URL
  * (/programs?cat=tech, replaceState: the filter is not a history step). A mission opens at
  * /programs/<slug> (components/Programs/ProgramDetail.jsx, path mode); `initialId` comes from a
@@ -12,6 +12,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { SQUADS, programsBySquad } from "@/data/programs";
 import { ORDERED } from "@/lib/programOrder";
+import { catSlug, catVar } from "@/lib/category";
 import { programsPageCopy as COPY } from "@/data/story";
 import { PROGRAMS_TITLE } from "@/lib/programMeta";
 import { getLenis } from "@/lib/scrollStore";
@@ -20,7 +21,7 @@ import MissionIndex from "./MissionIndex";
 import ProgramDetail from "./ProgramDetail";
 
 const CATS = SQUADS.filter((c) => programsBySquad(c).length > 0);
-const slugCat = (c) => c.toLowerCase();
+const slugCat = catSlug; // "Social Work" -> social-work
 /** ?cat=tech -> "Tech" (null: all, or an unknown value). */
 const catFromUrl = () => {
   const q = new URLSearchParams(window.location.search).get("cat");
@@ -32,7 +33,7 @@ const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayout
 export default function ProgramsPage() {
   const [cat, setCat] = useState(null);
 
-  // The URL's filter, before the first paint (the server renders all 15: the full list for SEO).
+  // The URL's filter, before the first paint (the server renders all of them: the full list for SEO).
   useIsoLayoutEffect(() => {
     setCat(catFromUrl());
     const onPop = () => setCat(catFromUrl());
@@ -90,7 +91,7 @@ export default function ProgramsPage() {
               className="programs-chip"
               aria-pressed={on}
               tabIndex={on ? 0 : -1}
-              style={c ? { "--squad": `var(--squad-${c})` } : undefined}
+              style={c ? { "--squad": catVar(c) } : undefined}
               onClick={() => !on && choose(c)}
             >
               {c ?? COPY.all}

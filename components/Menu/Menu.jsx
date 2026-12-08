@@ -51,6 +51,7 @@ import gsap from "gsap";
 import { menu as copy } from "@/data/story";
 import { site, menuCopy, filled, registrationLive } from "@/data/site";
 import { SQUADS, programsBySquad } from "@/data/programs";
+import { catSlug, catVar } from "@/lib/category";
 import { ease, menuMotion as M, tripDuration } from "@/lib/motion";
 import { scrollState, getLenis, startTrip } from "@/lib/scrollStore";
 import { storyStatus } from "@/lib/storyStatus";
@@ -64,7 +65,7 @@ import { routeState, onHome, ROUTE_EVENT, CAT_EVENT, shown } from "@/lib/route";
 
 /** A category row: /programs filtered to it (on /programs itself the filter just changes). */
 function goToCategory(squad) {
-  const href = `/programs?cat=${squad.toLowerCase()}`;
+  const href = `/programs?cat=${catSlug(squad)}`;
   if (!onHome()) window.dispatchEvent(new CustomEvent(CAT_EVENT, { detail: { cat: squad } }));
   else routeState.navigate?.(href);
 }
@@ -553,7 +554,7 @@ export default function Menu() {
                   <button
                     type="button"
                     className="squad-row"
-                    style={{ "--squad": `var(--squad-${squad})` }}
+                    style={{ "--squad": catVar(squad) }}
                     aria-label={menuCopy.squadJump(squad)}
                     tabIndex={open ? 0 : -1}
                     onClick={() => chooseSquad(squad)}

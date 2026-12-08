@@ -21,7 +21,7 @@ export const programsCopy = {
   open: "Open mission file", // screen-reader hint on each card
 };
 
-/* The mission index (home flow): all 15 programs in one list. */
+/* The mission index (home flow): the featured programs, then a button to all of them. */
 export const indexCopy = {
   label: "Mission index", // EDITABLE
   subline: "Scroll the roster. Tap a mission for its file.", // EDITABLE
@@ -53,8 +53,11 @@ export const detailCopy = {
     { key: "date", label: "Date" },
     { key: "venue", label: "Venue" },
     { key: "fee", label: "Fee" },
+    { key: "prizes", label: "Prizes" }, // 1st / 2nd rows from data/programs.js (lib/prizes.js)
     { key: "rules", label: "Rules" },
   ],
+  prizesSoon: "Prizes announced soon",
+  hostedBy: (who) => `Hosted by ${who}`,
   register: "Register",
   registerSoon: "Opens soon",
   close: "Close mission file",

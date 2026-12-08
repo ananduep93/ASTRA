@@ -22,6 +22,7 @@ import { scrollState } from "@/lib/scrollStore";
 import { indexState, overlayUi } from "@/lib/missionIndex";
 import { detailUi } from "@/lib/detail";
 import { programs, SQUADS } from "@/data/programs";
+import { catKey } from "@/lib/category";
 
 const squadOf = (id) => programs.find((p) => p.id === id)?.squad ?? null;
 
@@ -53,7 +54,7 @@ export default function SectionBackdrop() {
       const c = m === "list" || m === "programs" ? (squadOf(indexState.id) ?? "") : cat;
       if (c !== cat) {
         cat = c;
-        el.dataset.cat = c;
+        el.dataset.cat = c ? catKey(c) : "";
       }
     };
     gsap.ticker.add(tick);
@@ -81,7 +82,7 @@ export default function SectionBackdrop() {
         <i className="section-bg-grid" />
         <i className="section-bg-scan" />
         {SQUADS.map((s) => (
-          <i key={s} className="section-bg-tint" data-tint={s} style={{ "--tint": `var(--bg-tint-${s})` }} />
+          <i key={s} className="section-bg-tint" data-tint={catKey(s)} style={{ "--tint": `var(--bg-tint-${catKey(s)})` }} />
         ))}
       </div>
       <div className="section-bg-mesh">

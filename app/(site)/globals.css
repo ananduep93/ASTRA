@@ -1606,6 +1606,10 @@ button.squad-row:focus-visible .squad-name {
   border: 1px solid color-mix(in srgb, var(--astra-accent) 55%, transparent);
   border-radius: 2px;
 }
+.index-prize {
+  white-space: nowrap;
+  opacity: 0.8;
+}
 .index-num {
   color: var(--astra-accent); /* counter "01 / 15": small label, 10.4:1 on black */
 }
@@ -1899,7 +1903,8 @@ button.squad-row:focus-visible .squad-name {
 .section-bg[data-cat="Tech"] [data-tint="Tech"],
 .section-bg[data-cat="Gaming"] [data-tint="Gaming"],
 .section-bg[data-cat="Business"] [data-tint="Business"],
-.section-bg[data-cat="Fun"] [data-tint="Fun"] {
+.section-bg[data-cat="Fun"] [data-tint="Fun"],
+.section-bg[data-cat="Social-Work"] [data-tint="Social-Work"] {
   opacity: 1;
 }
 /* /programs: a slow gradient mesh, three soft blobs drifting out of step. */
@@ -2473,6 +2478,34 @@ button.squad-row:focus-visible .squad-name {
 .detail-facts dt {
   font-weight: 600;
   text-transform: uppercase;
+}
+/* Prizes: a full-width row, "1st ₹5,000  2nd ₹3,000" on one line (or "Prizes announced soon"). */
+.detail-facts div[data-key="prizes"] {
+  grid-column: 1 / -1;
+  align-items: baseline;
+}
+.detail-prizes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 2px var(--astra-space-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-variant-numeric: tabular-nums;
+}
+.detail-prize-place {
+  color: var(--astra-accent); /* small label, like the row counters */
+  font-weight: 600;
+  text-transform: uppercase;
+}
+/* Under the name: Shark Tank's subtitle, "Hosted by ..." */
+.detail-sub {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--astra-space-sm);
+  font-size: 0.875rem;
+  opacity: 0.85;
 }
 /* Rules can be a paragraph: a full-width row whose text scrolls inside a short box, so the
    panel never grows over the shape (a phone at 360px included). */
