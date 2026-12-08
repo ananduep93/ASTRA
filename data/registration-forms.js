@@ -119,6 +119,7 @@ export const programForms = {
   "reverse-marketing": newProgram(),
   "shark-tank": newProgram(),
   "best-social-worker": newProgram(),
+  "marketing-game": newProgram(),
 };
 
 /** Config for one program ({ fields: [ALT_PHONE] } when the slug is unknown). */

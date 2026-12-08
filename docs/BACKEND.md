@@ -156,8 +156,9 @@ Set them in `.env.local` and in Vercel → Project → Settings → Environment 
 `supabase/migrations/` (apply in filename order; all re-runnable):
 `20261205000001_tables.sql`, `…002_functions.sql`, `…003_security.sql`, `…004_seed_programs.sql`,
 `…005_program_details_2026.sql` (2026 fees/prizes/team sizes as drafts), `…006_test_mode.sql` (`is_test`, test payments),
-`20261208000007_new_programs_2027.sql` (Reverse Marketing, Shark Tank, Best Social Worker: insert only, closed, fee/team TBA).
-All seven are applied to `calokrfipiopedzrtxeb` (via the Supabase MCP, `apply_migration`; 007 on 2026-12-08).
+`20261208000007_new_programs_2027.sql` (Reverse Marketing, Shark Tank, Best Social Worker: insert only, closed, fee/team TBA),
+`20261208000008_marketing_game_2027.sql` (Marketing Game, Department of Commerce: insert only, closed, fee/team TBA).
+001-007 are applied to `calokrfipiopedzrtxeb` (via the Supabase MCP, `apply_migration`; 007 on 2026-12-08). **008 is NOT applied yet.**
 For a new project: SQL Editor (paste each in order) or `npx supabase db push`.
 
 Tests: `npm run test:unit` (test-mode guard, admin filters), `npm run test:db` (78 checks on local Postgres), `npm run test:live` (needs the three env vars and a running site:

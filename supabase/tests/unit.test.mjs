@@ -34,7 +34,7 @@ ok(has(run({ test: "only" }), "eq", "is_test", true), "test=only -> is_test = tr
 ok(!run({}).some(([k, col]) => k === "eq" && col === "is_test"), "default list shows both (test rows carry a TEST badge)");
 ok(readFilters({ test: "bogus" }).test === "", "unknown test filter value ignored");
 
-console.log("\n# registration validation knows every program (incl. the 3 added 2026-12-08)");
+console.log("\n# registration validation knows every program (incl. the 4 added 2026-12-08)");
 const body = (slug, more = {}) => ({
   idempotency_key: "3f1c2a8e-6b7d-4c1e-9a2b-5d6e7f8a9b0c",
   program_slug: slug,
@@ -47,7 +47,7 @@ const body = (slug, more = {}) => ({
   year: "2nd year",
   ...more,
 });
-for (const slug of ["reverse-marketing", "shark-tank", "best-social-worker"]) {
+for (const slug of ["reverse-marketing", "shark-tank", "best-social-worker", "marketing-game"]) {
   ok(programs.some((p) => p.id === slug), `${slug}: in data/programs.js (the API's slug check)`);
   ok(buildRegisterSchema(slug).safeParse(body(slug)).success, `${slug}: a valid individual entry passes`);
   ok(!buildRegisterSchema(slug).safeParse(body(slug, { team_members: [{ name: "Second Person" }] })).success, `${slug}: team members rejected (individual by default)`);
