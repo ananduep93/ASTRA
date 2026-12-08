@@ -35,20 +35,21 @@ for (const id of ["best-manager", "business-quiz", "marketing-game"]) ok(byId[id
 ok(programs.filter((p) => p.hostedBy).length === 5, "no other program has a host");
 
 console.log("\n# prizes (rupees)");
-ok(total("corporate-walk", "reverse-marketing", "face-painting", "shark-tank") === 17000, `Corporate Walk + Reverse Marketing + Face Painting + Shark Tank = 17,000 (got ${total("corporate-walk", "reverse-marketing", "face-painting", "shark-tank")})`);
+ok(total("corporate-walk", "reverse-marketing", "face-painting", "shark-tank") === 16000, `Corporate Walk + Reverse Marketing + Face Painting + Shark Tank = 16,000 (got ${total("corporate-walk", "reverse-marketing", "face-painting", "shark-tank")})`);
 ok(total("fashion-show-group") === 8000, `Fashion Show Group = 8,000 (got ${total("fashion-show-group")})`);
 ok(total("best-social-worker") === 2000, `Best Social Worker = 2,000 (got ${total("best-social-worker")})`);
 ok(prizeRows(byId["best-social-worker"]).length === 1, "Best Social Worker: 1st prize row only (no 2nd row)");
 ok(prizeRows(byId["shark-tank"]).length === 2, "Shark Tank: 1st and 2nd rows");
 ok(prizeRows(byId["best-manager"]).length === 1 && prizeRows(byId["marketing-game"]).length === 1, "Best Manager and Marketing Game: 1st prize row only");
 ok(total("best-manager", "business-quiz", "marketing-game") === 7000, `Department of Commerce (Best Manager + Business Quiz + Marketing Game) = 7,000 (got ${total("best-manager", "business-quiz", "marketing-game")})`);
+ok(total("photography") === 3000 && total("scavenger-hunt") === 12000 && total("corporate-walk") === 7000, "posters (2026-12-08): Photography 3,000, Scavenger Hunt 12,000, Corporate Walk 7,000");
 ok(total("business-quiz") === 3000, `Business Quiz = 3,000 (got ${total("business-quiz")})`);
 const grand = programs.reduce((s, p) => s + prizeTotal(p), 0);
-ok(grand === 34000, `grand total of all known prizes = 34,000 (got ${grand})`);
+ok(grand === 48000, `grand total of all known prizes = 48,000 (got ${grand})`);
 const withPrizes = programs.filter((p) => prizeRows(p).length).map((p) => p.id).sort();
-const expected = ["best-manager", "best-social-worker", "business-quiz", "corporate-walk", "face-painting", "fashion-show-group", "marketing-game", "reverse-marketing", "shark-tank"];
+const expected = ["best-manager", "best-social-worker", "business-quiz", "corporate-walk", "face-painting", "fashion-show-group", "marketing-game", "photography", "reverse-marketing", "scavenger-hunt", "shark-tank"];
 ok(JSON.stringify(withPrizes) === JSON.stringify(expected), `only these show prizes: ${expected.join(", ")} (got ${withPrizes.join(", ")})`);
-ok(programs.filter((p) => !prizeRows(p).length).length === 10, "the other 10 show \"Prizes announced soon\"");
+ok(programs.filter((p) => !prizeRows(p).length).length === 8, "the other 8 show \"Prizes announced soon\"");
 
 console.log("\n# registration forms");
 ok(programs.every((p) => programForms[p.id]), "every program has a registration form (data/registration-forms.js)");

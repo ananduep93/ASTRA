@@ -32,7 +32,7 @@ import { colors, squadAccent } from "@/lib/theme";
 import { hero, journey, finale as FIN, detail as DET, missionIndex as MI, ambientGlow as AG } from "@/lib/motion";
 import { scrollState } from "@/lib/scrollStore";
 import { programs, SQUADS } from "@/data/programs";
-import { SHAPES, shapeFor } from "@/data/shapes";
+import { SHAPES, POSTER_SHAPE, shapeFor } from "@/data/shapes";
 import { sampleShape, sampleWords, waitForFont, fillTargets, seededRandom } from "@/lib/textTargets";
 import { toVh, screenToLocal, finaleAt } from "@/lib/journey";
 import { detailState } from "@/lib/detail";
@@ -113,7 +113,10 @@ function finaleFrom(count, shape, n, fin) {
 function sampleDetail(count, program, rect, n = count, fit = false) {
   const wpp = localPerPx();
   const out = new Float32Array(count * 3);
-  const sample = sampleShape(SHAPES[shapeFor(program)], rect, F.framePadding, HALFTONE.bold);
+  // A program with a poster: the dots form the poster's card, then the image fades in over them
+  // (ProgramDetail .detail-poster, MissionIndex .mindex-poster).
+  const shape = program.poster ? POSTER_SHAPE : SHAPES[shapeFor(program)];
+  const sample = sampleShape(shape, rect, F.framePadding, HALFTONE.bold);
   if (sample) fillTargets(out.subarray(0, n * 3), sample, wpp, seededRandom(31 + programs.indexOf(program)), () => false);
   for (let i = 0; i < n; i++) out[i * 3 + 2] *= 0.6; // nearly flat, a hint of depth
   const [cx, cy] = screenToLocal(rect.left + rect.width / 2, rect.top + rect.height / 2, hero.camera.fov);

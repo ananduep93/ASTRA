@@ -13,7 +13,8 @@ export const SQUADS = ["Arts", "Tech", "Gaming", "Business", "Fun", "Social Work
  * Details below come from the ASTRA 2026 registration forms and the old site (astrafest.live).
  * The coordinator approved reusing them for 2027; the team may still change them.
  * The 2027 date is NOT confirmed, so date stays TBA. Anything the forms did not say is TBA.
- * Prizes are the 2027 amounts the organisers gave (2026-12-08); every other program shows
+ * Prizes are the 2027 amounts the organisers gave (2026-12-08; Photography, Corporate Walk and
+ * Scavenger Hunt fees + prizes confirmed from their posters the same day); every other program shows
  * "Prizes announced soon" until its prizes are confirmed.
  * The admin panel (database) wins over these values whenever it has its own.
  */
@@ -34,12 +35,14 @@ const program = (id, name, squad, d = {}) => ({
   subtitle: d.subtitle ?? null,
   rules: d.rules ? d.rules.map((r, i) => `${i + 1}. ${r}`).join("\n") : TBA,
   image: `/programs/${id}.webp`,
+  // A finished poster (3:4) from the organisers: shown instead of the dot shape where it exists.
+  poster: d.poster ? `/programs/posters/${id}.webp` : null,
 });
 
 export const programs = [
   program("photography", "Photography", "Arts", {
     time: "11:00 AM", venue: "College premises", contact: "73061 15610", team: "Individual",
-    fee: "₹100",
+    fee: "₹100", prizeFirst: "₹2,000", prizeSecond: "₹1,000", poster: true,
     rules: [
       "Open to all registered students.",
       "Only one photograph per participant.",
@@ -184,7 +187,7 @@ export const programs = [
   }),
   program("corporate-walk", "Corporate Walk", "Business", {
     time: "2:00 PM", venue: "Bosco Auditorium", contact: "79024 97520", team: "5 to 10 members",
-    fee: "₹700", prizeFirst: "₹5,000", prizeSecond: "₹3,000",
+    fee: "₹700", prizeFirst: "₹5,000", prizeSecond: "₹2,000", poster: true,
     rules: [
       "Minimum 5 participants per team.",
       "Maximum 10 participants per team.",
@@ -193,7 +196,7 @@ export const programs = [
     ],
   }),
   program("scavenger-hunt", "Scavenger Hunt", "Fun", {
-    fee: "₹600",
+    fee: "₹600", prizeFirst: "₹7,000", prizeSecond: "₹5,000", poster: true,
   }),
   // Added 2026-12-08 (ASTRA 2027 only). Fee, team size, rules, date and venue: TBA.
   program("reverse-marketing", "Reverse Marketing", "Business", {

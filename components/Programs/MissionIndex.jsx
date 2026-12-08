@@ -344,6 +344,8 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs", va
         listFadeTw = gsap.to(win, { opacity: out ? 0 : 1, duration: instant ? 0 : MI.listFade, ease: ease.out });
       };
 
+      const posters = [...stage.querySelectorAll(".mindex-poster")];
+      let posterOn = null; // the program whose poster shows (only while the index is on screen)
       let shown = 0; // the stop the deck shows (changes at most once per MI.minStep); the shape shows row min(shown, N - 1)
       let allOpen = true; // past the All-missions stop: false while it holds the page (arrived from above)
       let lastStep = 0;
@@ -458,6 +460,11 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs", va
         indexState.offsetY = home ? Math.max(0, deckTop) : deckTop;
         const active = ready && onScreen && (!home || partAt(toVh(scrollState.smooth)) === "programs");
         indexState.on = active;
+        const posterId = active && posters.length ? IDS[Math.min(shown, N - 1)] : null;
+        if (posterId !== posterOn) {
+          posterOn = posterId;
+          for (const img of posters) img.toggleAttribute("data-on", img.dataset.id === posterId);
+        }
 
         // Leash: the page stays within leashRows of the shown stop (both ways) while the deck is in play.
         const end = S - 1;
@@ -548,8 +555,14 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs", va
       <div className="mindex-track">
         <div className="mindex-deck">
           {bar}
-          {/* The live shape forms here (canvas behind the page); empty in the DOM. */}
-          <div className="mindex-stage" aria-hidden="true" />
+          {/* The live shape forms here (canvas behind the page). A program with a poster: the dots form
+              its card and the poster fades in over them (only the active row's poster shows). */}
+          <div className="mindex-stage" aria-hidden="true">
+            {list.filter((p) => p.poster).map((p) => (
+              // eslint-disable-next-line @next/next/no-img-element -- a fixed-size poster, served as WebP already
+              <img key={p.id} className="mindex-poster" data-id={p.id} src={p.poster} alt="" draggable={false} decoding="async" loading="lazy" width={810} height={1080} />
+            ))}
+          </div>
           <div className="mindex-window">
             <ol className="mindex-list" aria-label={listLabel}>
               {list.map((p) => (

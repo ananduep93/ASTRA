@@ -437,3 +437,6 @@ export const PROGRAM_SHAPES = {
 
 /** The shape key for a program. Every program has its own (checked at build time). */
 export const shapeFor = (program) => PROGRAM_SHAPES[program.id];
+
+/** A 3:4 poster card (100 tall, centred): what the detail's dots form before a program's poster fades in. */
+export const POSTER_SHAPE = { d: "M12.5 0H87.5V100H12.5Z" };

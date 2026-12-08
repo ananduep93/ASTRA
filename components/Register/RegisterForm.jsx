@@ -21,6 +21,7 @@ import { prizeRows } from "@/lib/prizes";
 import { messageFor, post } from "@/lib/messages";
 import { registerCopy as COPY, statusLabel } from "@/data/register";
 import { colors } from "@/lib/theme";
+import ShapeArt from "@/components/Programs/ShapeArt";
 
 const CHECKOUT_JS = "https://checkout.razorpay.com/v1/checkout.js";
 // Valid under the browser's "v" regex flag (a bare "-" inside [...] is not).
@@ -82,49 +83,84 @@ export default function RegisterForm({ slug, onPick, headingId }) {
   const title = COPY.titles[step];
   const stepIndex = { pick: 0, info: 0, form: 1, pay: 2, done: 3 }[step];
 
-  return (
-    <div className="reg-flow">
-      {live.testMode && (
-        <p className="reg-testribbon" role="status">
-          <strong>{COPY.testRibbon}</strong> {COPY.testRibbonNote}
-        </p>
-      )}
-      <ol className="reg-steps" aria-label={COPY.progress}>
-        {COPY.steps.map((s, i) => (
-          <li key={s} data-state={i < stepIndex ? "done" : i === stepIndex ? "now" : "next"} aria-current={i === stepIndex ? "step" : undefined}>
-            <span>{String(i + 1).padStart(2, "0")}</span> {s}
-          </li>
-        ))}
-      </ol>
-      <h2 id={headingId} className="reg-h" tabIndex={-1} ref={heading}>
-        {step === "info" || step === "form" ? program?.name ?? title : title}
-      </h2>
-      {error && (
-        <p className="reg-error" role="alert">
-          {error}
-        </p>
-      )}
+  const stepNo = String(stepIndex + 1).padStart(2, "0");
+  const total = String(COPY.steps.length).padStart(2, "0");
 
-      {step === "pick" && <Picker live={live} onPick={(s) => { onPick?.(s); go("info"); }} />}
-      {step === "info" && <Brief live={live} program={program} onNext={() => go("form")} onBack={onPick ? () => { onPick(null); go("pick"); } : null} />}
-      {step === "form" && program && (
-        <DetailsForm
-          program={program}
-          onBack={() => go("info")}
-          onDone={(p) => finishPending(p)}
-          onError={(code) => {
-            if (code === "sold_out" || code === "closed") {
-              reloadLivePrograms();
-              go("info");
-            }
-            setError(messageFor(code));
-          }}
-        />
-      )}
-      {step === "pay" && pending && (
-        <PayStep pending={pending} onDone={(p) => finishPending(p)} setError={setError} />
-      )}
-      {step === "done" && pending && <Done pending={pending} onAnother={restart} />}
+  return (
+    <div className="reg-flow" data-step={step}>
+      {/* The mission file: which program, and where you are in the four steps. */}
+      <aside className="reg-side" aria-label={COPY.summary}>
+        {program ? <MissionFile program={program} /> : <p className="reg-side-pick">{COPY.titles.pick}</p>}
+        <ol className="reg-steps" aria-label={COPY.progress} style={{ "--reg-progress": (stepIndex + 1) / COPY.steps.length }}>
+          {COPY.steps.map((s, i) => (
+            <li key={s} data-state={i < stepIndex ? "done" : i === stepIndex ? "now" : "next"} aria-current={i === stepIndex ? "step" : undefined}>
+              <span className="reg-step-n">{String(i + 1).padStart(2, "0")}</span>
+              <span className="reg-step-t">{s}</span>
+            </li>
+          ))}
+        </ol>
+      </aside>
+
+      <div className="reg-main">
+        {live.testMode && (
+          <p className="reg-testribbon" role="status">
+            <strong>{COPY.testRibbon}</strong> {COPY.testRibbonNote}
+          </p>
+        )}
+        {step !== "done" && (
+          <p className="reg-kicker" aria-hidden="true">
+            {COPY.stepOf(stepNo, total)}
+          </p>
+        )}
+        <h2 id={headingId} className="reg-h" tabIndex={-1} ref={heading}>
+          {title}
+        </h2>
+        {error && (
+          <p className="reg-error" role="alert">
+            {error}
+          </p>
+        )}
+
+        {step === "pick" && <Picker live={live} onPick={(s) => { onPick?.(s); go("info"); }} />}
+        {step === "info" && <Brief live={live} program={program} onNext={() => go("form")} onBack={onPick ? () => { onPick(null); go("pick"); } : null} />}
+        {step === "form" && program && (
+          <DetailsForm
+            program={program}
+            onBack={() => go("info")}
+            onDone={(p) => finishPending(p)}
+            onError={(code) => {
+              if (code === "sold_out" || code === "closed") {
+                reloadLivePrograms();
+                go("info");
+              }
+              setError(messageFor(code));
+            }}
+          />
+        )}
+        {step === "pay" && pending && (
+          <PayStep pending={pending} onDone={(p) => finishPending(p)} setError={setError} />
+        )}
+        {step === "done" && pending && <Done pending={pending} onAnother={restart} />}
+      </div>
+    </div>
+  );
+}
+
+/** The program's file in the side column: its poster (or its halftone shape), name, fee and team. */
+function MissionFile({ program }) {
+  return (
+    <div className="reg-file">
+      <div className="reg-file-art" data-poster={program.poster ? "" : undefined}>
+        <ShapeArt programId={program.id} className="reg-file-img" accent />
+      </div>
+      <div className="reg-file-text">
+        <p className="reg-file-squad">{program.squad}</p>
+        <p className="reg-file-name">{program.name}</p>
+        <p className="reg-file-meta">
+          <span>{program.fee}</span>
+          <span>{teamText(program)}</span>
+        </p>
+      </div>
     </div>
   );
 }
@@ -172,35 +208,39 @@ function Brief({ live, program, onNext, onBack }) {
   return (
     <div className="reg-form">
       {live.status === "failed" && <p className="reg-note" role="alert">{COPY.offline}</p>}
-      <dl className="reg-facts">
+      <dl className="reg-specs">
         <div><dt>{COPY.fee}</dt><dd>{program.fee}</dd></div>
-        <div><dt>{COPY.prizes}</dt><dd>{prizeLine(program)}</dd></div>
         <div><dt>{COPY.team}</dt><dd>{teamText(program)}</dd></div>
+        <div className="reg-spec-wide"><dt>{COPY.prizes}</dt><dd>{prizeLine(program)}</dd></div>
         <div><dt>{COPY.date}</dt><dd>{program.date}</dd></div>
         <div><dt>{COPY.venue}</dt><dd>{program.venue}</dd></div>
-        <div><dt>{COPY.rules}</dt><dd className="reg-pre">{program.rules}</dd></div>
-        <div>
-          <dt>{COPY.coordinator}</dt>
-          <dd>
-            {program.coordinatorName || "TBA"}
-            {program.coordinatorPhone && (
-              <>
-                {" · "}
-                <a href={`tel:+91${program.coordinatorPhone}`}>{program.coordinatorPhone}</a>
-              </>
-            )}
-          </dd>
-        </div>
         {program.open && program.seatsLeft != null && (
           <div><dt>{COPY.seats}</dt><dd>{full ? COPY.soldOut : COPY.seatsLeft(program.seatsLeft)}</dd></div>
         )}
       </dl>
+      <div className="reg-rules">
+        <p className="reg-label">{COPY.rules}</p>
+        <p className="reg-pre">{program.rules}</p>
+      </div>
+      <p className="reg-coord">
+        <span className="reg-label">{COPY.coordinator}</span>
+        <span>
+          {program.coordinatorName || "TBA"}
+          {program.coordinatorPhone && (
+            <>
+              {" · "}
+              <a href={`tel:+91${program.coordinatorPhone}`}>{program.coordinatorPhone}</a>
+            </>
+          )}
+        </span>
+      </p>
       {!program.open && <p className="reg-note">{COPY.closedTitle}.</p>}
       {program.open && full && <p className="reg-error">{messageFor("sold_out")}</p>}
       <div className="reg-actions">
         {onBack && <button type="button" className="reg-btn reg-btn--ghost" onClick={onBack}>{COPY.back}</button>}
         <button type="button" className="reg-btn" disabled={!program.open || full} onClick={onNext}>
           {program.open ? COPY.next : COPY.opensSoon}
+          {program.open && <span className="reg-btn-arrow" aria-hidden="true">→</span>}
         </button>
       </div>
     </div>
@@ -285,8 +325,7 @@ function DetailsForm({ program, onBack, onDone, onError }) {
   }
 
   return (
-    <form onSubmit={submit} className="reg-form" aria-busy={busy} noValidate={false}>
-      <p className="reg-note">{program.fee} · {teamText(program)}</p>
+    <form onSubmit={submit} className="reg-form reg-form--details" aria-busy={busy} noValidate={false}>
       {BASE_FIELDS.map((f) => (
         <Field
           key={f.key}
@@ -370,7 +409,10 @@ function DetailsForm({ program, onBack, onDone, onError }) {
       <p className="reg-note">{COPY.holdNote}</p>
       <div className="reg-actions">
         <button type="button" className="reg-btn reg-btn--ghost" onClick={onBack} disabled={busy}>{COPY.back}</button>
-        <button type="submit" className="reg-btn" disabled={busy}>{busy ? COPY.working : COPY.holdSeat}</button>
+        <button type="submit" className="reg-btn" disabled={busy}>
+          {busy ? COPY.working : COPY.holdSeat}
+          {!busy && <span className="reg-btn-arrow" aria-hidden="true">→</span>}
+        </button>
       </div>
     </form>
   );
@@ -492,11 +534,20 @@ function PayStep({ pending, onDone, setError }) {
           <p className="reg-note">{COPY.testPayNote}</p>
         </div>
       )}
-      <dl className="reg-facts">
-        <div><dt>{COPY.reference}</dt><dd className="reg-mono">{pending.reference}</dd></div>
-        <div><dt>{COPY.amount}</dt><dd>{rupees(pending.amountPaise)}{isTest ? " · TEST" : ""}</dd></div>
-        <div><dt>{COPY.statusLabel}</dt><dd>{statusLabel.pending_payment}</dd></div>
-      </dl>
+      <div className="reg-bill">
+        <div className="reg-bill-row">
+          <span className="reg-label">{COPY.reference}</span>
+          <span className="reg-mono">{pending.reference}</span>
+        </div>
+        <div className="reg-bill-row">
+          <span className="reg-label">{COPY.statusLabel}</span>
+          <span className="reg-chip" data-s="unpaid">{statusLabel.pending_payment}</span>
+        </div>
+        <div className="reg-bill-total">
+          <span className="reg-label">{COPY.amount}</span>
+          <span className="reg-bill-amount">{rupees(pending.amountPaise)}{isTest ? " · TEST" : ""}</span>
+        </div>
+      </div>
       {!isTest && <p className="reg-note">{COPY.payNote}</p>}
       {note && <p className="reg-note" role="status">{note}</p>}
       {!pending.phone && (
@@ -519,17 +570,62 @@ function PayStep({ pending, onDone, setError }) {
 }
 
 /* ------------------------------------------------------------ done */
+// A decorative barcode drawn from the reference code (same code, same bars). Not machine-readable.
+function bars(ref) {
+  const out = [];
+  let x = 0;
+  for (const ch of ref.replace(/[^A-Z0-9]/g, "")) {
+    const v = ch.charCodeAt(0);
+    for (let k = 0; k < 4; k++) {
+      const w = 1 + ((v >> k) & 1) + ((v >> (k + 2)) & 1);
+      out.push({ x, w });
+      x += w + 1 + ((v >> (k + 1)) & 1);
+    }
+  }
+  return { out, width: x };
+}
+
 function Done({ pending, onAnother }) {
+  const [copied, setCopied] = useState(false);
+  const paid = pending.status === "confirmed";
+  const code = bars(pending.reference);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(pending.reference);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      /* clipboard blocked: the code is on screen to copy by hand */
+    }
+  }
   return (
-    <div className="reg-form">
-      <p className="reg-note">{COPY.yourReference}</p>
-      <p className="reg-ref">{pending.reference}</p>
-      <dl className="reg-facts">
-        <div><dt>{COPY.programLabel}</dt><dd>{pending.program}</dd></div>
-        <div><dt>{COPY.amount}</dt><dd>{rupees(pending.amountPaise)}</dd></div>
-        <div><dt>{COPY.statusLabel}</dt><dd>{statusLabel[pending.status] ?? pending.status}</dd></div>
-      </dl>
-      <p className="reg-note">{pending.status === "confirmed" ? COPY.doneNote : COPY.processingNote}</p>
+    <div className="reg-form reg-done">
+      <article className="reg-pass" aria-label={COPY.passLabel}>
+        <header className="reg-pass-head">
+          <span className="reg-pass-brand">ASTRA 2027</span>
+          <span className="reg-pass-kind">{COPY.passKind}</span>
+        </header>
+        <p className="reg-pass-program">{pending.program}</p>
+        <span className="reg-pass-stamp" data-paid={paid ? "" : undefined}>
+          {statusLabel[pending.status] ?? pending.status}
+        </span>
+        <div className="reg-pass-cut" aria-hidden="true" />
+        <p className="reg-label">{COPY.yourReference}</p>
+        <div className="reg-pass-refrow">
+          <p className="reg-ref">{pending.reference}</p>
+          <button type="button" className="reg-pass-copy" onClick={copy}>
+            {copied ? COPY.copied : COPY.copy}
+          </button>
+        </div>
+        <dl className="reg-pass-facts">
+          <div><dt>{COPY.amount}</dt><dd>{rupees(pending.amountPaise)}</dd></div>
+          <div><dt>{COPY.statusLabel}</dt><dd>{statusLabel[pending.status] ?? pending.status}</dd></div>
+        </dl>
+        <svg className="reg-pass-bars" viewBox={`0 0 ${code.width} 40`} preserveAspectRatio="none" aria-hidden="true" focusable="false">
+          {code.out.map((b, i) => <rect key={i} x={b.x} y="0" width={b.w} height="40" />)}
+        </svg>
+      </article>
+      <p className="reg-note">{paid ? COPY.doneNote : COPY.processingNote}</p>
       <div className="reg-actions">
         <a className="reg-btn reg-btn--ghost" href="/status">{COPY.checkStatus}</a>
         <button type="button" className="reg-link" onClick={onAnother}>{COPY.another}</button>

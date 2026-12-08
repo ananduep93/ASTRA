@@ -775,8 +775,14 @@ export default function ProgramDetail({ basePath = null, title = null }) {
             </button>
           </div>
           {/* The shape forms from dots here (canvas); the static halftone shape without a canvas. */}
-          <div className="detail-art" aria-hidden="true">
-            <ShapeArt programId={shown.id} className="detail-static-art" />
+          <div className="detail-art" aria-hidden="true" data-poster={shown.poster ? "" : undefined}>
+            {shown.poster ? (
+              // The dots form the poster's card, then the poster fades in over them (re-keyed per program).
+              // eslint-disable-next-line @next/next/no-img-element -- a fixed-size poster, served as WebP already
+              <img key={shown.id} className="detail-poster" src={shown.poster} alt="" draggable={false} decoding="async" width={810} height={1080} />
+            ) : (
+              <ShapeArt programId={shown.id} className="detail-static-art" />
+            )}
           </div>
           <div className="detail-info">
             <h2 id="detail-name" className="detail-name" key={shown.id}>

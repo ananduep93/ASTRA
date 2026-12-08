@@ -27,7 +27,7 @@ export default function Page() {
           <section className="reg-card" aria-labelledby="reg-page-h">
             <RegisterPage />
           </section>
-          <StatusLookup />
+          <StatusLookup collapsible />
         </div>
       </main>
     </RegisterScreen>

@@ -1994,6 +1994,9 @@ button.squad-row:focus-visible .squad-name {
 .mindex--all .mindex-deck {
   padding-top: var(--hud-clear);
 }
+.shape-poster {
+  object-fit: contain;
+}
 .index-art {
   display: none;
   grid-column: 2;
@@ -2019,6 +2022,8 @@ button.squad-row:focus-visible .squad-name {
   overflow: hidden;
 }
 :root[data-world="live"] .mindex-stage {
+  position: relative;
+  container-type: size;
   display: block;
   flex: none;
   height: 38svh;
@@ -2051,6 +2056,27 @@ button.squad-row:focus-visible .squad-name {
 }
 :root[data-world="live"] .mindex--all .mindex-stage {
   height: 30svh;
+}
+/* The active row's poster, exactly over the card its dots form (88% of the stage's shorter side,
+   centred: ProgramField sampleDetail, fit). Fades in once the dots have formed (MI.form 0.4s). */
+.mindex-poster {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  height: calc(min(100cqw, 100cqh) * 0.88);
+  width: auto;
+  aspect-ratio: 3 / 4;
+  translate: -50% -50%;
+  object-fit: cover;
+  border-radius: 6px;
+  opacity: 0;
+  scale: 0.97;
+  transition: opacity var(--astra-dur-fast) var(--astra-ease-out), scale var(--astra-dur-fast) var(--astra-ease-out);
+}
+.mindex-poster[data-on] {
+  opacity: 1;
+  scale: 1;
+  transition: opacity 0.5s var(--astra-ease-out) 0.4s, scale 0.6s var(--astra-ease-out) 0.4s;
 }
 /* Until the star-iris has faded to black the deck shows nothing (the flash plays behind it). */
 :root[data-world="live"] .mindex[data-ready="false"] .mindex-window {
@@ -2703,6 +2729,49 @@ button.squad-row:focus-visible .squad-name {
   inset: 0;
   width: 100%;
   height: 100%;
+}
+/* A program with a poster: the poster sits exactly where the dots form its card (the shape's
+   square is 88% of the art box's shorter side, lib/textTargets.js sampleShape, padding 0.06),
+   then fades in over them. Without the live canvas it is simply there. */
+.detail-art[data-poster] {
+  container-type: size;
+}
+.detail-poster {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: block;
+  height: calc(min(100cqw, 100cqh) * 0.88);
+  width: auto;
+  aspect-ratio: 3 / 4;
+  translate: -50% -50%;
+  object-fit: cover;
+  border-radius: 6px;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--squad, var(--astra-accent)) 55%, transparent),
+    0 24px 70px -20px color-mix(in srgb, var(--squad, var(--astra-accent)) 45%, transparent);
+}
+:root[data-world="live"] .detail-poster {
+  animation: poster-in 0.6s var(--astra-ease-out) 0.62s both;
+}
+@keyframes poster-in {
+  from {
+    opacity: 0;
+    scale: 0.97;
+    clip-path: inset(0 0 100% 0 round 6px);
+  }
+  to {
+    clip-path: inset(0 0 0 0 round 6px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-world="live"] .detail-poster {
+    animation: poster-fade var(--astra-dur-fast) linear both;
+  }
+  @keyframes poster-fade {
+    from {
+      opacity: 0;
+    }
+  }
 }
 /* With the live canvas the dots draw the shape; the static one keeps the layout. */
 :root[data-world="live"] .detail-static-art {

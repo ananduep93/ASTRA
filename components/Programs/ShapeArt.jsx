@@ -9,7 +9,8 @@
  * canvas in idle time, then reused), never hundreds of SVG circles. Until the
  * image is ready (and on the server / without JavaScript) a faint silhouette
  * shows instead. Used on the rail cards, the flying print and the detail's
- * static shape (low tier, reduced motion).
+ * static shape (low tier, reduced motion). A program with a poster (data/programs.js) shows the
+ * poster image instead.
  *   ink   "white" | "black"   colour of the dots
  *   size  px of the square image (the SVG viewBox), enough for its largest use
  */
@@ -35,6 +36,10 @@ export default function ShapeArt({ programId, className = "", accent = false, in
     };
   }, [program, ink, accent, size, key]);
 
+  if (program?.poster) {
+    // eslint-disable-next-line @next/next/no-img-element -- a fixed-size poster, served as WebP already
+    return <img className={`shape-art shape-poster ${className}`} src={program.poster} alt="" aria-hidden="true" draggable={false} decoding="async" loading="lazy" width={810} height={1080} />;
+  }
   const shape = program && SHAPES[shapeFor(program)];
   if (!shape) return null;
   if (print?.key === key) {

@@ -7,7 +7,8 @@ import { post, messageFor } from "@/lib/messages";
 import { registerCopy as COPY, statusLabel } from "@/data/register";
 import { Field, PHONE_PATTERN } from "./RegisterForm";
 
-export default function StatusLookup() {
+/** collapsible: on /register it is a quiet "Already registered?" row that opens (a <details>). */
+export default function StatusLookup({ collapsible = false }) {
   const [ref, setRef] = useState("");
   const [phone, setPhone] = useState("");
   const [busy, setBusy] = useState(false);
@@ -21,9 +22,8 @@ export default function StatusLookup() {
     setBusy(false);
   }
 
-  return (
-    <section className="reg-card reg-card--quiet" aria-labelledby="reg-lookup-h">
-      <h2 id="reg-lookup-h" className="reg-h reg-h--small">{COPY.lookupTitle}</h2>
+  const content = (
+    <>
       <form onSubmit={lookup} className="reg-form reg-form--row" aria-busy={busy}>
         <Field label={COPY.reference} value={ref} onChange={(e) => setRef(e.target.value)} required autoComplete="off" placeholder="AST27-XXXXXX" maxLength={20} />
         <Field label="Mobile number" value={phone} onChange={(e) => setPhone(e.target.value)} type="tel" inputMode="tel" autoComplete="tel-national" required pattern={PHONE_PATTERN} maxLength={20} />
@@ -42,6 +42,25 @@ export default function StatusLookup() {
           </dl>
         )}
       </div>
+    </>
+  );
+
+  if (collapsible) {
+    return (
+      <details className="reg-lookup">
+        <summary>
+          <span className="reg-lookup-q">{COPY.lookupAsk}</span>
+          <span className="reg-lookup-a">{COPY.lookupTitle}</span>
+          <span className="reg-lookup-plus" aria-hidden="true" />
+        </summary>
+        {content}
+      </details>
+    );
+  }
+  return (
+    <section className="reg-card reg-card--quiet" aria-labelledby="reg-lookup-h">
+      <h2 id="reg-lookup-h" className="reg-h reg-h--small">{COPY.lookupTitle}</h2>
+      {content}
     </section>
   );
 }
