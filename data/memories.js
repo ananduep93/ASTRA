@@ -20,5 +20,13 @@ export const reels = [
   { src: "/reels/reel-3.mp4", poster: "/reels/reel-3.webp", label: "ASTRA 2026: a performer on stage in the confetti" },
 ];
 
-/** The 2026 mission posters, for the image trail. */
-export const memoryImages = programs.map((p) => p.image);
+/**
+ * The 2026 mission posters, for the image trail: one file per 2026 program in public/programs.
+ * Programs new in 2027 had no 2026 poster, so they are left out (no 404, nothing made up).
+ */
+const POSTERS_2026 = new Set([
+  "photography", "face-painting", "theme-dance", "fashion-show-group", "fashion-show-single", "reel-making",
+  "rj-hunt", "logo-design", "coding-competition", "e-sports", "mini-militia", "best-manager",
+  "business-quiz", "corporate-walk", "scavenger-hunt",
+]);
+export const memoryImages = programs.filter((p) => POSTERS_2026.has(p.id)).map((p) => p.image);
