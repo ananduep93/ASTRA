@@ -134,6 +134,15 @@ const segDist = (x, y, [ax, ay], [bx, by]) => {
   return Math.hypot(x - ax - t * dx, y - ay - t * dy);
 };
 
+/* Reverse Marketing: the arrow's head at the left end of its arc (centre 54,32; radius 24; 205 deg),
+   pointing along the arc as it turns back (down and to the left, toward the mouthpiece). */
+const megaphoneArrowHead = () => {
+  const a = (205 * Math.PI) / 180;
+  const [ex, ey] = [54 + 24 * Math.cos(a), 32 + 24 * Math.sin(a)];
+  const [tx, ty] = [Math.sin(a), -Math.cos(a)]; // direction of travel (decreasing angle)
+  const [nx, ny] = [Math.cos(a), Math.sin(a)]; // radial
+  return [[ex + tx * 11, ey + ty * 11], [ex + nx * 9, ey + ny * 9], [ex - nx * 9, ey - ny * 9]];
+};
 /* Face Painting geometry: the brush lies on this axis (handle end -> bristle tip). */
 const BRUSH_A = [14, 90];
 const BRUSH_B = [82, 22];
@@ -337,6 +346,47 @@ export const SHAPES = {
     ],
   },
 
+  /* ----------------------------------------------- added 2026-12-08 (3) */
+
+  // Reverse Marketing: a megaphone facing right, with an arrow above it that turns back over the
+  // top and points down at the mouthpiece (the message going backwards).
+  megaphoneBack: {
+    parts: [
+      { d: join(polygon([[24, 51], [74, 36], [74, 84], [24, 69]]), rect(11, 53.5, 10, 13), rect(74, 33, 7, 54)), rule: "nonzero" },
+      { d: capsule(44, 76, 40, 93, 4), rule: "nonzero" },
+      { d: arcBand(54, 32, 21, 27, 205, 340), rule: "nonzero" },
+      { d: polygon(megaphoneArrowHead()), rule: "nonzero" },
+    ],
+  },
+
+  // Shark Tank: a shark fin cutting through a wave, with a light bulb (an idea) above it.
+  finIdea: {
+    parts: [
+      { d: join(circle(50, 15, 11), rect(44.5, 24, 11, 5), rect(46.5, 30.5, 7, 3.5)), rule: "nonzero" },
+      { d: join(...[180, 215, 325, 360].map((a) => {
+        const r = (a * Math.PI) / 180;
+        return capsule(f(50 + 19 * Math.cos(r)), f(15 + 19 * Math.sin(r)), f(50 + 26 * Math.cos(r)), f(15 + 26 * Math.sin(r)), 2.4, 6);
+      })), rule: "nonzero" },
+      { d: "M24 80 Q42 66 60 44 Q57 64 76 80 Z", rule: "nonzero" },
+      { d: waveBand(3, 97, 79, 4, 8, 2), rule: "nonzero" },
+    ],
+  },
+
+  // Best Social Worker: two cupped hands (thumbs up, palms meeting below) holding a heart.
+  handsHeart: {
+    parts: [
+      { d: "M50 62 L33 45 C25 37 26 24 36 21 C43 19 48 23 50 29 C52 23 57 19 64 21 C74 24 75 37 67 45 Z", rule: "nonzero" },
+      {
+        d: join(
+          "M6 58 C4 70 10 81 22 88 L34 94 L46 94 L46 85 L36 80 C26 75 20 68 19 58 C18 52 14 49 11 50 C8 51 6 54 6 58 Z",
+          "M94 58 C96 70 90 81 78 88 L66 94 L54 94 L54 85 L64 80 C74 75 80 68 81 58 C82 52 86 49 89 50 C92 51 94 54 94 58 Z"
+        ),
+        rule: "nonzero",
+      },
+      { d: join(capsule(31, 78, 37, 66, 3.6), capsule(69, 78, 63, 66, 3.6)), rule: "nonzero" },
+    ],
+  },
+
 
 };
 
@@ -357,6 +407,9 @@ export const PROGRAM_SHAPES = {
   "corporate-walk": "suitWalk",
   "rj-hunt": "vintageMic",
   "scavenger-hunt": "mapPin",
+  "reverse-marketing": "megaphoneBack",
+  "shark-tank": "finIdea",
+  "best-social-worker": "handsHeart",
 };
 
 /** The shape key for a program. Every program has its own (checked at build time). */
