@@ -31,7 +31,6 @@ import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
 import { site, footerCopy as COPY, orTBA, filled, registrationLive } from "@/data/site";
-import { SQUADS, programsBySquad } from "@/data/programs";
 import { ease, duration, footerMotion as FM, tripDuration, prefersReducedMotion } from "@/lib/motion";
 import { brand } from "@/lib/theme";
 import { setFinaleEnd, toVh } from "@/lib/journey";
@@ -299,20 +298,34 @@ export default function Footer() {
           <p className="footer-tagline footer-reveal">{site.tagline}</p>
 
           <div className="footer-grid">
-            <section className="footer-col footer-reveal" aria-labelledby="footer-roster">
-              <h3 id="footer-roster" className="footer-h">
-                {COPY.squads}
+            {/* Only what matters (2026-12-08): where, who to ask, the key facts and Register. */}
+            <section className="footer-col footer-reveal" aria-labelledby="footer-location">
+              <h3 id="footer-location" className="footer-h">
+                {COPY.location}
               </h3>
-              {/* The same plain index as the menu's squad list (no dots, no pills). */}
-              <ul className="squad-index squad-index--plain">
-                {SQUADS.map((squad, i) => (
-                  <li key={squad} className="squad-row">
-                    <span className="squad-num" aria-hidden="true">
-                      {String(i + 1).padStart(2, "0")}
-                    </span>
-                    <span className="squad-name">{squad}</span>
-                    <span className="squad-count">{COPY.count(programsBySquad(squad).length)}</span>
-                  </li>
+              <p className="footer-place">
+                <span className="footer-place-name">{site.location.name}</span>
+                <span>{site.location.place}</span>
+              </p>
+              <a className="footer-maps" href={site.location.mapsHref} target="_blank" rel="noopener noreferrer">
+                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                  <path
+                    d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7Zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5Z"
+                    fill="currentColor"
+                  />
+                </svg>
+                {COPY.maps}
+                <span aria-hidden="true">↗</span>
+              </a>
+            </section>
+
+            <section className="footer-col footer-reveal" aria-labelledby="footer-coordinators">
+              <h3 id="footer-coordinators" className="footer-h">
+                {COPY.coordinators}
+              </h3>
+              <ul className="footer-people">
+                {site.coordinators.map((name) => (
+                  <li key={name}>{name}</li>
                 ))}
               </ul>
             </section>
@@ -329,9 +342,6 @@ export default function Footer() {
                   </div>
                 ))}
               </dl>
-              <p className="footer-sponsors">
-                {site.sponsors.length ? `Sponsors: ${site.sponsors.join(", ")}` : site.sponsorsSoon}
-              </p>
             </section>
 
             <section className="footer-col footer-col--cta footer-reveal" aria-label={site.register.label}>

@@ -54,6 +54,17 @@ export const site = {
     { label: "YouTube", href: "" },
   ],
 
+  // The fest coordinators (given by the organisers 2026-12-08). Names only: no phone numbers until
+  // they are confirmed for publishing.
+  coordinators: ["Liju Joseph", "Vidhya", "Akshaya", "Rabith", "Santhosh"],
+
+  // Where: the college. A Google Maps search for its name (no street address is invented here).
+  location: {
+    name: "Don Bosco College",
+    place: "Mampetta",
+    mapsHref: "https://www.google.com/maps/search/?api=1&query=Don+Bosco+College+Mampetta",
+  },
+
   sponsors: [], // names, once confirmed
   sponsorsSoon: "Sponsors: coming soon",
 
@@ -74,6 +85,9 @@ export const footerCopy = {
   label: "End of briefing", // EDITABLE
   squads: "The roster",
   details: "Mission details",
+  coordinators: "Coordinators",
+  location: "Find us",
+  maps: "Open in Google Maps",
   contact: "Contact",
   follow: "Follow",
   backToTop: "Back to top",
