@@ -26,7 +26,7 @@ import { SplitText } from "gsap/SplitText";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
 import { programsCopy as COPY, indexCopy as ICOPY } from "@/data/story";
-import { ease, duration, stagger, missionIndex as MI, prefersReducedMotion } from "@/lib/motion";
+import { ease, duration, stagger, missionIndex as MI, prefersReducedMotion, TOUCH_QUERY } from "@/lib/motion";
 import { setLayout, setIndexStart, transitionDone, programsRevealed, partAt, toVh, indexLeash, finaleGate } from "@/lib/journey";
 import { exitState } from "@/lib/heroExit";
 import { scrollState, getLenis } from "@/lib/scrollStore";
@@ -251,6 +251,7 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs", va
         lastInput = now();
       };
       const onInput = () => (lastInput = now());
+      const coarse = window.matchMedia(TOUCH_QUERY); // touch screen: no All-missions hold (below)
       window.addEventListener("touchstart", onTouchStart, { passive: true });
       window.addEventListener("touchend", onTouchEnd, { passive: true });
       window.addEventListener("touchcancel", onTouchEnd, { passive: true });
@@ -461,7 +462,10 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs", va
         indexLeash.on = active && inDeck;
         indexLeash.min = shown > 0 ? rowY(shown - MI.leashRows) : -Infinity;
         let max = shown < end ? rowY(shown + MI.leashRows) : Infinity;
-        if (allLink) {
+        if (allLink && !coarse.matches) {
+          // Wheel / trackpad only. On touch screens the stop does not hold (2026-12-08): the hold
+          // waited for the finger to lift and rest, so a second swipe was swallowed whole on phones;
+          // a touch flick now goes on with the finger (its momentum is the phone's own).
           // The All-missions stop: arriving from above, the page is held with the button on the focus
           // line until the scroll has come to rest there (MI.allRest without input, no finger down);
           // the next scroll goes on into the finale. A jump (menu, reload) lands past it as it is.
