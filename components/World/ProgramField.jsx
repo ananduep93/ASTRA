@@ -39,7 +39,7 @@ import { detailState } from "@/lib/detail";
 import { indexState, overlayUi } from "@/lib/missionIndex";
 import { exitState } from "@/lib/heroExit";
 import { HALFTONE } from "@/lib/halftone";
-import { loadPoster, posterPixels, posterColor } from "@/lib/posterDots";
+import { loadPoster, posterPixels, posterColor, punch } from "@/lib/posterDots";
 import { qualityLive } from "@/lib/quality";
 import { worldUniforms, bgMaskGLSL } from "./worldUniforms";
 import { pointerUniforms, pointerGLSL } from "./pointerField";
@@ -57,7 +57,8 @@ const AMBIENT_TO = new THREE.Color(); // the ambient glow's target colour this f
  * other shapes carry NONE (0 = the usual white / squad-accent look). The colour moves with the
  * dot: aCFrom -> aCTo along the same eased path as its position.
  */
-const POSTER_GAIN = 1.5; // a little brighter: on black, the gaps between the dots dim the picture
+const POSTER_GAIN = 1.3; // a touch brighter: the dots are drawn as they are (normal blending), the gaps show the page
+
 const SRGB_TO_LINEAR = Float32Array.from({ length: 256 }, (_, i) => {
   const c = i / 255;
   return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
@@ -157,6 +158,7 @@ function sampleDetail(count, program, rect, n = count, fit = false) {
     }
     const side = Math.min(rect.width, rect.height) * (1 - 2 * F.framePadding) * wpp;
     const k = side / Math.max(1e-6, x1 - x0, y1 - y0);
+    if (grid) grid = { ...grid, dot: grid.dot * k };
     const mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
     for (let i = 0; i < n; i++) {
       out[i * 3] = cx + (out[i * 3] - mx) * k;
@@ -188,26 +190,29 @@ function posterTargets(out, n, pixels, rect, wpp, rand) {
   const colors = new Float32Array(out.length / 3 * 4);
   const c = [0, 0, 0];
   for (let i = 0; i < n; i++) {
+    // Dots past the grid double a random cell (same spot, same colour: they vanish into it).
     const cell = i < cells ? i : Math.floor(rand() * cells);
     const q = cell % cols;
     const r = Math.floor(cell / cols);
     const u = (q + 0.5) / cols;
     const v = (r + 0.5) / rows;
-    // A hair of jitter: a living print, not a rigid screen grid.
-    const px = left + (u + (rand() - 0.5) * 0.12 / cols) * bw;
-    const py = top + (v + (rand() - 0.5) * 0.12 / rows) * bh;
+    // A clean grid: the picture reads best when the dots line up (the dots still breathe in the shader).
+    const px = left + u * bw;
+    const py = top + v * bh;
     out[i * 3] = (px - W / 2) * wpp;
     out[i * 3 + 1] = -(py - H / 2) * wpp;
-    out[i * 3 + 2] = (rand() - 0.5) * 0.04;
-    if (i < cells) {
+    out[i * 3 + 2] = 0;
+    {
       posterColor(pixels, u, v, 1 / cols, c);
+      punch(c);
       colors[i * 4] = linear(c[0]);
       colors[i * 4 + 1] = linear(c[1]);
       colors[i * 4 + 2] = linear(c[2]);
+      colors[i * 4 + 3] = 1;
     }
-    colors[i * 4 + 3] = 1;
   }
-  return { colors, grid: { cols, rows } };
+  // The dot's size: the grid spacing in world units (ProgramField's uPosterDot).
+  return { colors, grid: { cols, rows, cells, dot: (bw / cols) * wpp } };
 }
 
 /**
@@ -222,8 +227,7 @@ function fillPosterPrint(out, colOut, n, halftone, grid, wpp, rand) {
   const { cols: pc, rows: pr, rgb } = poster;
   const cells = grid.cols * grid.rows;
   for (let i = 0; i < n; i++) {
-    const inGrid = i < cells;
-    const dot = inGrid
+    const dot = i < cells
       ? Math.min(pr - 1, Math.floor(((Math.floor(i / grid.cols) + 0.5) * pr) / grid.rows)) * pc +
         Math.min(pc - 1, Math.floor((((i % grid.cols) + 0.5) * pc) / grid.cols))
       : Math.floor(rand() * pc * pr);
@@ -232,9 +236,9 @@ function fillPosterPrint(out, colOut, n, halftone, grid, wpp, rand) {
     out[i * 3] = (xy[dot * 2] + Math.cos(a) * d - W / 2) * wpp;
     out[i * 3 + 1] = -(xy[dot * 2 + 1] + Math.sin(a) * d - H / 2) * wpp;
     out[i * 3 + 2] = 0;
-    colOut[i * 4] = inGrid && rgb ? linear(rgb[dot * 3]) : 0;
-    colOut[i * 4 + 1] = inGrid && rgb ? linear(rgb[dot * 3 + 1]) : 0;
-    colOut[i * 4 + 2] = inGrid && rgb ? linear(rgb[dot * 3 + 2]) : 0;
+    colOut[i * 4] = rgb ? linear(rgb[dot * 3]) : 0;
+    colOut[i * 4 + 1] = rgb ? linear(rgb[dot * 3 + 1]) : 0;
+    colOut[i * 4 + 2] = rgb ? linear(rgb[dot * 3 + 2]) : 0;
     colOut[i * 4 + 3] = 1;
   }
 }
@@ -361,6 +365,7 @@ const vertexShader = /* glsl */ `
   uniform float uTime;
   uniform float uAlpha;
   uniform float uScale, uMaxPx, uSize, uStagger;
+  uniform float uPosterDot; // a poster dot's size: its grid spacing (world units), so the dots nearly touch
   uniform int uSig;         // 0 Arts, 1 Tech, 2 Gaming, 3 Business, 4 Fun, 5 Social Work (curl branch)
   uniform vec4 uSigParams;
   uniform float uAccentShare; // share of dots in the accent colour
@@ -447,9 +452,10 @@ const vertexShader = /* glsl */ `
 
     vec4 mvPosition = modelViewMatrix * vec4(p, 1.0);
     float dist = -mvPosition.z;
-    // Poster dots are a little bigger: the picture's grid reads as solid dots of colour.
+    // Poster dots grow to their grid spacing (a full disc a little wider: a dense mosaic of colour).
     float poster = mix(aCFrom.w, aCTo.w, easeInOut(clamp(st, 0.0, 1.0)));
-    gl_PointSize = clamp(uSize * (1.0 + boost * 0.8) * (1.0 + 0.4 * poster) * uScale / max(dist, 0.001), 1.0, uMaxPx);
+    float size = mix(uSize * (1.0 + boost * 0.8), max(uSize, uPosterDot * 1.12), poster);
+    gl_PointSize = clamp(size * uScale / max(dist, 0.001), 1.0, uMaxPx);
     vSize = gl_PointSize; // device px: the fragment shader keeps the edge exactly one device pixel wide
     gl_Position = projectionMatrix * mvPosition;
     gl_Position.xy += pointerShift(gl_Position); // lean away from the mouse, ripple on a click
@@ -481,7 +487,7 @@ const fragmentShader = /* glsl */ `
     // smaller core plus a thin, faint rim (no wide soft falloff: that is what read as blur on phones).
     float aa = 1.0 / max(vSize, 1.0);
     // Poster dots (vCol.w): a fuller disc and no rim, so the picture reads as solid dots of colour.
-    float r = uGlow > 0.0 ? mix(0.26, 0.4, vCol.w) : 0.5 - aa;
+    float r = uGlow > 0.0 ? mix(0.26, 0.5, vCol.w) : 0.5 - aa;
     float core = 1.0 - smoothstep(r - aa, r, d);
     float rim = uGlow * 0.3 * (1.0 - vCol.w) * (1.0 - smoothstep(r, r + 2.0 * aa, d)) * step(r - aa, d);
     float a = (core + rim) * vAlpha;
@@ -603,6 +609,7 @@ export default function ProgramField({ count, detailCount = count }) {
           uScale: { value: 1 },
           uMaxPx: { value: 24 },
           uSize: { value: F.size },
+          uPosterDot: { value: 0 },
           uStagger: { value: F.stagger },
           uSig: { value: 0 },
           uSigParams: { value: new THREE.Vector4() },
@@ -854,7 +861,11 @@ export default function ProgramField({ count, detailCount = count }) {
           u.uStagger.value = d.stagger;
           // On the black detail: additive blending and a faint halo (overlapping dots glow a little).
           u.uGlow.value = DET.halo;
-          pts.material.blending = THREE.AdditiveBlending;
+          // A poster is drawn in its own colours (normal blending: its darks stay dark, the page
+          // does not shine through), with no squad glow behind it. The other shapes glow (additive).
+          d.poster = !!(cTo || cFrom);
+          if (grid?.dot) u.uPosterDot.value = grid.dot;
+          pts.material.blending = d.poster ? THREE.NormalBlending : THREE.AdditiveBlending;
           u.uSize.value = F.size;
         }
       }
@@ -876,7 +887,7 @@ export default function ProgramField({ count, detailCount = count }) {
       if (glow.current) {
         const formed = d.phase === "close" ? 1 - u.uMorph.value : Math.min(1, u.uMorph.value * 1.5);
         const gu = glow.current.material.uniforms;
-        gu.uAlpha.value = DET.glow * d.alpha * (d.phase === "switch" ? 1 : formed);
+        gu.uAlpha.value = DET.glow * d.alpha * (d.phase === "switch" ? 1 : formed) * (d.poster ? 0 : 1);
         glow.current.visible = pts.visible && gu.uAlpha.value > 0.002;
       }
       detailState.shown = d.version; // this change is in the frame being drawn now
@@ -987,7 +998,9 @@ export default function ProgramField({ count, detailCount = count }) {
         u.uTurbStart.value = 0;
         u.uGlow.value = DET.halo;
         u.uSize.value = F.size;
-        pts.material.blending = THREE.AdditiveBlending;
+        I.poster = !!next.colors;
+        if (next.grid?.dot) u.uPosterDot.value = next.grid.dot;
+        pts.material.blending = I.poster || cFrom !== data.none ? THREE.NormalBlending : THREE.AdditiveBlending;
         pts.geometry.setDrawRange(0, nDetail);
         if (glow.current) {
           glow.current.position.set(next.frame.cx, next.frame.cy, -0.2);
@@ -1037,14 +1050,14 @@ export default function ProgramField({ count, detailCount = count }) {
         pts.visible = I.alpha > 0.001;
         if (glow.current) {
           const gu = glow.current.material.uniforms;
-          gu.uAlpha.value = MI.glow * I.alpha * Math.min(1, morph * 1.5);
+          gu.uAlpha.value = MI.glow * I.alpha * Math.min(1, morph * 1.5) * (I.poster ? 0 : 1);
           glow.current.visible = pts.visible && gu.uAlpha.value > 0.002;
         }
         if (amb && I.squad) {
           // Eased crossfade between squad colours (about AG.crossfade seconds to settle), time-based.
           const au = amb.material.uniforms;
           au.uColor.value.lerp(AMBIENT_TO.set(squadAccent(I.squad)), 1 - Math.exp((-4 / AG.crossfade) * dt));
-          au.uAlpha.value = AG.alpha * I.alpha;
+          au.uAlpha.value = AG.alpha * I.alpha * (I.poster ? 0.25 : 1); // a poster: only a faint light, no wash
           amb.visible = pts.visible && au.uAlpha.value > 0.002;
         }
         return;
