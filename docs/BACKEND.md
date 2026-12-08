@@ -111,7 +111,7 @@ any production build and Vercel production: `lib/server/testMode.js`, tested in 
 **Never add it to Vercel.** If it ever reaches a production run it is ignored and one warning is logged.
 
 What changes (only in that local dev run):
-- All 15 programs act as registration-open, showing their DRAFT fee marked "· TEST". The real
+- All programs act as registration-open, showing their DRAFT fee marked "· TEST". The real
   `registration_open` / `fee_confirmed` values in the database are NOT changed.
 - A "TEST MODE" ribbon on the registration sheet; the payment step is the `test` provider.
 - Registrations go through the same route, validation, capacity lock, holds, idempotency and duplicate-phone
@@ -155,8 +155,9 @@ Set them in `.env.local` and in Vercel → Project → Settings → Environment 
 
 `supabase/migrations/` (apply in filename order; all re-runnable):
 `20261205000001_tables.sql`, `…002_functions.sql`, `…003_security.sql`, `…004_seed_programs.sql`,
-`…005_program_details_2026.sql` (2026 fees/prizes/team sizes as drafts), `…006_test_mode.sql` (`is_test`, test payments).
-They are already applied to `calokrfipiopedzrtxeb` (via the Supabase MCP, `apply_migration`).
+`…005_program_details_2026.sql` (2026 fees/prizes/team sizes as drafts), `…006_test_mode.sql` (`is_test`, test payments),
+`20261208000007_new_programs_2027.sql` (Reverse Marketing, Shark Tank, Best Social Worker: insert only, closed, fee/team TBA).
+001–006 are applied to `calokrfipiopedzrtxeb` (via the Supabase MCP, `apply_migration`). **007 is NOT applied yet.**
 For a new project: SQL Editor (paste each in order) or `npx supabase db push`.
 
 Tests: `npm run test:unit` (test-mode guard, admin filters), `npm run test:db` (78 checks on local Postgres), `npm run test:live` (needs the three env vars and a running site:

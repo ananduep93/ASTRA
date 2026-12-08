@@ -5,6 +5,7 @@
  * 2026 site. Everything here is DRAFT for 2027 until the organisers confirm it.
  *   source: "form-2026"  = questions, entry type and team size taken from that program's 2026 form
  *           "missing"    = the 2026 form could not be opened; only the shared fields are asked
+ *           "new-2027"   = a program new in 2027 (no 2026 form): only the shared fields are asked
  *
  * One component renders these (components/Register/RegisterForm.jsx) and the SERVER builds its
  * validation from the same config (lib/server/validate.js buildRegisterSchema): any field not
@@ -36,6 +37,17 @@ const ALT_PHONE = { key: "alt_phone", label: "Alternative phone (optional)", typ
 const individual = (rules2026, more = {}) => ({ source: "form-2026", mode: "individual", minTeam: 1, maxTeam: 1, fields: [ALT_PHONE], rules2026, ...more });
 const team = (min, max, rules2026, more = {}) => ({
   source: "form-2026", mode: "team", minTeam: min, maxTeam: max, teamLabel: "Team name", teamNameRequired: true, fields: [ALT_PHONE], rules2026, ...more,
+});
+
+/** A 2027-only program: shared fields, individual by default, team size TBA. */
+const newProgram = () => ({
+  source: "new-2027",
+  mode: "individual",
+  minTeam: 1,
+  maxTeam: 1,
+  fields: [],
+  rules2026: null,
+  needsConfirmation: ["team size TBA (individual by default)", "fee, rules, date, venue TBA"],
 });
 
 export const programForms = {
@@ -101,6 +113,12 @@ export const programForms = {
     rules2026: null,
     needsConfirmation: ["2026 form could not be opened (403): send a screenshot of its questions", "entry type and team size"],
   },
+  // Added 2026-12-08 for 2027 (no 2026 form exists). Only the shared fields; no extra questions
+  // were given, so none are made up. Individual by default; team size is TBA (the database
+  // keeps is_team / min_team / max_team NULL, so these cannot open until the organisers set them).
+  "reverse-marketing": newProgram(),
+  "shark-tank": newProgram(),
+  "best-social-worker": newProgram(),
 };
 
 /** Config for one program ({ fields: [ALT_PHONE] } when the slug is unknown). */

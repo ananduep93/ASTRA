@@ -43,12 +43,16 @@ for (let i = 0; i < 2; i++) {
 
 console.log("\n# seed");
 const n = await one("select count(*)::int c, count(*) filter (where registration_open or fee_confirmed)::int o from public.programs");
-ok(n.c === 15 && n.o === 0, `15 programs, none open or confirmed (got ${n.c}, ${n.o})`);
+ok(n.c === 18 && n.o === 0, `18 programs, none open or confirmed (got ${n.c}, ${n.o})`);
+const added = await db.query("select slug, fee_paise, is_team, min_team, max_team, capacity, registration_open, prize_first, prize_second from public.programs where slug in ('reverse-marketing','shark-tank','best-social-worker') order by slug");
+ok(added.rows.length === 3, "the 3 programs added 2026-12-08 exist (after running every migration twice)");
+ok(added.rows.every((r) => r.fee_paise === null && r.is_team === null && r.min_team === null && r.capacity === null && r.registration_open === false), "added programs: fee, team size and capacity NULL, closed");
+ok(JSON.stringify(added.rows.map((r) => [r.slug, r.prize_first, r.prize_second])) === JSON.stringify([["best-social-worker", 2000, null], ["reverse-marketing", 2000, 1000], ["shark-tank", 2000, 1000]]), "added programs: prizes as given (Best Social Worker 1st only)");
 ok((await one("select needs_confirmation from public.programs where slug='e-sports'")).needs_confirmation.includes("OPEN"), "e-sports BGMI/E-Football question flagged");
 ok((await one("select count(*)::int c from public.programs where is_team is not null and min_team is not null")).c === 12, "2026 entry type + team size synced for 12 programs");
 ok(!!(await tryq("update public.programs set registration_open = true where slug = 'photography'")).err, "cannot open with a draft fee / no team size");
 const pub = await server(async () => (await db.query("select * from public.get_public_programs()")).rows);
-ok(pub.length === 15 && pub.every((p) => p.fee_paise === null && p.prize_first === null && p.open_now === false), "public list hides draft fees and prizes, all closed");
+ok(pub.length === 18 && pub.every((p) => p.fee_paise === null && p.prize_first === null && p.open_now === false), "public list hides draft fees and prizes, all closed");
 
 console.log("\n# anon and authenticated get nothing");
 for (const role of ["anon", "authenticated"]) {
@@ -158,7 +162,7 @@ ok((await asAdmin("co", "select public.admin_merge_colleges(array['test college'
 const merged = await asAdmin("sa", "select public.admin_merge_colleges(array['test college'], 'Test College, Kozhikode') r");
 ok(merged.ok && merged.count > 0 && (await one("select count(*)::int c from public.audit_log where action='college.merge'")).c === merged.count, "merge = bulk UPDATE, one audit row per registration");
 const dash = await asAdmin("sa", "select public.admin_dashboard(null) r");
-ok(dash.totals.confirmed === 1 && dash.revenue.confirmed_paise === 50000 && dash.programs.length === 18, "dashboard totals and revenue");
+ok(dash.totals.confirmed === 1 && dash.revenue.confirmed_paise === 50000 && dash.programs.length === 21, "dashboard totals and revenue (18 programs + 3 test fixtures, nothing hard-coded)");
 ok((await asAdmin("co", "select public.admin_dashboard($1) r", [["test-other"]])).programs.length === 1, "dashboard scoped by program_slugs");
 
 console.log("\n# TEST MODE (is_test rows)");

@@ -2,6 +2,7 @@
 // Fails (exit 1) when the prize amounts, counts or slugs drift from what the organisers gave.
 import { programs, SQUADS, TBA } from "../data/programs.js";
 import { prizeRows, prizeTotal } from "../lib/prizes.js";
+import { programForms } from "../data/registration-forms.js";
 
 let pass = 0, fail = 0;
 const ok = (c, m) => { c ? pass++ : fail++; console.log(`  ${c ? "PASS" : "FAIL"} ${m}`); };
@@ -40,6 +41,14 @@ const withPrizes = programs.filter((p) => prizeRows(p).length).map((p) => p.id).
 const expected = ["best-social-worker", "corporate-walk", "face-painting", "fashion-show-group", "reverse-marketing", "shark-tank"];
 ok(JSON.stringify(withPrizes) === JSON.stringify(expected), `only these show prizes: ${expected.join(", ")} (got ${withPrizes.join(", ")})`);
 ok(programs.filter((p) => !prizeRows(p).length).length === 12, "the other 12 show \"Prizes announced soon\"");
+
+console.log("\n# registration forms");
+ok(programs.every((p) => programForms[p.id]), "every program has a registration form (data/registration-forms.js)");
+ok(Object.keys(programForms).every((id) => byId[id]), "no form for a program that does not exist");
+for (const id of ["reverse-marketing", "shark-tank", "best-social-worker"]) {
+  const f = programForms[id];
+  ok(f?.mode === "individual" && f.minTeam === 1 && f.maxTeam === 1 && f.fields.length === 0, `${id}: individual, shared fields only`);
+}
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

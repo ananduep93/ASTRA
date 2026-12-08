@@ -2,6 +2,8 @@
 // (node --conditions=react-server so the "server-only" guard resolves the way it does on the server)
 import { isTestMode } from "../../lib/server/testMode.js";
 import { readFilters, registrationsQuery } from "../../lib/server/adminQueries.js";
+import { buildRegisterSchema } from "../../lib/server/validate.js";
+import { programs } from "../../data/programs.js";
 
 let pass = 0, fail = 0;
 const ok = (c, m) => { c ? pass++ : fail++; console.log(`  ${c ? "PASS" : "FAIL"} ${m}`); };
@@ -31,6 +33,28 @@ ok(has(run({ test: "hide" }), "eq", "is_test", false), "test=hide -> is_test = f
 ok(has(run({ test: "only" }), "eq", "is_test", true), "test=only -> is_test = true (the separate test export)");
 ok(!run({}).some(([k, col]) => k === "eq" && col === "is_test"), "default list shows both (test rows carry a TEST badge)");
 ok(readFilters({ test: "bogus" }).test === "", "unknown test filter value ignored");
+
+console.log("\n# registration validation knows every program (incl. the 3 added 2026-12-08)");
+const body = (slug, more = {}) => ({
+  idempotency_key: "3f1c2a8e-6b7d-4c1e-9a2b-5d6e7f8a9b0c",
+  program_slug: slug,
+  student_name: "Test Student",
+  phone: "9876543210",
+  email: "student@example.com",
+  college_name: "Test College",
+  student_id: "R123",
+  course: "BCom",
+  year: "2nd year",
+  ...more,
+});
+for (const slug of ["reverse-marketing", "shark-tank", "best-social-worker"]) {
+  ok(programs.some((p) => p.id === slug), `${slug}: in data/programs.js (the API's slug check)`);
+  ok(buildRegisterSchema(slug).safeParse(body(slug)).success, `${slug}: a valid individual entry passes`);
+  ok(!buildRegisterSchema(slug).safeParse(body(slug, { team_members: [{ name: "Second Person" }] })).success, `${slug}: team members rejected (individual by default)`);
+  ok(!buildRegisterSchema(slug).safeParse(body(slug, { extra: { alt_phone: "9876543211" } })).success, `${slug}: no extra fields accepted`);
+  ok(!buildRegisterSchema(slug).safeParse(body(slug, { fee_paise: 0 })).success, `${slug}: a tampered price is rejected`);
+}
+ok(buildRegisterSchema("photography").safeParse(body("photography", { extra: { alt_phone: "" } })).success, "an existing program still validates as before");
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
