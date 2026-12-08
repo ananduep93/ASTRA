@@ -1598,17 +1598,16 @@ button.squad-row:focus-visible .squad-name {
   text-transform: uppercase;
   font-variant-numeric: tabular-nums;
 }
+/* Prizes are shown in the mission file only: a prize next to "Social Work" did not fit one line at
+   360px (measured 2026-12-08). The tag itself never wraps (a two-line tag changed the row height). */
 .index-tag {
   display: inline-flex;
+  white-space: nowrap;
   align-items: center;
   gap: 0.4rem;
   padding: 0.15rem 0.5rem;
   border: 1px solid color-mix(in srgb, var(--astra-accent) 55%, transparent);
   border-radius: 2px;
-}
-.index-prize {
-  white-space: nowrap;
-  opacity: 0.8;
 }
 .index-num {
   color: var(--astra-accent); /* counter "01 / 15": small label, 10.4:1 on black */

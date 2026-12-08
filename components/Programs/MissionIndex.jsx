@@ -40,7 +40,6 @@ import { programs } from "@/data/programs";
 import { FEATURED, ORDERED, TOTAL, numberOf, listName } from "@/lib/programOrder";
 import { leaveTo } from "@/lib/pageTransition";
 import { catVar } from "@/lib/category";
-import { prizeRows } from "@/lib/prizes";
 import ShapeArt from "./ShapeArt";
 import StrokeText from "@/components/StrokeText";
 
@@ -565,8 +564,6 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs", va
                         <span className="index-tag-dot" />
                         {p.squad}
                       </span>
-                      {/* The 1st prize, when announced (the full 1st / 2nd list is in the mission file). */}
-                      {prizeRows(p)[0] && <span className="index-prize">{`${prizeRows(p)[0].place} ${prizeRows(p)[0].amount}`}</span>}
                     </span>
                     {/* The name's outline draws on once when the row first enters, then fills (StrokeText). */}
                     <StrokeText className="index-name" aria-hidden="true" text={listName(p)} drawKey={`row:${p.id}`} gate={nameRisen}>
