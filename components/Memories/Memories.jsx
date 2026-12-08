@@ -13,78 +13,188 @@
  *    the video's own controls.
  */
 import { useEffect, useRef, useState } from "react";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
 import ImageTrail from "./ImageTrail";
 import DecayVideo, { decayAvailable } from "./DecayVideo";
+import FlexCarousel, { carouselAvailable } from "./FlexCarousel";
 import "./Memories.css";
-import { reels, memoryImages, memoriesCopy as COPY } from "@/data/memories";
+import { reels, memoryImages, memoryPosters, memoriesCopy as COPY } from "@/data/memories";
 import { memories as MEM, REDUCED_MOTION_QUERY } from "@/lib/motion";
 
 const FINE_POINTER = "(hover: hover) and (pointer: fine)";
 
-// Only one reel plays with sound: turning one on mutes the others.
+// Only one reel plays with sound: the one that takes it pauses and mutes the others.
 const SOUND_EVENT = "astra:reel-sound";
+// Nobody has the sound any more (the mouse left a reel): reels on screen play on, muted.
+const IDLE_EVENT = "astra:reel-idle";
+let soundOwner = null;
 
-function Reel({ reel, decay }) {
+function takeSound(v) {
+  soundOwner = v;
+  window.dispatchEvent(new CustomEvent(SOUND_EVENT, { detail: v }));
+}
+
+/** Sound may start without a click only after the visitor has interacted with the page (browser rule). */
+const mayUnmute = () => (navigator.userActivation ? navigator.userActivation.hasBeenActive : true);
+
+function PlayIcon({ playing }) {
+  return playing ? (
+    <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
+      <rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor" />
+      <rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor" />
+    </svg>
+  ) : (
+    <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
+      <path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.6-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z" fill="currentColor" />
+    </svg>
+  );
+}
+
+/**
+ * One reel. mode (decided after hydration; null on the server):
+ *  - "hover" (mouse): reels on screen play muted; the one under the mouse plays with sound and
+ *    pauses the others; leaving it mutes it and the others play on.
+ *  - "tap" (touch): nothing plays by itself; the centre button (or a tap on the video) plays it
+ *    with sound and pauses the others; tap again to pause.
+ *  - "still" (reduced motion): the video's own controls.
+ */
+function Reel({ reel, decay, mode }) {
   const root = useRef(null);
   const video = useRef(null);
+  const hoverT = useRef(0);
   const [muted, setMuted] = useState(true);
-  const [still, setStill] = useState(false); // reduced motion: the video's own controls, no sound button
+  const [playing, setPlaying] = useState(false);
 
   useEffect(() => {
     const v = video.current;
-    if (!v) return undefined;
-    if (window.matchMedia(REDUCED_MOTION_QUERY).matches) {
+    if (!v || !mode) return undefined;
+    if (mode === "still") {
       v.controls = true; // the visitor chooses to play
-      setStill(true); // eslint-disable-line react-hooks/set-state-in-effect -- read once after hydration
       return undefined;
     }
+    let inView = false;
+    const sync = () => {
+      setPlaying(!v.paused);
+      setMuted(v.muted);
+    };
+    v.addEventListener("play", sync);
+    v.addEventListener("pause", sync);
+    v.addEventListener("volumechange", sync);
     const io = new IntersectionObserver(
       ([e]) => {
-        if (e.intersectionRatio >= MEM.reelPlayAt) v.play().catch(() => {});
-        else v.pause();
+        inView = e.intersectionRatio >= MEM.reelPlayAt;
+        if (!inView) {
+          v.pause();
+          if (soundOwner === v) soundOwner = null;
+          v.muted = true;
+        } else if (mode === "hover" && (!soundOwner || soundOwner === v)) {
+          v.play().catch(() => {});
+        }
       },
       { threshold: [0, MEM.reelPlayAt] }
     );
     io.observe(v);
-    const onOther = (e) => {
-      if (e.detail !== v) {
-        v.muted = true;
-        setMuted(true);
-      }
+    const onSound = (e) => {
+      if (e.detail === v) return;
+      v.muted = true;
+      v.pause();
     };
-    window.addEventListener(SOUND_EVENT, onOther);
+    const onIdle = () => {
+      if (mode === "hover" && inView && v.paused) v.play().catch(() => {});
+    };
+    window.addEventListener(SOUND_EVENT, onSound);
+    window.addEventListener(IDLE_EVENT, onIdle);
     return () => {
       io.disconnect();
-      window.removeEventListener(SOUND_EVENT, onOther);
+      v.removeEventListener("play", sync);
+      v.removeEventListener("pause", sync);
+      v.removeEventListener("volumechange", sync);
+      window.removeEventListener(SOUND_EVENT, onSound);
+      window.removeEventListener(IDLE_EVENT, onIdle);
+      if (soundOwner === v) soundOwner = null;
     };
-  }, []);
+  }, [mode]);
 
-  const toggle = () => {
+  // Play with sound (this reel takes the sound from the others).
+  const playLoud = () => {
     const v = video.current;
     if (!v) return;
-    v.muted = !muted;
-    setMuted(!muted);
-    if (muted) window.dispatchEvent(new CustomEvent(SOUND_EVENT, { detail: v }));
-    if (v.paused) v.play().catch(() => {});
+    takeSound(v);
+    v.muted = !mayUnmute();
+    v.play().catch(() => {
+      v.muted = true; // the browser refused sound: play muted, the sound button stays
+      v.play().catch(() => {});
+    });
+  };
+
+  const onEnter = (e) => {
+    if (mode !== "hover" || e.pointerType !== "mouse") return;
+    window.clearTimeout(hoverT.current);
+    hoverT.current = window.setTimeout(playLoud, MEM.reelHoverDelay * 1000);
+  };
+  const onLeave = (e) => {
+    if (mode !== "hover" || e.pointerType !== "mouse") return;
+    window.clearTimeout(hoverT.current);
+    const v = video.current;
+    if (v && soundOwner === v) {
+      soundOwner = null;
+      v.muted = true;
+      window.dispatchEvent(new Event(IDLE_EVENT));
+    }
+  };
+
+  // Tap mode: play with sound / pause. Hover mode: the sound button (needed before the first click).
+  const toggleTap = () => {
+    const v = video.current;
+    if (!v) return;
+    if (v.paused) playLoud();
+    else v.pause();
+  };
+  const toggleSound = () => {
+    const v = video.current;
+    if (!v) return;
+    if (v.muted) playLoud();
+    else {
+      v.muted = true;
+      if (soundOwner === v) soundOwner = null;
+    }
   };
 
   return (
-    <figure ref={root} className="reel">
+    <figure
+      ref={root}
+      className="reel"
+      data-playing={playing ? "true" : "false"}
+      onPointerEnter={onEnter}
+      onPointerLeave={onLeave}
+    >
       <video
         ref={video}
         className="reel-video"
         src={reel.src}
         poster={reel.poster}
-        muted={muted}
+        muted
         loop
         playsInline
-        preload="none"
+        preload={mode === "hover" ? "metadata" : "none"}
         aria-label={reel.label}
-        onClick={still ? undefined : toggle /* a tap on the video turns its sound on / off */}
+        onClick={mode === "tap" ? toggleTap : mode === "hover" ? toggleSound : undefined}
       />
       {decay && <DecayVideo videoRef={video} rootRef={root} />}
-      {!still && (
-        <button type="button" className="reel-sound" onClick={toggle} aria-pressed={!muted}>
+      {mode === "tap" && (
+        <button
+          type="button"
+          className="reel-play"
+          onClick={toggleTap}
+          aria-pressed={playing}
+          aria-label={playing ? COPY.pause : COPY.play}
+        >
+          <PlayIcon playing={playing} />
+        </button>
+      )}
+      {mode === "hover" && (
+        <button type="button" className="reel-sound" onClick={toggleSound} aria-pressed={!muted}>
           {muted ? COPY.soundOn : COPY.soundOff}
         </button>
       )}
@@ -92,17 +202,87 @@ function Reel({ reel, decay }) {
   );
 }
 
-export default function Memories() {
-  // Effects only where they work and are wanted; decided after hydration (the server renders plain videos).
-  const [fx, setFx] = useState(false);
+/** The handover from the missions, scrubbed by the scroll (lib/motion.js memories.handover). */
+function useHandover(ref) {
   useEffect(() => {
-    const ok =
-      window.matchMedia(FINE_POINTER).matches && !window.matchMedia(REDUCED_MOTION_QUERY).matches && decayAvailable();
-    setFx(ok); // eslint-disable-line react-hooks/set-state-in-effect -- read once after hydration
+    const el = ref.current;
+    const deck = document.querySelector(".mindex:not(.mindex--all) .mindex-deck");
+    if (!el) return undefined;
+    gsap.registerPlugin(ScrollTrigger);
+    const H = MEM.handover;
+    const reduced = window.matchMedia(REDUCED_MOTION_QUERY).matches;
+    const phone = window.matchMedia("(max-width: 640px)").matches;
+    const ctx = gsap.context(() => {
+      const tl = gsap.timeline({
+        defaults: { ease: "none" },
+        scrollTrigger: { trigger: el, start: "top bottom", end: "top top", scrub: true },
+      });
+      if (reduced) {
+        // Simple fades only.
+        if (deck) tl.fromTo(deck, { opacity: 1 }, { opacity: H.deckOpacity }, 0);
+        return;
+      }
+      const inset = phone ? H.insetPhone : H.inset;
+      tl.fromTo(
+        el,
+        { clipPath: `inset(0% ${inset}% 0% ${inset}% round ${H.round}px)` },
+        { clipPath: "inset(0% 0% 0% 0% round 0px)" },
+        0
+      );
+      const title = el.querySelector(".memories-head");
+      if (title) tl.fromTo(title, { yPercent: H.titleY, opacity: 0 }, { yPercent: 0, opacity: 1 }, 0.35);
+      if (deck) {
+        // The deck holds (most of) its place while this section slides over it: its own scroll-away
+        // is countered with a transform, so it sinks back under the rising section instead of
+        // being pushed off the top.
+        const track = deck.parentElement;
+        gsap.set(deck, { transformOrigin: "50% 0%" });
+        const setDeck = (p) => {
+          const r = track.getBoundingClientRect();
+          const natural = r.top <= 0 ? Math.min(0, r.bottom - deck.offsetHeight) : 0;
+          const inset = H.deckInset * p;
+          gsap.set(deck, {
+            y: -natural * H.deckHold,
+            scale: 1 - (1 - H.deckScale) * p,
+            opacity: 1 - (1 - H.deckOpacity) * p,
+            clipPath: p > 0 ? `inset(${inset}% ${inset}% ${inset}% ${inset}% round ${H.round * p}px)` : "none",
+          });
+        };
+        ScrollTrigger.create({
+          trigger: el,
+          start: "top bottom",
+          end: "top top",
+          onUpdate: (self) => setDeck(self.progress),
+          onLeave: () => setDeck(1),
+          onLeaveBack: () => setDeck(0),
+        });
+      }
+    }, el);
+    return () => {
+      ctx.revert();
+      if (deck) gsap.set(deck, { clearProps: "transform,opacity,clipPath,transformOrigin" });
+    };
+  }, [ref]);
+}
+
+export default function Memories() {
+  const section = useRef(null);
+  useHandover(section);
+  // Effects only where they work and are wanted; decided after hydration (the server renders plain videos).
+  const [{ fx, mode, flex }, setEnv] = useState({ fx: false, mode: null, flex: false });
+  useEffect(() => {
+    const reduced = window.matchMedia(REDUCED_MOTION_QUERY).matches;
+    const fine = window.matchMedia(FINE_POINTER).matches;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- read once after hydration
+    setEnv({
+      fx: fine && !reduced && decayAvailable(),
+      mode: reduced ? "still" : fine ? "hover" : "tap",
+      flex: !fine && carouselAvailable(), // touch: the bent poster carousel (reduced motion: no intro, still draggable)
+    });
   }, []);
 
   return (
-    <section className="memories" data-finale-end="" aria-labelledby="memories-title">
+    <section ref={section} className="memories" data-finale-end="" aria-labelledby="memories-title">
       <div className="memories-inner">
         <div className="memories-head">
           <p className="memories-kicker">{COPY.kicker}</p>
@@ -112,16 +292,33 @@ export default function Memories() {
         </div>
         <div className="memories-reels">
           {reels.map((r) => (
-            <Reel key={r.src} reel={r} decay={fx} />
+            <Reel key={r.src} reel={r} decay={fx} mode={mode} />
           ))}
         </div>
         {/* The 2026 mission posters, AFTER the reels (never over them). Mouse: a trail inside this
             box; touch / reduced motion: a swipeable row. */}
         <div className="memories-photos">
-          <p className="memories-hint">{fx ? COPY.hint : COPY.photos}</p>
+          <p className="memories-hint">{fx ? COPY.hint : flex ? COPY.swipe : COPY.photos}</p>
           {fx ? (
             <div className="memories-trail-box">
               <ImageTrail items={memoryImages} className="memories-trail" />
+            </div>
+          ) : flex ? (
+            <div className="memories-carousel-box">
+              <FlexCarousel
+                items={memoryPosters}
+                preset="liquid"
+                intro="rise"
+                fit="landscape"
+                cardHeight={MEM.carousel.cardHeight}
+                gap={MEM.carousel.gap}
+                radius={MEM.carousel.radius}
+                squeeze={MEM.carousel.squeeze}
+                captureWheel={false}
+                focusOnClick
+                captions
+                ariaLabel={COPY.carousel}
+              />
             </div>
           ) : (
             <ul className="memories-strip">

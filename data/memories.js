@@ -10,8 +10,12 @@ export const memoriesCopy = {
   title: "Last year at ASTRA",
   hint: "Move across to replay the missions",
   photos: "The 2026 missions",
+  swipe: "Swipe through the 2026 missions",
+  carousel: "ASTRA 2026 mission posters",
   soundOn: "Turn sound on",
   soundOff: "Turn sound off",
+  play: "Play with sound",
+  pause: "Pause",
 };
 
 export const reels = [
@@ -29,4 +33,7 @@ const POSTERS_2026 = new Set([
   "rj-hunt", "logo-design", "coding-competition", "e-sports", "mini-militia", "best-manager",
   "business-quiz", "corporate-walk", "scavenger-hunt",
 ]);
-export const memoryImages = programs.filter((p) => POSTERS_2026.has(p.id)).map((p) => p.image);
+const posters2026 = programs.filter((p) => POSTERS_2026.has(p.id));
+export const memoryImages = posters2026.map((p) => p.image);
+/** The same posters with names, for the phone carousel's captions and screen readers. */
+export const memoryPosters = posters2026.map((p) => ({ src: p.image, title: p.name, alt: `${p.name}: the ASTRA 2026 poster` }));
