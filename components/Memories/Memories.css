@@ -128,20 +128,21 @@
   background-position: 50% 50%;
 }
 
-/* Touch: the reels become a swipeable row. */
-@media (pointer: coarse) {
+/* Touch, or any narrow screen: the reels become a swipeable row (three side by side would overflow). */
+@media (pointer: coarse), (max-width: 900px) {
   .memories-reels {
     justify-content: flex-start;
     overflow-x: auto;
     margin-inline: calc(-1 * clamp(1rem, 4vw, 3rem));
     padding-inline: clamp(1rem, 4vw, 3rem);
     scroll-snap-type: x mandatory;
+    scroll-padding-inline: clamp(1rem, 4vw, 3rem); /* snap to the row's own padding */
     overscroll-behavior-x: contain;
     pointer-events: auto;
   }
   .reel {
     width: min(70vw, 17rem);
-    scroll-snap-align: center;
+    scroll-snap-align: start; /* the row opens on the first reel (center snapped it off screen) */
   }
 }
 
