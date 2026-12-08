@@ -548,8 +548,14 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs", va
       <div className="mindex-track">
         <div className="mindex-deck">
           {bar}
-          {/* The live shape forms here (canvas behind the page); a poster program's dots form its poster. */}
-          <div className="mindex-stage" aria-hidden="true" />
+          {/* The live shape forms here (canvas behind the page). A poster program: the dots form its
+              poster, then print the sharp one (ProgramField reveals it with the sweep). */}
+          <div className="mindex-stage" aria-hidden="true">
+            {list.filter((p) => p.poster).map((p) => (
+              // eslint-disable-next-line @next/next/no-img-element -- a fixed-size poster, served as WebP already
+              <img key={p.id} className="mindex-poster" data-id={p.id} src={p.poster} alt="" draggable={false} decoding="async" width={810} height={1080} />
+            ))}
+          </div>
           <div className="mindex-window">
             <ol className="mindex-list" aria-label={listLabel}>
               {list.map((p) => (

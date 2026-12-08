@@ -151,7 +151,12 @@ function MissionFile({ program }) {
   return (
     <div className="reg-file">
       <div className="reg-file-art" data-poster={program.poster ? "" : undefined}>
-        <ShapeArt programId={program.id} className="reg-file-img" accent />
+        {program.poster ? (
+          // eslint-disable-next-line @next/next/no-img-element -- a fixed-size poster, served as WebP already
+          <img className="reg-file-img" src={program.poster} alt="" draggable={false} decoding="async" width={810} height={1080} />
+        ) : (
+          <ShapeArt programId={program.id} className="reg-file-img" accent />
+        )}
       </div>
       <div className="reg-file-text">
         <p className="reg-file-squad">{program.squad}</p>

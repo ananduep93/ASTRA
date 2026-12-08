@@ -2019,6 +2019,8 @@ button.squad-row:focus-visible .squad-name {
   overflow: hidden;
 }
 :root[data-world="live"] .mindex-stage {
+  position: relative;
+  container-type: size;
   display: block;
   flex: none;
   height: 38svh;
@@ -2703,6 +2705,36 @@ button.squad-row:focus-visible .squad-name {
   inset: 0;
   width: 100%;
   height: 100%;
+}
+/* The sharp poster, exactly where the dots form it: the dots' card is 88% of the box's shorter
+   side, 3:4, centred (ProgramField posterTargets; framePadding 0.06). With the live canvas it is
+   hidden until the dots print it: ProgramField sets its clip-path (top to bottom) and opacity
+   every frame of the sweep. Without the canvas it simply shows. */
+.detail-art[data-poster] {
+  container-type: size;
+}
+.detail-poster,
+.mindex-poster {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: block;
+  height: calc(min(100cqw, 100cqh) * 0.88);
+  width: auto;
+  aspect-ratio: 3 / 4;
+  translate: -50% -50%;
+  object-fit: cover;
+  border-radius: 3px;
+  pointer-events: none;
+}
+:root[data-world="live"] :is(.detail-poster, .mindex-poster) {
+  clip-path: inset(0 0 100% 0);
+}
+.mindex-poster {
+  display: none;
+}
+:root[data-world="live"] .mindex-poster {
+  display: block;
 }
 /* With the live canvas the dots draw the shape; the static one keeps the layout. */
 :root[data-world="live"] .detail-static-art {

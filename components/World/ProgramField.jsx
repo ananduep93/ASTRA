@@ -57,6 +57,7 @@ const AMBIENT_TO = new THREE.Color(); // the ambient glow's target colour this f
  * other shapes carry NONE (0 = the usual white / squad-accent look). The colour moves with the
  * dot: aCFrom -> aCTo along the same eased path as its position.
  */
+const PR = DET.print;
 const POSTER_GAIN = 1.3; // a touch brighter: the dots are drawn as they are (normal blending), the gaps show the page
 
 const SRGB_TO_LINEAR = Float32Array.from({ length: 256 }, (_, i) => {
@@ -158,8 +159,11 @@ function sampleDetail(count, program, rect, n = count, fit = false) {
     }
     const side = Math.min(rect.width, rect.height) * (1 - 2 * F.framePadding) * wpp;
     const k = side / Math.max(1e-6, x1 - x0, y1 - y0);
-    if (grid) grid = { ...grid, dot: grid.dot * k };
     const mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+    if (grid) {
+      const b = grid.box;
+      grid = { ...grid, dot: grid.dot * k, box: { cx: cx + (b.cx - mx) * k, cy: cy + (b.cy - my) * k, hw: b.hw * k, hh: b.hh * k } };
+    }
     for (let i = 0; i < n; i++) {
       out[i * 3] = cx + (out[i * 3] - mx) * k;
       out[i * 3 + 1] = cy + (out[i * 3 + 1] - my) * k;
@@ -212,7 +216,9 @@ function posterTargets(out, n, pixels, rect, wpp, rand) {
     }
   }
   // The dot's size: the grid spacing in world units (ProgramField's uPosterDot).
-  return { colors, grid: { cols, rows, cells, dot: (bw / cols) * wpp } };
+  // box: the poster's centre and half size on the plane (the print sweep and its frame).
+  const box = { cx: (left + bw / 2 - W / 2) * wpp, cy: -(top + bh / 2 - H / 2) * wpp, hw: (bw / 2) * wpp, hh: (bh / 2) * wpp };
+  return { colors, grid: { cols, rows, cells, dot: (bw / cols) * wpp, box } };
 }
 
 /**
@@ -240,6 +246,81 @@ function fillPosterPrint(out, colOut, n, halftone, grid, wpp, rand) {
     colOut[i * 4 + 1] = rgb ? linear(rgb[dot * 3 + 1]) : 0;
     colOut[i * 4 + 2] = rgb ? linear(rgb[dot * 3 + 2]) : 0;
     colOut[i * 4 + 3] = 1;
+  }
+}
+
+/**
+ * The print's frame point for a dot at (x, y): straight out to the nearest side of the poster
+ * box, `gap` outside it. The vertex shader's framePoint is the same formula.
+ */
+function framePoint(x, y, box, gap, out) {
+  const dx = x - box.cx;
+  const dy = y - box.cy;
+  if (box.hw - Math.abs(dx) < box.hh - Math.abs(dy)) {
+    out[0] = box.cx + Math.sign(dx) * (box.hw + gap);
+    out[1] = y;
+  } else {
+    out[0] = x;
+    out[1] = box.cy + Math.sign(dy) * (box.hh + gap);
+  }
+  return out;
+}
+
+/** The print's progress for one dot (0 before the sweep reaches it, 1 once it has passed). Shader twin. */
+function printLocal(y, box, p) {
+  const v = Math.min(1, Math.max(0, (box.cy + box.hh - y) / (2 * box.hh)));
+  return Math.min(1, Math.max(0, (p * (1 + PR.band) - v) / PR.band));
+}
+const fract = (x) => x - Math.floor(x);
+
+/**
+ * Where the dots are while a poster prints at progress `p` (the formed poster `points`): the
+ * frame dots on their way out to the frame (the others stay, faded). CPU twin of the shader,
+ * so a change mid-print starts from exactly there.
+ */
+function printedPoints(points, seed, n, p, box) {
+  const out = Float32Array.from(points);
+  const gap = PR.gap * box.hh;
+  const f = [0, 0];
+  for (let i = 0; i < n; i++) {
+    if (fract(seed[i] * 53.71) > PR.keep) continue;
+    const x = points[i * 3];
+    const y = points[i * 3 + 1];
+    const e = easeInOut(printLocal(y, box, p));
+    framePoint(x, y, box, gap, f);
+    out[i * 3] = x + (f[0] - x) * e;
+    out[i * 3 + 1] = y + (f[1] - y) * e;
+  }
+  return out;
+}
+
+/**
+ * The sharp poster under the print (ProgramDetail .detail-poster, MissionIndex .mindex-poster):
+ * revealed top to bottom with the sweep (clip-path), so the picture and the dots share one clock.
+ * `kind` "detail" | "index"; id null hides it. Writes only on change.
+ */
+const posterShown = { detail: { el: null, v: -1, o: -1 }, index: { el: null, v: -1, o: -1 } };
+function syncPoster(kind, id, p, opacity = 1) {
+  const s = posterShown[kind];
+  const el = id ? document.querySelector(`.${kind === "detail" ? "detail" : "mindex"}-poster[data-id="${id}"]`) : null;
+  if (s.el && s.el !== el) {
+    s.el.style.clipPath = "";
+    s.el.style.opacity = "";
+  }
+  if (s.el !== el) {
+    s.el = el;
+    s.v = s.o = -1;
+  }
+  if (!el) return;
+  const v = Math.round(Math.min(1, p * (1 + PR.band)) * 1000) / 1000;
+  if (v !== s.v) {
+    s.v = v;
+    el.style.clipPath = `inset(0 0 ${((1 - v) * 100).toFixed(1)}% 0)`;
+  }
+  const o = Math.round(opacity * 100) / 100;
+  if (o !== s.o) {
+    s.o = o;
+    el.style.opacity = String(o);
   }
 }
 
@@ -374,6 +455,9 @@ const vertexShader = /* glsl */ `
   uniform float uTurb;        // switch: turbulence amplitude (world units)
   uniform float uTurbStart;   // turbulence already there when this morph began (an interrupted switch)
   uniform vec2 uResolution;
+  uniform float uPrint;     // poster print progress (0 = none), DET.print
+  uniform vec4 uPrintBox;   // the poster box: centre xy, half width, half height (plane units)
+  uniform vec3 uPrintP;     // band, keep share, frame gap
   ${pointerGLSL}
 
   varying float vAlpha;
@@ -384,6 +468,12 @@ const vertexShader = /* glsl */ `
 
   float easeInOut(float t) { return t < 0.5 ? 4.0 * t * t * t : 1.0 - pow(-2.0 * t + 2.0, 3.0) / 2.0; }
   float hash(float n) { return fract(sin(n) * 43758.5453); }
+  // Straight out to the nearest side of the poster box, gap outside it (JS twin: framePoint).
+  vec2 framePoint(vec2 q, vec4 b, float gap) {
+    vec2 d = q - b.xy;
+    if (b.z - abs(d.x) < b.w - abs(d.y)) return vec2(b.x + sign(d.x) * (b.z + gap), q.y);
+    return vec2(q.x, b.y + sign(d.y) * (b.w + gap));
+  }
 
   void main() {
     vec4 P = uSigParams;
@@ -447,6 +537,20 @@ const vertexShader = /* glsl */ `
       sin(aSeed * 23.0 + uTime * 4.0) * 0.5
     ) * uTurb * tb;
 
+    // Poster print: behind the sweep most dots fade (the sharp poster shows there, in the page)
+    // and a few fly out onto a thin frame; a bright edge runs along the sweep.
+    float printFade = 1.0;
+    float printWhite = 0.0;
+    if (uPrint > 0.0) {
+      float v = clamp((uPrintBox.y + uPrintBox.w - aTo.y) / (2.0 * uPrintBox.w), 0.0, 1.0);
+      float lp = clamp((uPrint * (1.0 + uPrintP.x) - v) / uPrintP.x, 0.0, 1.0);
+      float keep = step(fract(aSeed * 53.71), uPrintP.y);
+      p.xy = mix(p.xy, framePoint(aTo.xy, uPrintBox, uPrintP.z * uPrintBox.w), easeInOut(lp) * keep);
+      printFade = mix(1.0, keep, smoothstep(0.0, 0.6, lp));
+      printWhite = keep * smoothstep(0.2, 1.0, lp);
+      boost = max(boost, step(0.0001, lp) * (1.0 - smoothstep(0.0, 0.45, lp)) * (1.0 - keep));
+    }
+
     // Barely-there life while a shape holds (time-based).
     p += vec3(sin(uTime * 1.3 + aSeed * 40.0), cos(uTime * 1.1 + aSeed * 23.0), 0.0) * 0.006;
 
@@ -459,10 +563,11 @@ const vertexShader = /* glsl */ `
     vSize = gl_PointSize; // device px: the fragment shader keeps the edge exactly one device pixel wide
     gl_Position = projectionMatrix * mvPosition;
     gl_Position.xy += pointerShift(gl_Position); // lean away from the mouse, ripple on a click
-    vAlpha = uAlpha * smoothstep(0.3, 2.0, dist) * mix(0.9, 1.0, boost);
+    vAlpha = uAlpha * smoothstep(0.3, 2.0, dist) * mix(0.9, 1.0, boost) * printFade;
     vAccent = step(fract(aSeed * 91.71), uAccentShare);
     vBoost = boost;
     vCol = mix(aCFrom, aCTo, easeInOut(clamp(st, 0.0, 1.0)));
+    vCol.w *= 1.0 - printWhite; // the frame dots turn to the plain look (white, some in the squad colour)
   }
 `;
 
@@ -610,6 +715,9 @@ export default function ProgramField({ count, detailCount = count }) {
           uMaxPx: { value: 24 },
           uSize: { value: F.size },
           uPosterDot: { value: 0 },
+          uPrint: { value: 0 },
+          uPrintBox: { value: new THREE.Vector4() },
+          uPrintP: { value: new THREE.Vector3(PR.band, PR.keep, PR.gap) },
           uStagger: { value: F.stagger },
           uSig: { value: 0 },
           uSigParams: { value: new THREE.Vector4() },
@@ -748,6 +856,10 @@ export default function ProgramField({ count, detailCount = count }) {
           const m = Math.min(1, (now - d.start) / d.duration);
           // Where the dots are right now (if a detail morph is on screen): interrupted moves start there.
           let current = d.active && mode.current === "detail" && d.to ? currentPoints(d, data.seed, n, m) : null;
+          // Mid-print (or printed): the poster dissolves back into dots from where they are.
+          if (current && d.printP > 0 && d.grid?.box) current = printedPoints(current, data.seed, n, d.printP, d.grid.box);
+          d.printAt = null;
+          d.printP = 0;
           let currentCol = current && d.cTo ? currentColors(d.cFrom, d.cTo, d.stagger, data.seed, n, m) : null;
           // Opened from the mission index: the dots leave the index shape (no cloud, no jump).
           const I0 = ix.current;
@@ -755,9 +867,13 @@ export default function ProgramField({ count, detailCount = count }) {
           if (fromIndex) {
             const mi = Math.min(1, (now - I0.start) / MI.form);
             current = currentPoints({ from: I0.from, to: I0.to, stagger: F.stagger }, data.seed, n, mi);
+            if (I0.printP > 0 && I0.box) current = printedPoints(current, data.seed, n, I0.printP, I0.box);
             currentCol = I0.cTo ? currentColors(I0.cFrom, I0.cTo, F.stagger, data.seed, n, mi) : null;
           }
           I0.id = null; // the index re-forms fresh after the detail
+          I0.printAt = null;
+          I0.printP = 0;
+          syncPoster("index", null, 0);
           const turbNow = current && d.phase === "switch" ? Math.max(turbCurve(m), d.turb * (1 - Math.min(1, m / 0.45))) : 0;
           if (phase === "open" || phase === "cloud" || !current) {
             // The plane sits journey.viewDistance in front of the camera, facing it square-on.
@@ -849,6 +965,8 @@ export default function ProgramField({ count, detailCount = count }) {
           }
           fill(pts, from, to, cFrom, cTo);
           Object.assign(d, { active: true, phase, from, to, cFrom: cFrom ?? data.none, cTo: cTo ?? data.none, grid, start: now });
+          // A poster that has just formed in the detail prints (not on the way back to a card or the list).
+          if (cTo && grid?.box && phase !== "close" && phase !== "return") d.printAt = now + d.duration + PR.hold;
           detailState.fresh = d.version; // every buffer now belongs to this change
           if (phase !== "cloud" || fromIndex) d.alpha = 1; // the dots replace the printed dots in the same frame
           mode.current = "detail";
@@ -883,6 +1001,13 @@ export default function ProgramField({ count, detailCount = count }) {
       }
       u.uAlpha.value = d.alpha;
       u.uMorph.value = Math.min(1, (now - d.start) / d.duration);
+      d.printP = d.printAt != null && detailState.open && now > d.printAt ? Math.min(1, (now - d.printAt) / PR.sweep) : 0;
+      u.uPrint.value = d.printP;
+      if (d.printP > 0) {
+        const b = d.grid.box;
+        u.uPrintBox.value.set(b.cx, b.cy, b.hw, b.hh);
+      }
+      syncPoster("detail", d.printP > 0 ? detailState.programId : null, d.printP);
       pts.visible = d.alpha > 0.001;
       if (glow.current) {
         const formed = d.phase === "close" ? 1 - u.uMorph.value : Math.min(1, u.uMorph.value * 1.5);
@@ -892,6 +1017,7 @@ export default function ProgramField({ count, detailCount = count }) {
       }
       detailState.shown = d.version; // this change is in the frame being drawn now
       if (d.active) return;
+      syncPoster("detail", null, 0);
       if (glow.current) glow.current.visible = false;
       pts.geometry.setDrawRange(0, Infinity);
       mode.current = null; // the finale refills its buffers when it is next needed
@@ -967,7 +1093,9 @@ export default function ProgramField({ count, detailCount = count }) {
           : handed
             ? I.handFrom
             : moving
-              ? currentPoints({ from: I.from, to: I.to, stagger: F.stagger }, data.seed, nDetail, m)
+              ? I.printP > 0 && I.box
+                ? printedPoints(currentPoints({ from: I.from, to: I.to, stagger: F.stagger }, data.seed, nDetail, m), data.seed, nDetail, I.printP, I.box)
+                : currentPoints({ from: I.from, to: I.to, stagger: F.stagger }, data.seed, nDetail, m)
               : fromFinale ?? cloudPoints(count, next.frame.cx, next.frame.cy);
         const to = next.points;
         const cTo = next.colors ?? data.none;
@@ -982,6 +1110,10 @@ export default function ProgramField({ count, detailCount = count }) {
                 : cTo;
         fill(pts, from, to, cFrom, cTo);
         Object.assign(I, { id: want, from, to, cFrom, cTo, start: handing || handed ? now - MI.form : now });
+        // A poster prints once formed (the hero's hand-off too).
+        I.box = next.grid?.box ?? null;
+        I.printAt = next.colors && I.box ? I.start + MI.form + PR.hold : null;
+        I.printP = 0;
         I.handFrom = null;
         I.handCol = null;
         I.finaleCol = null;
@@ -1022,9 +1154,13 @@ export default function ProgramField({ count, detailCount = count }) {
       I.alpha += ((want ? 1 : 0) - I.alpha) * (1 - Math.exp(-MI.fadeIn * dt));
       if (want && I.alpha > 0.995) I.alpha = 1;
       if (handing) I.alpha = exitState.fieldAlpha; // the transition's own cross-fade, exactly
+      if (!want) I.printAt = null; // leaving: the dots, not the picture, fade out
       if (!want && I.alpha < 0.01) {
         I.alpha = 0;
         I.id = null;
+        I.printP = 0;
+        u.uPrint.value = 0;
+        syncPoster("index", null, 0);
         I.t = null;
         if (glow.current) glow.current.visible = false;
         if (mode.current === "index") {
@@ -1043,6 +1179,10 @@ export default function ProgramField({ count, detailCount = count }) {
         const morph = Math.min(1, (now - I.start) / MI.form);
         u.uMorph.value = morph;
         u.uAlpha.value = I.alpha;
+        I.printP = I.printAt != null && now > I.printAt ? Math.min(1, (now - I.printAt) / PR.sweep) : 0;
+        u.uPrint.value = I.printP;
+        if (I.printP > 0) u.uPrintBox.value.set(I.box.cx, I.box.cy, I.box.hw, I.box.hh);
+        syncPoster("index", I.printP > 0 ? I.id : null, I.printP, I.alpha);
         if (morph >= 1 && want === I.id && I.formedAt !== indexState.version) {
           I.formedAt = indexState.version;
           indexState.formed = indexState.version; // tests: this row's shape is complete
@@ -1086,6 +1226,10 @@ export default function ProgramField({ count, detailCount = count }) {
       if (mode.current === "index" && I.to && I.alpha > 0.01) {
         const mi = Math.min(1, (now - I.start) / MI.form);
         shape = currentPoints({ from: I.from, to: I.to, stagger: F.stagger }, data.seed, nDetail, mi);
+        if (I.printP > 0 && I.box) shape = printedPoints(shape, data.seed, nDetail, I.printP, I.box);
+        I.printAt = null;
+        I.printP = 0;
+        syncPoster("index", null, 0);
         if (I.cTo) shapeCol = currentColors(I.cFrom, I.cTo, F.stagger, data.seed, nDetail, mi);
         const dy = -indexState.offsetY * wpp; // the index plane followed its box; bake that in
         for (let i = 0; i < nDetail; i++) shape[i * 3 + 1] += dy;
@@ -1123,6 +1267,7 @@ export default function ProgramField({ count, detailCount = count }) {
       u.uSig.value = 0; // the curling path, with the finale's own settings
       u.uSigParams.value.set(FIN.mergePath[0], FIN.mergePath[1], 0, 0);
       u.uSquare.value = 0;
+      u.uPrint.value = 0;
       u.uStagger.value = FIN.stagger;
       pts.material.blending = THREE.AdditiveBlending; // black world: the same look as the shapes
       mode.current = "finale";
