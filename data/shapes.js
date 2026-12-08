@@ -143,6 +143,18 @@ const megaphoneArrowHead = () => {
   const [nx, ny] = [Math.cos(a), Math.sin(a)]; // radial
   return [[ex + tx * 11, ey + ty * 11], [ex + nx * 9, ey + ny * 9], [ex - nx * 9, ey - ny * 9]];
 };
+/* Marketing Game: a price tag in its own frame (tip at the origin, body along +x), turned by `deg`
+   and moved so its tip sits at (tx, ty). The punched hole is cut out with evenodd. */
+const priceTag = (tx, ty, deg) => {
+  const a = (deg * Math.PI) / 180;
+  const at = ([x, y]) => [tx + x * Math.cos(a) - y * Math.sin(a), ty + x * Math.sin(a) + y * Math.cos(a)];
+  const [hx, hy] = at([10, 0]);
+  return join(polygon([[0, 0], [10, -10.5], [31, -10.5], [31, 10.5], [10, 10.5]].map(at)), circle(f(hx), f(hy), 4));
+};
+/* A rounded square (x, y, size, corner radius r). */
+const roundSquare = (x, y, s, r) =>
+  `M${x + r} ${y} L${x + s - r} ${y} Q${x + s} ${y} ${x + s} ${y + r} L${x + s} ${y + s - r} Q${x + s} ${y + s} ${x + s - r} ${y + s} ` +
+  `L${x + r} ${y + s} Q${x} ${y + s} ${x} ${y + s - r} L${x} ${y + r} Q${x} ${y} ${x + r} ${y} Z`;
 /* Face Painting geometry: the brush lies on this axis (handle end -> bristle tip). */
 const BRUSH_A = [14, 90];
 const BRUSH_B = [82, 22];
@@ -346,7 +358,7 @@ export const SHAPES = {
     ],
   },
 
-  /* ----------------------------------------------- added 2026-12-08 (3) */
+  /* ----------------------------------------------- added 2026-12-08 (4) */
 
   // Reverse Marketing: a megaphone facing right, with an arrow above it that turns back over the
   // top and points down at the mouthpiece (the message going backwards).
@@ -387,6 +399,16 @@ export const SHAPES = {
     ],
   },
 
+  // Marketing Game: a game die (five pips, cut out) with a price tag hanging from its corner on a
+  // short string. Not Reverse Marketing's megaphone: a different program.
+  dieTag: {
+    parts: [
+      { d: join(roundSquare(5, 5, 56, 9), ...[[19, 19], [47, 19], [33, 33], [19, 47], [47, 47]].map(([x, y]) => circle(x, y, 5))), rule: "evenodd" },
+      { d: capsule(56, 56, 65, 65, 1.8), rule: "nonzero" },
+      { d: priceTag(64, 64, 45), rule: "evenodd" },
+    ],
+  },
+
 
 };
 
@@ -410,6 +432,7 @@ export const PROGRAM_SHAPES = {
   "reverse-marketing": "megaphoneBack",
   "shark-tank": "finIdea",
   "best-social-worker": "handsHeart",
+  "marketing-game": "dieTag",
 };
 
 /** The shape key for a program. Every program has its own (checked at build time). */
