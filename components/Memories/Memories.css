@@ -96,20 +96,6 @@
   height: 124%;
   pointer-events: none;
 }
-.reel-sound {
-  position: absolute;
-  z-index: 1;
-  left: 0.6rem;
-  bottom: 0.6rem;
-  min-height: 2.75rem; /* 44px touch target */
-  padding: 0 0.9rem;
-  border: 0;
-  border-radius: 999px;
-  font: 600 0.8125rem var(--astra-font-body);
-  color: var(--astra-black);
-  background: var(--astra-accent);
-  cursor: pointer;
-}
 /* Touch: the centre play / pause button (44px+ target). Fades back while the reel plays. */
 .reel-play {
   position: absolute;
@@ -144,8 +130,7 @@
 .reel-play:active {
   scale: 0.92;
 }
-.reel-play:focus-visible,
-.reel-sound:focus-visible {
+.reel-play:focus-visible {
   outline: 2px solid var(--astra-white);
   outline-offset: 2px;
 }

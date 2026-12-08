@@ -12,8 +12,6 @@ export const memoriesCopy = {
   photos: "The 2026 missions",
   swipe: "Swipe through the 2026 missions",
   carousel: "ASTRA 2026 mission posters",
-  soundOn: "Turn sound on",
-  soundOff: "Turn sound off",
   play: "Play with sound",
   pause: "Pause",
 };

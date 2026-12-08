@@ -63,7 +63,6 @@ function Reel({ reel, decay, mode }) {
   const root = useRef(null);
   const video = useRef(null);
   const hoverT = useRef(0);
-  const [muted, setMuted] = useState(true);
   const [playing, setPlaying] = useState(false);
 
   useEffect(() => {
@@ -76,11 +75,9 @@ function Reel({ reel, decay, mode }) {
     let inView = false;
     const sync = () => {
       setPlaying(!v.paused);
-      setMuted(v.muted);
     };
     v.addEventListener("play", sync);
     v.addEventListener("pause", sync);
-    v.addEventListener("volumechange", sync);
     const io = new IntersectionObserver(
       ([e]) => {
         inView = e.intersectionRatio >= MEM.reelPlayAt;
@@ -109,7 +106,6 @@ function Reel({ reel, decay, mode }) {
       io.disconnect();
       v.removeEventListener("play", sync);
       v.removeEventListener("pause", sync);
-      v.removeEventListener("volumechange", sync);
       window.removeEventListener(SOUND_EVENT, onSound);
       window.removeEventListener(IDLE_EVENT, onIdle);
       if (soundOwner === v) soundOwner = null;
@@ -123,7 +119,7 @@ function Reel({ reel, decay, mode }) {
     takeSound(v);
     v.muted = !mayUnmute();
     v.play().catch(() => {
-      v.muted = true; // the browser refused sound: play muted, the sound button stays
+      v.muted = true; // the browser refused sound: play muted (a click on the reel turns it on)
       v.play().catch(() => {});
     });
   };
@@ -144,7 +140,8 @@ function Reel({ reel, decay, mode }) {
     }
   };
 
-  // Tap mode: play with sound / pause. Hover mode: the sound button (needed before the first click).
+  // Tap mode: play with sound / pause. Hover mode: a click on the reel turns its sound on / off
+  // (browsers allow sound on hover only after the visitor has clicked the page once).
   const toggleTap = () => {
     const v = video.current;
     if (!v) return;
@@ -191,11 +188,6 @@ function Reel({ reel, decay, mode }) {
           aria-label={playing ? COPY.pause : COPY.play}
         >
           <PlayIcon playing={playing} />
-        </button>
-      )}
-      {mode === "hover" && (
-        <button type="button" className="reel-sound" onClick={toggleSound} aria-pressed={!muted}>
-          {muted ? COPY.soundOn : COPY.soundOff}
         </button>
       )}
     </figure>

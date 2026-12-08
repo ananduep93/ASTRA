@@ -177,17 +177,17 @@ html[data-world="live"] .hero-title-wrap {
   left: 50%;
   bottom: calc(var(--hud-edge-b, 24px) + 118px);
   z-index: 11; /* over the page content (10), like the scroll cue */
+  /* A quiet shortcut, not a main button: the missions after the hero are the main list. */
   display: inline-flex;
-  min-height: 48px;
+  min-height: 34px;
   align-items: center;
-  gap: 0.75rem;
-  padding: 0.55rem 1.1rem 0.55rem 0.9rem;
-  border: 1px solid color-mix(in srgb, var(--astra-accent) 70%, transparent);
+  gap: 0.45rem;
+  padding: 0.3rem 0.8rem 0.3rem 0.65rem;
+  border: 1px solid color-mix(in srgb, var(--astra-white) 18%, transparent);
   border-radius: 999px;
-  background: color-mix(in srgb, var(--astra-black) 55%, transparent);
-  backdrop-filter: blur(6px);
-  color: var(--astra-white);
-  font-size: 0.8125rem;
+  background: color-mix(in srgb, var(--astra-black) 35%, transparent);
+  color: color-mix(in srgb, var(--astra-white) 75%, transparent);
+  font-size: 0.6875rem;
   font-weight: 600;
   letter-spacing: 0.08em;
   text-decoration: none;
@@ -205,12 +205,12 @@ html[data-world="live"] .hero-title-wrap {
 }
 .hero-cards-grid {
   display: grid;
-  grid-template-columns: repeat(2, 6px);
-  gap: 3px;
+  grid-template-columns: repeat(2, 4px);
+  gap: 2px;
 }
 .hero-cards-grid i {
-  width: 6px;
-  height: 6px;
+  width: 4px;
+  height: 4px;
   border-radius: 1px;
   background: var(--astra-accent);
   transition: transform var(--astra-dur-fast) var(--astra-ease-out);
@@ -221,8 +221,8 @@ html[data-world="live"] .hero-title-wrap {
 }
 @media (hover: hover) {
   .hero-cards-link:hover {
-    border-color: var(--astra-accent);
-    background: color-mix(in srgb, var(--astra-accent) 16%, var(--astra-black));
+    border-color: color-mix(in srgb, var(--astra-accent) 70%, transparent);
+    color: var(--astra-white);
   }
   .hero-cards-link:hover .hero-cards-arrow {
     transform: translateX(4px);
