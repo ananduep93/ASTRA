@@ -41,6 +41,7 @@ import { FEATURED, ORDERED, TOTAL, numberOf, listName } from "@/lib/programOrder
 import { leaveTo } from "@/lib/pageTransition";
 import { catVar } from "@/lib/category";
 import ShapeArt from "./ShapeArt";
+import PosterLanyard, { LANYARD_EVENT } from "./PosterLanyard";
 import StrokeText from "@/components/StrokeText";
 
 /** StrokeText gate: the name has risen out of its mask (the list's own reveal is done), so the
@@ -88,6 +89,17 @@ function useStaticWorld() {
  * the deck, which is stuck from the top of the page). Re-key the component when `ids` changes.
  */
 export default function MissionIndex({ ids = FEATURED, allHref = "/programs", variant = "home", bar = null, listLabel = ICOPY.listLabel }) {
+  // The lanyard card (poster programs): only where the live 3D world runs (it is revealed by the
+  // dots' print). Decided after hydration; static pages keep the flat posters.
+  const [lanyard, setLanyard] = useState(false);
+  useEffect(() => {
+    const html = document.documentElement;
+    const check = () => setLanyard(html.dataset.world === "live" && !prefersReducedMotion());
+    check();
+    const mo = new MutationObserver(check);
+    mo.observe(html, { attributes: true, attributeFilter: ["data-world"] });
+    return () => mo.disconnect();
+  }, []);
   const root = useRef(null);
   const home = variant === "home";
   const IDS = ids;
@@ -96,6 +108,7 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs", va
   // comes to rest on it like on a row and a fling cannot carry past it (missionIndex.allRest).
   const S = N + (allHref ? 1 : 0);
   const list = IDS.map((id) => programs.find((p) => p.id === id)).filter(Boolean);
+  const programsShown = list; // the tick setup below shadows `list` with the list element
   const staticWorld = useStaticWorld();
 
   /*
@@ -355,7 +368,20 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs", va
       const snapEase = gsap.parseEase(ease.out);
       const stateOf = rows.map(() => false);
 
+      // The lanyard card (poster rows): shown with the active poster row while the index is on.
+      let lanEl = null;
+      let lanId = null;
+      const setLan = (id) => {
+        if (!lanEl?.isConnected) lanEl = el.querySelector(".mindex-lanyard[data-ready]");
+        indexState.lanyard = !!lanEl;
+        if (!lanEl || id === lanId) return;
+        lanId = id;
+        const prog = id ? programsShown.find((p) => p.id === id) : null;
+        lanEl.dispatchEvent(new CustomEvent(LANYARD_EVENT, { detail: { url: prog?.poster ?? null, shown: !!id } }));
+      };
+
       const off = () => {
+        setLan(null);
         indexState.on = false;
         indexState.near = false;
         indexLeash.on = false;
@@ -461,6 +487,8 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs", va
         indexState.offsetY = home ? Math.max(0, deckTop) : deckTop;
         const active = ready && onScreen && (!home || partAt(toVh(scrollState.smooth)) === "programs");
         indexState.on = active;
+        const shownId = IDS[Math.min(shown, N - 1)];
+        setLan(active && programsShown.find((p) => p.id === shownId)?.poster ? shownId : null);
 
         // Leash: the page stays within leashRows of the shown stop (both ways) while the deck is in play.
         const end = S - 1;
@@ -552,8 +580,10 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs", va
         <div className="mindex-deck">
           {bar}
           {/* The live shape forms here (canvas behind the page). A poster program: the dots form its
-              poster, then print the sharp one (ProgramField reveals it with the sweep). */}
+              poster, then print it: the hanging lanyard card (live 3D), else the sharp image
+              (ProgramField reveals either with the sweep). */}
           <div className="mindex-stage" aria-hidden="true">
+            {lanyard && <PosterLanyard className="mindex-lanyard" urls={list.filter((p) => p.poster).map((p) => p.poster)} />}
             {list.filter((p) => p.poster).map((p) => (
               // eslint-disable-next-line @next/next/no-img-element -- a fixed-size poster, served as WebP already
               <img key={p.id} className="mindex-poster" data-id={p.id} src={p.poster} alt="" draggable={false} decoding="async" width={810} height={1080} />

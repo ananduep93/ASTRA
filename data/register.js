@@ -50,7 +50,7 @@ export const registerCopy = {
   removeMember: (n) => `Remove member ${n}`,
   choose: "Choose…",
   holdNote: "Your details are saved as Unpaid. Next you pay the fee online.",
-  holdSeat: "Save and continue to payment",
+  holdSeat: "Continue to payment", // the note above says the details are saved first
   working: "Please wait…",
   reference: "Reference",
   amount: "Amount",

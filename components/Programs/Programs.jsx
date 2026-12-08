@@ -88,7 +88,8 @@ function wireRail(row) {
   const rail = row.querySelector(".rail");
   const cells = [...rail.children];
   const cards = cells.map((c) => c.querySelector(".card"));
-  const frames = cells.map((c) => c.querySelector(".card-frame"));
+  // Poster cards show the poster whole (no parallax inside them): only shape prints drift.
+  const frames = cells.map((c) => c.querySelector(".card:not(.card--poster) .card-frame"));
   const dots = [...row.querySelectorAll(".rail-dot")];
   const [prevBtn, nextBtn] = row.querySelectorAll(".rail-arrow");
   const calm = prefersReducedMotion() || isStatic(); // no float, no tilt, no parallax
@@ -152,7 +153,7 @@ function wireRail(row) {
       if (o !== last[i].on) cards[i].style.setProperty("--on", (last[i].on = o));
       if (!calm) {
         const px = `translate3d(${(clamp(-d, -1.5, 1.5) * PGM.parallax).toFixed(1)}%, 0, 0)`;
-        if (px !== last[i].px) frames[i].style.transform = last[i].px = px;
+        if (frames[i] && px !== last[i].px) frames[i].style.transform = last[i].px = px;
       }
     }
     if (best !== active) {
@@ -402,15 +403,23 @@ export default function Programs() {
                 <li key={p.id} className="rail-cell">
                   <button
                     type="button"
-                    className="card"
+                    className={p.poster ? "card card--poster" : "card"}
                     data-id={p.id}
                     aria-haspopup="dialog"
                     aria-label={`${p.name}, ${p.squad}, mission ${numberOf(p.id)} of ${TOTAL}. ${COPY.open}`}
                     style={squadVars(p.squad)}
                     onClick={(e) => openDetail(p.id, ids, e.currentTarget)}
                   >
-                    {/* A poster page: a giant outlined number behind the print, the print (one image),
-                        the name, and a static squad-colour gradient + thin line at the bottom edge. */}
+                    {/* A program with a poster: the card IS the poster (the exact image, 3:4 like the card).
+                        Otherwise a poster page: a giant outlined number behind the print, the print
+                        (one image), the name, and a static squad-colour gradient + thin line at the bottom. */}
+                    {p.poster ? (
+                      <span className="card-frame" aria-hidden="true">
+                        {/* eslint-disable-next-line @next/next/no-img-element -- a fixed 3:4 poster, sized by the card */}
+                        <img className="card-art card-poster" src={p.poster} alt="" draggable={false} loading="lazy" decoding="async" />
+                      </span>
+                    ) : (
+                      <>
                     <span className="card-foot" aria-hidden="true" />
                     <span className="card-big" aria-hidden="true">
                       {pad(numberOf(p.id))}
@@ -421,6 +430,8 @@ export default function Programs() {
                     <span className="card-name" aria-hidden="true">
                       {p.name}
                     </span>
+                      </>
+                    )}
                   </button>
                 </li>
               ))}

@@ -242,7 +242,7 @@ function Brief({ live, program, onNext, onBack }) {
       {!program.open && <p className="reg-note">{COPY.closedTitle}.</p>}
       {program.open && full && <p className="reg-error">{messageFor("sold_out")}</p>}
       <div className="reg-actions">
-        {onBack && <button type="button" className="reg-btn reg-btn--ghost" onClick={onBack}>{COPY.back}</button>}
+        {onBack && <button type="button" className="reg-btn reg-btn--ghost" onClick={onBack}><span className="reg-btn-back" aria-hidden="true">←</span>{COPY.back}</button>}
         <button type="button" className="reg-btn" disabled={!program.open || full} onClick={onNext}>
           {program.open ? COPY.next : COPY.opensSoon}
           {program.open && <span className="reg-btn-arrow" aria-hidden="true">→</span>}
@@ -413,7 +413,7 @@ function DetailsForm({ program, onBack, onDone, onError }) {
       </div>
       <p className="reg-note">{COPY.holdNote}</p>
       <div className="reg-actions">
-        <button type="button" className="reg-btn reg-btn--ghost" onClick={onBack} disabled={busy}>{COPY.back}</button>
+        <button type="button" className="reg-btn reg-btn--ghost" onClick={onBack} disabled={busy}><span className="reg-btn-back" aria-hidden="true">←</span>{COPY.back}</button>
         <button type="submit" className="reg-btn" disabled={busy}>
           {busy ? COPY.working : COPY.holdSeat}
           {!busy && <span className="reg-btn-arrow" aria-hidden="true">→</span>}

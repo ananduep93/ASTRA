@@ -211,11 +211,16 @@
 .memories-trail-box .trail {
   z-index: 0;
 }
-/* Phones: the bent poster carousel (FlexCarousel). Full bleed, room under the cards for the caption. */
+/* The bent poster carousel (FlexCarousel), every screen. Full bleed, room under the cards for the caption. */
 .memories-carousel-box {
   position: relative;
   height: clamp(22rem, 62svh, 30rem);
   margin-inline: calc(-1 * clamp(1rem, 4vw, 3rem));
+}
+@media (min-width: 900px) {
+  .memories-carousel-box {
+    height: clamp(26rem, 64svh, 38rem);
+  }
 }
 .memories-strip {
   display: flex;

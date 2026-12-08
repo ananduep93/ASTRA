@@ -278,12 +278,12 @@ const fract = (x) => x - Math.floor(x);
  * frame dots on their way out to the frame (the others stay, faded). CPU twin of the shader,
  * so a change mid-print starts from exactly there.
  */
-function printedPoints(points, seed, n, p, box) {
+function printedPoints(points, seed, n, p, box, keep = PR.keep) {
   const out = Float32Array.from(points);
   const gap = PR.gap * box.hh;
   const f = [0, 0];
   for (let i = 0; i < n; i++) {
-    if (fract(seed[i] * 53.71) > PR.keep) continue;
+    if (fract(seed[i] * 53.71) > keep) continue;
     const x = points[i * 3];
     const y = points[i * 3 + 1];
     const e = easeInOut(printLocal(y, box, p));
@@ -299,6 +299,7 @@ function printedPoints(points, seed, n, p, box) {
  * revealed top to bottom with the sweep (clip-path), so the picture and the dots share one clock.
  * `kind` "detail" | "index"; id null hides it. Writes only on change.
  */
+const POSTER_IDS = new Set(programs.filter((p) => p.poster).map((p) => p.id));
 const posterShown = { detail: { el: null, v: -1, o: -1 }, index: { el: null, v: -1, o: -1 } };
 function syncPoster(kind, id, p, opacity = 1) {
   const s = posterShown[kind];
@@ -1007,6 +1008,7 @@ export default function ProgramField({ count, detailCount = count }) {
         const b = d.grid.box;
         u.uPrintBox.value.set(b.cx, b.cy, b.hw, b.hh);
       }
+      u.uPrintP.value.y = PR.keep;
       syncPoster("detail", d.printP > 0 ? detailState.programId : null, d.printP);
       pts.visible = d.alpha > 0.001;
       if (glow.current) {
@@ -1054,13 +1056,16 @@ export default function ProgramField({ count, detailCount = count }) {
     // first program's, already formed (the hero's dots fly into exactly these points) and simply
     // cross-fades in on them (exitState.fieldAlpha): no cloud, no re-form, one picture.
     const handing = exitState.enabled && exitState.state !== "index";
-    const want = handing
+    const wantRaw = handing
       ? exitState.fieldAlpha > 0 && indexState.rect ? exitState.firstId : null
       : indexState.on && indexState.rect
         ? indexState.id
         : I.handFrom && now - I.handAt < 0.5
           ? I.handId
           : null;
+    // A poster program with the lanyard card running (components/Programs/PosterLanyard.jsx): the card
+    // drops in on its own; the dots step aside (fade) instead of forming the poster.
+    const want = !handing && indexState.lanyard && POSTER_IDS.has(wantRaw) ? null : wantRaw;
     const fin = finaleAt(toVh(scrollState.smooth));
     // Into the finale, the index shape does not fade: the finale takes its dots over as they are.
     if (want || (I.alpha > 0 && !fin)) {
@@ -1094,7 +1099,7 @@ export default function ProgramField({ count, detailCount = count }) {
             ? I.handFrom
             : moving
               ? I.printP > 0 && I.box
-                ? printedPoints(currentPoints({ from: I.from, to: I.to, stagger: F.stagger }, data.seed, nDetail, m), data.seed, nDetail, I.printP, I.box)
+                ? printedPoints(currentPoints({ from: I.from, to: I.to, stagger: F.stagger }, data.seed, nDetail, m), data.seed, nDetail, I.printP, I.box, u.uPrintP.value.y)
                 : currentPoints({ from: I.from, to: I.to, stagger: F.stagger }, data.seed, nDetail, m)
               : fromFinale ?? cloudPoints(count, next.frame.cx, next.frame.cy);
         const to = next.points;
@@ -1181,6 +1186,7 @@ export default function ProgramField({ count, detailCount = count }) {
         u.uAlpha.value = I.alpha;
         I.printP = I.printAt != null && now > I.printAt ? Math.min(1, (now - I.printAt) / PR.sweep) : 0;
         u.uPrint.value = I.printP;
+        u.uPrintP.value.y = PR.keep;
         if (I.printP > 0) u.uPrintBox.value.set(I.box.cx, I.box.cy, I.box.hw, I.box.hh);
         syncPoster("index", I.printP > 0 ? I.id : null, I.printP, I.alpha);
         if (morph >= 1 && want === I.id && I.formedAt !== indexState.version) {
@@ -1226,7 +1232,7 @@ export default function ProgramField({ count, detailCount = count }) {
       if (mode.current === "index" && I.to && I.alpha > 0.01) {
         const mi = Math.min(1, (now - I.start) / MI.form);
         shape = currentPoints({ from: I.from, to: I.to, stagger: F.stagger }, data.seed, nDetail, mi);
-        if (I.printP > 0 && I.box) shape = printedPoints(shape, data.seed, nDetail, I.printP, I.box);
+        if (I.printP > 0 && I.box) shape = printedPoints(shape, data.seed, nDetail, I.printP, I.box, u.uPrintP.value.y);
         I.printAt = null;
         I.printP = 0;
         syncPoster("index", null, 0);

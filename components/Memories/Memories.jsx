@@ -7,15 +7,15 @@
  *
  *  - The 2026 reels load nothing heavy until near the screen (preload="none" + poster), play muted
  *    while half on screen, pause when off it. A button turns the sound on for that reel only.
- *  - Desktop (mouse, WebGL2, no reduced motion): each reel is drawn with the decay effect
- *    (DecayVideo) and the 2026 mission posters trail behind the mouse (ImageTrail).
- *  - Touch: plain videos in a swipeable row, no trail. Reduced motion: no autoplay, no effects;
+ *  - Desktop (mouse, WebGL2, no reduced motion): each reel is drawn with the decay effect (DecayVideo).
+ *  - Touch: plain videos (torn-edge mask) in a swipeable row. Reduced motion: no autoplay, no effects;
  *    the video's own controls.
+ *  - The 2026 mission posters: the bent poster carousel on every screen with WebGL2 (drag / swipe /
+ *    arrow keys; the old mouse trail sat empty until the mouse moved). Without it: a swipeable strip.
  */
 import { useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
-import ImageTrail from "./ImageTrail";
 import DecayVideo, { decayAvailable } from "./DecayVideo";
 import FlexCarousel, { carouselAvailable } from "./FlexCarousel";
 import "./Memories.css";
@@ -269,7 +269,7 @@ export default function Memories() {
     setEnv({
       fx: fine && !reduced && decayAvailable(),
       mode: reduced ? "still" : fine ? "hover" : "tap",
-      flex: !fine && carouselAvailable(), // touch: the bent poster carousel (reduced motion: no intro, still draggable)
+      flex: carouselAvailable(), // the bent poster carousel, desktop and touch (reduced motion: no intro, still draggable)
     });
   }, []);
 
@@ -287,15 +287,11 @@ export default function Memories() {
             <Reel key={r.src} reel={r} decay={fx} mode={mode} />
           ))}
         </div>
-        {/* The 2026 mission posters, AFTER the reels (never over them). Mouse: a trail inside this
-            box; touch / reduced motion: a swipeable row. */}
+        {/* The 2026 mission posters, AFTER the reels (never over them): the bent carousel; without
+            WebGL2 a swipeable row. */}
         <div className="memories-photos">
-          <p className="memories-hint">{fx ? COPY.hint : flex ? COPY.swipe : COPY.photos}</p>
-          {fx ? (
-            <div className="memories-trail-box">
-              <ImageTrail items={memoryImages} className="memories-trail" />
-            </div>
-          ) : flex ? (
+          <p className="memories-hint">{flex ? (mode === "hover" ? COPY.drag : COPY.swipe) : COPY.photos}</p>
+          {flex ? (
             <div className="memories-carousel-box">
               <FlexCarousel
                 items={memoryPosters}

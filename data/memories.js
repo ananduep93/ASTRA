@@ -11,6 +11,7 @@ export const memoriesCopy = {
   hint: "Move across to replay the missions",
   photos: "The 2026 missions",
   swipe: "Swipe through the 2026 missions",
+  drag: "Drag through the 2026 missions",
   carousel: "ASTRA 2026 mission posters",
   play: "Play with sound",
   pause: "Pause",

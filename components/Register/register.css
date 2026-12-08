@@ -770,16 +770,83 @@
   color: inherit;
 }
 
-/* buttons: an arrow that moves on hover */
+/* Buttons (redesigned 2026-12-08): one row. Back is a compact outline pill; the main action
+   fills the rest, its label on one line and the arrow in a dark disc at the right end (the
+   same pill + disc as the Enter button). Press: a small scale. */
+.reg-actions {
+  flex-wrap: nowrap;
+}
 .reg-btn {
-  gap: 0.6rem;
+  position: relative;
+  min-height: 56px;
+  gap: 0.75rem;
+  font-size: 0.9375rem;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  transition:
+    background-color var(--astra-dur-fast) var(--astra-ease-out),
+    border-color var(--astra-dur-fast) var(--astra-ease-out),
+    transform var(--astra-dur-fast) var(--astra-ease-out);
+}
+.reg-btn:not(.reg-btn--ghost) {
+  flex: 1;
+  justify-content: space-between;
+  padding: 0 0.4rem 0 1.4rem;
+}
+.reg-btn--ghost {
+  flex: none;
+  padding: 0 1.1rem 0 0.9rem;
+  gap: 0.45rem;
+}
+.reg-btn:active:not(:disabled) {
+  transform: scale(0.97);
 }
 .reg-btn-arrow {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--astra-black);
+  color: var(--astra-white);
+  font-size: 1.15rem;
+  transition: transform var(--astra-dur-base) var(--astra-ease-expo);
+}
+.reg-btn-back {
   display: inline-block;
   transition: transform var(--astra-dur-base) var(--astra-ease-expo);
 }
-.reg-btn:hover:not(:disabled) .reg-btn-arrow {
-  transform: translateX(4px);
+@media (hover: hover) {
+  .reg-btn:hover:not(:disabled) .reg-btn-arrow {
+    transform: translateX(3px);
+  }
+  .reg-btn--ghost:hover:not(:disabled) .reg-btn-back {
+    transform: translateX(-3px);
+  }
+}
+/* No arrow (busy, opens soon): the label sits centred. */
+.reg-btn:not(.reg-btn--ghost):not(:has(.reg-btn-arrow)) {
+  justify-content: center;
+  padding: 0 1.4rem;
+}
+.reg-btn:not(.reg-btn--ghost) {
+  min-width: 0; /* never wider than the form (a long label must not stretch the card) */
+}
+/* Phones: stacked, the main action full width on top, Back full width under it. */
+@media (max-width: 480px) {
+  .reg-actions {
+    flex-wrap: wrap;
+  }
+  .reg-actions > .reg-btn {
+    flex: 1 1 100%;
+  }
+  .reg-actions > .reg-btn:not(.reg-btn--ghost) {
+    order: -1;
+  }
+  .reg-btn--ghost {
+    justify-content: center;
+  }
 }
 .reg-main .reg-actions {
   padding-top: var(--astra-space-sm);

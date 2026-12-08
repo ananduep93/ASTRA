@@ -2512,6 +2512,22 @@ button.squad-row:focus-visible .squad-name {
   color: var(--astra-white);
   opacity: calc(0.5 + 0.5 * var(--on));
 }
+/* A program with a poster: the card is the poster itself, whole (3:4 = the card's own shape),
+   with a thin squad-colour line under it. Side cards are dimmed a little (opacity only). */
+.card--poster .card-frame {
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  overflow: hidden;
+  border-radius: 10px;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--astra-white) 10%, transparent);
+}
+.card--poster .card-poster {
+  object-fit: cover;
+  opacity: calc(0.62 + 0.38 * var(--on));
+}
 .card-name {
   position: absolute;
   right: 14px;
@@ -2713,6 +2729,37 @@ button.squad-row:focus-visible .squad-name {
 }
 :root[data-world="live"] .mindex-poster {
   display: block;
+}
+/* The lanyard card (components/Programs/PosterLanyard.jsx): the stage (and up to the top of the
+   screen) is its canvas. A poster row shows it (data-on, set by MissionIndex): the card drops in
+   from the side and swings into place; other rows fade it out. Mouse: drag / flip while shown. */
+.mindex-lanyard {
+  position: absolute;
+  inset: 0;
+  display: none;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity var(--astra-dur-fast) var(--astra-ease-out),
+    visibility 0s linear var(--astra-dur-fast);
+}
+.mindex-lanyard[data-on="true"] {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity var(--astra-dur-fast) var(--astra-ease-out);
+}
+:root[data-world="live"] .mindex-lanyard {
+  display: block;
+}
+.mindex-lanyard .lanyard-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+@media (hover: hover) and (pointer: fine) {
+  .mindex-lanyard {
+    pointer-events: auto;
+  }
 }
 /* With the live canvas the dots draw the shape; the static one keeps the layout. */
 :root[data-world="live"] .detail-static-art {
