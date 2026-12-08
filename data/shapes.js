@@ -148,8 +148,8 @@ const megaphoneArrowHead = () => {
 const priceTag = (tx, ty, deg) => {
   const a = (deg * Math.PI) / 180;
   const at = ([x, y]) => [tx + x * Math.cos(a) - y * Math.sin(a), ty + x * Math.sin(a) + y * Math.cos(a)];
-  const [hx, hy] = at([10, 0]);
-  return join(polygon([[0, 0], [10, -10.5], [31, -10.5], [31, 10.5], [10, 10.5]].map(at)), circle(f(hx), f(hy), 4));
+  const [hx, hy] = at([12.5, 0]);
+  return join(polygon([[0, 0], [10, -10.5], [31, -10.5], [31, 10.5], [10, 10.5]].map(at)), circle(f(hx), f(hy), 5.2));
 };
 /* A rounded square (x, y, size, corner radius r). */
 const roundSquare = (x, y, s, r) =>
