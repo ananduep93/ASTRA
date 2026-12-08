@@ -39,6 +39,7 @@ import { scrollState, getLenis, startTrip } from "@/lib/scrollStore";
 import { stateReveal, isJump } from "@/lib/reveal";
 import { footerUi, menuUi } from "@/lib/siteUi";
 import RegisterPill from "@/components/Nav/RegisterPill";
+import FooterWordmark from "./FooterWordmark";
 import { routeHeld } from "@/lib/route";
 
 const CONTACTS = filled(site.contacts, "value");
@@ -293,14 +294,8 @@ export default function Footer() {
             <Image src={brand.mark} width={brand.markSize[0]} height={brand.markSize[1]} alt="" unoptimized />
           </div>
           <p className="footer-kicker footer-reveal">{COPY.label}</p>
-          <h2 id="footer-title" className="footer-word">
-            <span className="footer-word-mask">
-              <span className="footer-word-in">ASTRA</span>
-            </span>
-            <span className="footer-word-mask">
-              <span className="footer-word-in">2027</span>
-            </span>
-          </h2>
+          {/* The letters thin out under the mouse (FooterWordmark: pressure, adapted from React Bits). */}
+          <FooterWordmark id="footer-title" />
           <p className="footer-tagline footer-reveal">{site.tagline}</p>
 
           <div className="footer-grid">
