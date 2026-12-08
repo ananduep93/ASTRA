@@ -160,8 +160,8 @@ export const programs = [
     ],
   }),
   program("best-manager", "Best Manager", "Business", {
-    time: "10:30 AM", venue: "Rua Hall", contact: "97476 04750", team: "Individual",
-    fee: "₹100",
+    time: "10:30 AM", venue: "Rua Hall", contact: "97476 04750", team: "Individual", hostedBy: "Department of Commerce",
+    fee: "₹100", prizeFirst: "₹2,000", prizeSecond: null, // 1st prize only
     rules: [
       "Individual participation.",
       "Bring your own laptop, pen drive and the software you need for your presentation.",
@@ -171,8 +171,8 @@ export const programs = [
     ],
   }),
   program("business-quiz", "Business Quiz", "Business", {
-    time: "2:00 PM", venue: "Rua Hall", contact: "75929 18250", team: "2 members, same college",
-    fee: "₹100",
+    time: "2:00 PM", venue: "Rua Hall", contact: "75929 18250", team: "2 members, same college", hostedBy: "Department of Commerce",
+    fee: "₹100", prizeFirst: "₹2,000", prizeSecond: "₹1,000",
     rules: [
       "Each team has two members from the same college.",
       "Carry a valid college ID card for verification.",
@@ -205,6 +205,11 @@ export const programs = [
   }),
   program("best-social-worker", "Best Social Worker", "Social Work", {
     hostedBy: "Department of Social Work",
+    prizeFirst: "₹2,000", prizeSecond: null, // 1st prize only
+  }),
+  // Not the same program as Reverse Marketing (different department).
+  program("marketing-game", "Marketing Game", "Business", {
+    hostedBy: "Department of Commerce",
     prizeFirst: "₹2,000", prizeSecond: null, // 1st prize only
   }),
 ];
