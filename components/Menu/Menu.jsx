@@ -38,10 +38,9 @@
  * .page-spacer keeping the page height, so the window never scrolls and nothing
  * moves. Afterwards all of it is undone in one frame and the transform is `none`.
  *
- * - Items are real links (#top, #programs/rails, #finale-title), so they work
+ * - Items are real links (#top, #programs/rails), so they work
  *   without JavaScript. Home and the squad index JUMP at the start of the close,
- *   while the page is still mostly off screen; Finale travels through the story
- *   after the close; Programs opens the cards view after the close.
+ *   while the page is still mostly off screen; Programs opens the cards view after the close.
  * - Tab stays inside (button, Register pill, menu), Escape / the button / a tap
  *   on the tilted page close it, focus returns to the button.
  * - Static page (low tier, reduced motion): a plain fade of the menu over the page.
@@ -55,11 +54,10 @@ import { SQUADS, programsBySquad } from "@/data/programs";
 import { ease, menuMotion as M, tripDuration } from "@/lib/motion";
 import { scrollState, getLenis, startTrip } from "@/lib/scrollStore";
 import { storyStatus } from "@/lib/storyStatus";
-import { toVh, toProgress, partAt, scrollAtStory, HERO_END } from "@/lib/journey";
+import { toVh, toProgress, HERO_END } from "@/lib/journey";
 import { snapHero, snapIndex } from "@/lib/heroExit";
-import { finale as FIN } from "@/lib/motion";
 import { overlayUi, setCards, CARDS_HASH, indexState } from "@/lib/missionIndex";
-import { chromeTone, jumpTo, endIntro, footerUi, menuUi } from "@/lib/siteUi";
+import { chromeTone, jumpTo, endIntro, menuUi } from "@/lib/siteUi";
 import RegisterPill from "@/components/Nav/RegisterPill";
 import { perfBegin, perfEnd, perfStep, perfPlay } from "@/lib/menuPerf";
 import { routeState, onHome, ROUTE_EVENT, CAT_EVENT, shown } from "@/lib/route";
@@ -75,18 +73,10 @@ const pad = (n) => String(n).padStart(2, "0");
 const isLive = () => document.documentElement.dataset.world === "live";
 
 /** Menu entries. `go`: where it travels in the live story ({ y: page px, scene: progress }). */
-const FINALE_AT = HERO_END + 0.9 * FIN.vh; // the wordmark formed, the call to action up
 const ITEMS = [
   { id: "home", label: copy.home, href: "#top", jump: true },
   // Programs: the cards overlay (the rails view), not a place in the scroll.
   { id: "programs", label: copy.programs, href: CARDS_HASH, cards: true },
-  {
-    id: "finale",
-    label: copy.finale,
-    href: "#finale-title",
-    go: () => ({ y: scrollAtStory(FINALE_AT), scene: toProgress(FINALE_AT) }),
-    el: () => shown(".finale"),
-  },
 ];
 
 /** The category index: each row opens /programs filtered to that category. */
@@ -124,8 +114,7 @@ function gutter(on) {
 /** Which item is "where you are" right now. */
 function currentItem() {
   if (overlayUi.open || !onHome()) return "programs";
-  if (footerUi.top < window.innerHeight) return "finale";
-  return partAt(toVh(scrollState.smooth)) === "finale" ? "finale" : "home";
+  return "home";
 }
 
 /** Scroll to an item through the story (live) or to its section (static). */
@@ -253,7 +242,7 @@ export default function Menu() {
   const pending = useRef(null); // { item } or { squad id } chosen in the menu
   const ctl = useRef(null); // the controller (timelines + state), built once on mount
 
-  // Arrived on home from /programs with a place to go (the Finale item): travel once it has laid out.
+  // Arrived on home from /programs with a place to go (a menu item): travel once it has laid out.
   useEffect(() => {
     let timer = 0;
     const onRoute = (e) => {

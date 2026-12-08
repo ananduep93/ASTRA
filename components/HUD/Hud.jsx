@@ -5,7 +5,7 @@
  *  - thin corner brackets
  *  - the logo mark top left (the opening comet lands here)
  *  - status top right: signal, then "Mission files" in the programs,
- *    "All missions: ..." in the finale
+ *
  *  - a slim progress line on the right edge, with one tick per part of the
  *    story (an ordered list for screen readers: "Programs, 2 of 3")
  *  - decorative coordinates bottom left (wide screens only), from scroll progress
@@ -19,16 +19,15 @@ import Image from "next/image";
 import gsap from "gsap";
 import { hudStatus, menu as LABELS } from "@/data/story";
 import { brand } from "@/lib/theme";
-import { ease, duration, finale as FIN, pacing } from "@/lib/motion";
+import { ease, duration, pacing } from "@/lib/motion";
 import { scrollState } from "@/lib/scrollStore";
 import { storyStatus } from "@/lib/storyStatus";
-import { toVh, finaleProgress, partAt, onLayout, pageStarts } from "@/lib/journey";
+import { toVh, partAt, onLayout, pageStarts } from "@/lib/journey";
 import { chromeTone, footerUi } from "@/lib/siteUi";
 
 /** The parts of the page marked on the progress line, and where each starts (share of the page). */
 const PARTS = [
   { id: "programs", label: LABELS.programs, at: () => pageStarts().programs },
-  { id: "finale", label: LABELS.finale, at: () => pageStarts().finale },
 ];
 
 const pad = (n, w = 2) => String(Math.floor(n)).padStart(w, "0");
@@ -44,9 +43,6 @@ function coords(p) {
 
 function statusAt(s) {
   const part = partAt(s);
-  // The finale status switches on the very frame the finale starts (finale progress > 0),
-  // the same trigger as the dots (lib/journey.js finaleAt), never earlier or later.
-  if (finaleProgress(s) > 0) return finaleProgress(s) >= FIN.merge[1] ? hudStatus.online : hudStatus.inbound;
   if (part === "programs") return hudStatus.programs;
   const t = storyStatus.transmission;
   // Until the logo has arrived in the corner the HUD reads "searching", then nothing more.

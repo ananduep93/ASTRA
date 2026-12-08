@@ -21,6 +21,9 @@ import { memories as MEM, REDUCED_MOTION_QUERY } from "@/lib/motion";
 
 const FINE_POINTER = "(hover: hover) and (pointer: fine)";
 
+// Only one reel plays with sound: turning one on mutes the others.
+const SOUND_EVENT = "astra:reel-sound";
+
 function Reel({ reel, decay }) {
   const root = useRef(null);
   const video = useRef(null);
@@ -43,7 +46,17 @@ function Reel({ reel, decay }) {
       { threshold: [0, MEM.reelPlayAt] }
     );
     io.observe(v);
-    return () => io.disconnect();
+    const onOther = (e) => {
+      if (e.detail !== v) {
+        v.muted = true;
+        setMuted(true);
+      }
+    };
+    window.addEventListener(SOUND_EVENT, onOther);
+    return () => {
+      io.disconnect();
+      window.removeEventListener(SOUND_EVENT, onOther);
+    };
   }, []);
 
   const toggle = () => {
@@ -51,6 +64,7 @@ function Reel({ reel, decay }) {
     if (!v) return;
     v.muted = !muted;
     setMuted(!muted);
+    if (muted) window.dispatchEvent(new CustomEvent(SOUND_EVENT, { detail: v }));
     if (v.paused) v.play().catch(() => {});
   };
 
@@ -66,6 +80,7 @@ function Reel({ reel, decay }) {
         playsInline
         preload="none"
         aria-label={reel.label}
+        onClick={still ? undefined : toggle /* a tap on the video turns its sound on / off */}
       />
       {decay && <DecayVideo videoRef={video} rootRef={root} />}
       {!still && (
@@ -88,19 +103,33 @@ export default function Memories() {
 
   return (
     <section className="memories" data-finale-end="" aria-labelledby="memories-title">
-      {fx && <ImageTrail items={memoryImages} className="memories-trail" />}
       <div className="memories-inner">
         <div className="memories-head">
           <p className="memories-kicker">{COPY.kicker}</p>
           <h2 id="memories-title" className="memories-title">
             {COPY.title}
           </h2>
-          {fx && <p className="memories-hint">{COPY.hint}</p>}
         </div>
         <div className="memories-reels">
           {reels.map((r) => (
             <Reel key={r.src} reel={r} decay={fx} />
           ))}
+        </div>
+        {/* The 2026 mission posters, AFTER the reels (never over them). Mouse: a trail inside this
+            box; touch / reduced motion: a swipeable row. */}
+        <div className="memories-photos">
+          <p className="memories-hint">{fx ? COPY.hint : COPY.photos}</p>
+          {fx ? (
+            <div className="memories-trail-box">
+              <ImageTrail items={memoryImages} className="memories-trail" />
+            </div>
+          ) : (
+            <ul className="memories-strip">
+              {memoryImages.map((src) => (
+                <li key={src} className="memories-strip-img" style={{ backgroundImage: `url(${src})` }} />
+              ))}
+            </ul>
+          )}
         </div>
       </div>
     </section>
