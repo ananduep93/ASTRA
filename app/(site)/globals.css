@@ -1060,38 +1060,28 @@ button.squad-row:focus-visible .squad-name {
 }
 
 /* ------------------------------------------------------------ enter gate */
-/* "Enter ASTRA" (components/Story/EnterGate.jsx): a squared mission "launch" control under the
-   emblem while the intro holds: a faint frame with bright accent corner marks, the word in the
-   display face, the arrow in its own cell behind a hairline, and a light that runs along the
-   bottom edge while it waits. Hover (unchanged): the fill wipes in (clip-path), the arrow nudges. */
+/* "Enter ASTRA" (components/Story/EnterGate.jsx): a white pill like the HUD's Register / Menu
+   pills, the word in the display face, the arrow in a round dark badge on the right. While it
+   waits a soft ring pulses out from it (transform + opacity). Hover: an accent fill wipes in
+   (clip-path) and the badge's arrow nudges. Press: the fill stays, it squeezes and drops away. */
 .enter-gate {
   position: fixed;
   bottom: calc(var(--hud-edge-b) + 40px);
   left: 50%;
   z-index: 12; /* outside #page-wrapper: above the page content (10), under the menu (55) */
   display: inline-flex;
-  min-height: 54px;
-  align-items: stretch;
-  padding: 0;
-  border: 1px solid color-mix(in srgb, var(--astra-white) 18%, transparent);
-  border-radius: 2px;
-  background:
-    /* corner marks: two short strokes per corner, painted once */
-    linear-gradient(var(--astra-accent), var(--astra-accent)) top left / 12px 2px,
-    linear-gradient(var(--astra-accent), var(--astra-accent)) top left / 2px 12px,
-    linear-gradient(var(--astra-accent), var(--astra-accent)) top right / 12px 2px,
-    linear-gradient(var(--astra-accent), var(--astra-accent)) top right / 2px 12px,
-    linear-gradient(var(--astra-accent), var(--astra-accent)) bottom left / 12px 2px,
-    linear-gradient(var(--astra-accent), var(--astra-accent)) bottom left / 2px 12px,
-    linear-gradient(var(--astra-accent), var(--astra-accent)) bottom right / 12px 2px,
-    linear-gradient(var(--astra-accent), var(--astra-accent)) bottom right / 2px 12px,
-    color-mix(in srgb, var(--astra-black) 70%, transparent);
-  background-repeat: no-repeat;
-  color: var(--astra-white);
+  min-height: 60px;
+  align-items: center;
+  gap: 1.1rem;
+  padding: 6px 6px 6px 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--astra-white);
+  color: var(--astra-black);
   font-family: var(--astra-font-display);
-  font-size: 1rem;
-  font-weight: 600;
-  letter-spacing: 0.3em;
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: 0.22em;
   text-transform: uppercase;
   white-space: nowrap;
   width: max-content;
@@ -1099,7 +1089,6 @@ button.squad-row:focus-visible .squad-name {
   opacity: 0;
   translate: -50% 0;
   isolation: isolate;
-  overflow: hidden;
   -webkit-tap-highlight-color: transparent;
 }
 .enter-gate[hidden] {
@@ -1109,84 +1098,83 @@ button.squad-row:focus-visible .squad-name {
   position: absolute;
   inset: 0;
   z-index: -1;
+  border-radius: inherit;
   background: var(--astra-accent);
-  clip-path: inset(0 100% 0 0);
+  clip-path: inset(0 100% 0 0 round 999px);
   transition: clip-path var(--astra-dur-base) var(--astra-ease-out);
 }
 .enter-gate-text {
   display: inline-block; /* not flex: the split words keep the space between them */
-  align-self: center;
-  padding: 0 1.4rem 0 calc(1.6rem + 0.3em); /* the extra 0.3em balances the trailing letter-spacing */
-  transition: color var(--astra-dur-fast) var(--astra-ease-out);
+  padding-left: calc(1.8rem + 0.22em); /* the extra 0.22em balances the trailing letter-spacing */
 }
 .enter-gate-word + .enter-gate-word {
-  margin-left: 0.5em; /* the split drops the space's width between ENTER and ASTRA */
+  margin-left: 0.45em; /* the split drops the space's width between ENTER and ASTRA */
 }
 .enter-gate-arrow {
   display: inline-grid;
-  width: 54px;
+  width: 48px;
+  height: 48px;
   place-items: center;
-  border-left: 1px solid color-mix(in srgb, var(--astra-white) 18%, transparent);
+  border-radius: 50%;
+  background: var(--astra-black);
+  color: var(--astra-white);
   font-family: var(--astra-font-body);
+  font-size: 1.15rem;
   letter-spacing: 0;
-  transition:
-    transform var(--astra-dur-base) var(--astra-ease-out),
-    color var(--astra-dur-fast) var(--astra-ease-out);
+  transition: transform var(--astra-dur-base) var(--astra-ease-out);
 }
-/* The light along the bottom edge while it waits (its own layer: transform + opacity only). */
+/* The waiting pulse: a ring the pill's shape, growing and fading out (its own layer). */
 .enter-gate::after {
   position: absolute;
-  bottom: 0;
-  left: 0;
-  width: 45%;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, var(--astra-accent), transparent);
+  inset: 0;
+  z-index: -2;
+  border: 1px solid var(--astra-accent);
+  border-radius: inherit;
   content: "";
   opacity: 0;
   pointer-events: none;
-  transform: translateX(-100%);
-  animation: astra-enter-scan 2.8s var(--astra-ease-inOut) 1s infinite;
+  animation: astra-enter-pulse 2.4s var(--astra-ease-out) 0.8s infinite;
 }
-@keyframes astra-enter-scan {
+@keyframes astra-enter-pulse {
   0% {
-    opacity: 0;
-    transform: translateX(-100%);
+    opacity: 0.8;
+    transform: scale(1);
   }
-  15%,
-  70% {
-    opacity: 1;
-  }
-  85%,
   100% {
     opacity: 0;
-    transform: translateX(222%);
+    transform: scale(1.18, 1.45);
   }
 }
 @media (hover: hover) {
   .enter-gate:hover .enter-gate-fill {
-    clip-path: inset(0 0 0 0);
-  }
-  .enter-gate:hover .enter-gate-text,
-  .enter-gate:hover .enter-gate-arrow {
-    color: var(--astra-black);
+    clip-path: inset(0 0 0 0 round 999px);
   }
   .enter-gate:hover .enter-gate-arrow {
-    transform: translateX(5px);
+    transform: translateX(4px);
   }
+}
+.enter-gate:focus {
+  outline: none;
 }
 .enter-gate:focus-visible {
-  outline: 2px solid var(--astra-accent);
-  outline-offset: 4px;
+  outline: 2px solid var(--astra-white);
+  outline-offset: 5px;
 }
 .enter-gate[data-pressed] .enter-gate-fill {
-  clip-path: inset(0 0 0 0);
-}
-.enter-gate[data-pressed] .enter-gate-text,
-.enter-gate[data-pressed] .enter-gate-arrow {
-  color: var(--astra-black);
+  clip-path: inset(0 0 0 0 round 999px);
 }
 .enter-gate[data-pressed]::after {
   animation: none;
+}
+@media (max-width: 480px) {
+  .enter-gate {
+    min-height: 54px;
+    font-size: 1rem;
+  }
+  .enter-gate-arrow {
+    width: 42px;
+    height: 42px;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .enter-gate::after {
@@ -1825,7 +1813,7 @@ button.squad-row:focus-visible .squad-name {
   flex-wrap: wrap;
   gap: 0.5rem;
 }
-/* Chips (redesigned 2026-12-08): glass pills, a category-colour dot, the count in a small round
+/* Chips (redesigned 2026-12-08): glass pills (no dot), the count in a small round
    badge. The chosen one is solid paper with ink. Phones: one row that scrolls sideways (snap),
    faded at the right edge, so the list starts higher (no three-row wrap). */
 .programs-chip {
@@ -1854,13 +1842,6 @@ button.squad-row:focus-visible .squad-name {
     color var(--astra-dur-fast) var(--astra-ease-out),
     transform var(--astra-dur-fast) var(--astra-ease-out);
 }
-.programs-chip-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--squad, var(--astra-accent));
-  transition: transform var(--astra-dur-fast) var(--astra-ease-out);
-}
 .programs-chip-n {
   display: inline-grid;
   min-width: 1.7rem;
@@ -1878,9 +1859,6 @@ button.squad-row:focus-visible .squad-name {
   .programs-chip:hover {
     border-color: color-mix(in srgb, var(--squad, var(--astra-accent)) 80%, transparent);
     background: color-mix(in srgb, var(--squad, var(--astra-accent)) 12%, transparent);
-  }
-  .programs-chip:hover .programs-chip-dot {
-    transform: scale(1.4);
   }
 }
 .programs-chip:active {
@@ -2023,7 +2001,7 @@ button.squad-row:focus-visible .squad-name {
   container-type: size;
   display: block;
   flex: none;
-  height: 38svh;
+  height: 48svh; /* phones: the card at a readable size (was 38svh) */
   margin: 0 calc(-1 * var(--astra-space-gutter));
 }
 :root[data-world="live"] .mindex-window {
@@ -2052,7 +2030,7 @@ button.squad-row:focus-visible .squad-name {
   padding-bottom: var(--astra-space-sm);
 }
 :root[data-world="live"] .mindex--all .mindex-stage {
-  height: 30svh;
+  height: 42svh; /* was 30svh */
 }
 /* Until the star-iris has faded to black the deck shows nothing (the flash plays behind it). */
 :root[data-world="live"] .mindex[data-ready="false"] .mindex-window {

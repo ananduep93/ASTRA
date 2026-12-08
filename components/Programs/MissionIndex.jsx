@@ -413,8 +413,11 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs", va
         }
 
         // Where the scroll is in rows (float), and the list's position: continuous, transform only.
-        const t = clamp((y - M.trackTop) / M.rowPx, 0, S - 1);
-        const i = Math.max(0, Math.min(S - 2, Math.floor(t)));
+        const raw = clamp((y - M.trackTop) / M.rowPx, 0, S - 1);
+        const i = Math.max(0, Math.min(S - 2, Math.floor(raw)));
+        // The small break (MI.dwell): the list rests on each row for part of the way, then glides on.
+        const u = clamp((raw - i - MI.dwell / 2) / (1 - MI.dwell), 0, 1);
+        const t = i + u * u * (3 - 2 * u);
         const c = S > 1 ? M.centres[i] + (M.centres[i + 1] - M.centres[i]) * (t - i) : M.centres[0];
         const ty = Math.round((M.focus - c) * 10) / 10;
         if (ty !== lastTy) {

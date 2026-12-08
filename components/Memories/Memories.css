@@ -84,6 +84,13 @@
   border-radius: 14px;
   background: var(--astra-panel);
 }
+/* Without the decay effect (touch, reduced motion, no WebGL2): the same torn-paper outline as a
+   static mask (public/reels/torn-mask.svg), so phones read like the desktop reels at no GPU cost. */
+.reel:not([data-decay="on"]) .reel-video {
+  border-radius: 0;
+  -webkit-mask: url("/reels/torn-mask.svg") center / 100% 100% no-repeat;
+  mask: url("/reels/torn-mask.svg") center / 100% 100% no-repeat;
+}
 /* With the decay effect the canvas draws the video; the video element stays as its source. */
 .reel[data-decay="on"] .reel-video {
   opacity: 0;
@@ -172,9 +179,16 @@
     overscroll-behavior-x: contain;
     pointer-events: auto;
   }
+  .memories-reels {
+    align-items: flex-start;
+  }
   .reel {
     width: min(70vw, 17rem);
     scroll-snap-align: start; /* the row opens on the first reel (center snapped it off screen) */
+  }
+  /* The desktop rhythm: every second reel sits a little lower. */
+  .reel:nth-child(even) {
+    margin-top: 2.5rem;
   }
 }
 

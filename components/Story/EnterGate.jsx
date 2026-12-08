@@ -7,9 +7,9 @@
  * emblem's dots stream into ASTRA 2027; the logo then arrives in the HUD (Transmission.jsx) and
  * scrolling unlocks (IntroPoster.jsx).
  *
- * Text: the letters rise out of a mask one after another (SplitText chars). Hover: an emerald fill
- * wipes in from the left (clip-path) and the arrow nudges. A soft ring breathes around it while it
- * waits (CSS, transform + opacity). Reduced motion never gets here (no gated intro then).
+ * Text: the letters rise out of a mask one after another (SplitText chars). A white pill with a
+ * round arrow badge; hover: the accent fill wipes in from the left (clip-path) and the arrow nudges.
+ * A soft ring pulses out from it while it waits (CSS, transform + opacity). Reduced motion never gets here (no gated intro then).
  * Live story only; a real <button>, focused when it appears (it is the only thing to do).
  */
 import { useEffect, useRef } from "react";
@@ -38,7 +38,8 @@ export default function EnterGate() {
         .timeline()
         .fromTo(el, { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: G.rise, ease: ease.expo })
         .to(split.chars, { yPercent: 0, duration: G.rise, ease: ease.expo, stagger: 0.03 }, 0.08);
-      el.focus({ preventScroll: true });
+      // Focused (it is the only thing to do) without the keyboard ring: the ring is for keyboard users.
+      el.focus({ preventScroll: true, focusVisible: false });
     };
     const go = () => {
       if (state === "gone") return;

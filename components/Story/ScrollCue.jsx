@@ -13,6 +13,7 @@ import gsap from "gsap";
 import { scrollCueCopy } from "@/data/site";
 import { scrollCue as C, ease } from "@/lib/motion";
 import { introStatus } from "@/lib/intro";
+import { overlayUi } from "@/lib/missionIndex";
 
 export default function ScrollCue() {
   const root = useRef(null);
@@ -20,8 +21,14 @@ export default function ScrollCue() {
   useEffect(() => {
     const el = root.current;
     let shown = false;
+    let covered = false;
     const stop = () => gsap.ticker.remove(tick);
     function tick() {
+      // The cards view is on top: the cue belongs to the home page, so it hides under it.
+      if (covered !== overlayUi.open) {
+        covered = overlayUi.open;
+        el.style.visibility = covered ? "hidden" : "";
+      }
       if (!shown) {
         if (!introStatus.lock) return; // still locked (or this load never locked)
         if (window.scrollY > C.goneAfter) return stop(); // already moving: no cue needed

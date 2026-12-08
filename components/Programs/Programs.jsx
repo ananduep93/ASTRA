@@ -314,11 +314,13 @@ export default function Programs() {
 
       el.dataset.ready = "true";
       let wasOpen = false;
+      let openedAt = 0;
       const tick = () => {
         // Closed: everything goes back to hidden, so the next open reveals again.
         if (!overlayUi.open) {
           if (wasOpen) {
             wasOpen = false;
+            openedAt = 0;
             headR.snap(false);
             rows.forEach(({ r }) => r.snap(false));
           }
@@ -337,6 +339,9 @@ export default function Programs() {
         }
         const vh = window.innerHeight;
         headR.set(true);
+        // Safety: the headline is never left part-way (a re-split or a dropped tween mid-reveal).
+        if (!openedAt) openedAt = performance.now();
+        if (headTl && headTl.progress() < 1 && performance.now() - openedAt > (headTl.duration() + 0.8) * 1000) headR.snap(true);
         rows.forEach(({ row, r }) => r.set(row.getBoundingClientRect().top < vh * PGM.revealAt));
       };
       gsap.ticker.add(tick);

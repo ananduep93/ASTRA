@@ -109,7 +109,6 @@ export default function ProgramsPage() {
               style={c ? { "--squad": catVar(c) } : undefined}
               onClick={() => !on && choose(c)}
             >
-              <span className="programs-chip-dot" aria-hidden="true" />
               <span className="programs-chip-label">{c ?? COPY.all}</span>
               <span className="programs-chip-n" aria-hidden="true">
                 {(c ? programsBySquad(c) : ORDERED).length}

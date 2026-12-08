@@ -49,9 +49,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { menu as copy } from "@/data/story";
-import { site, menuCopy, filled, registrationLive } from "@/data/site";
-import { SQUADS, programsBySquad } from "@/data/programs";
-import { catSlug, catVar } from "@/lib/category";
+import { menuCopy } from "@/data/site";
+import { catSlug } from "@/lib/category";
 import { ease, menuMotion as M, tripDuration } from "@/lib/motion";
 import { scrollState, getLenis, startTrip } from "@/lib/scrollStore";
 import { storyStatus } from "@/lib/storyStatus";
@@ -80,12 +79,6 @@ const ITEMS = [
   { id: "programs", label: copy.programs, href: CARDS_HASH, cards: true },
 ];
 
-/** The category index: each row opens /programs filtered to that category. */
-const SQUAD_ROWS = SQUADS.map((squad, i) => {
-  const list = programsBySquad(squad);
-  return { squad, num: pad(i + 1), count: list.length };
-});
-const SOCIALS = filled(site.socials);
 
 /**
  * Where the page goes: rotate about its bottom-left corner, scale, then offset (px) so its
@@ -490,11 +483,6 @@ export default function Menu() {
     request(false);
   };
 
-  const chooseSquad = (id) => {
-    pending.current = { squad: id };
-    request(false);
-  };
-
   return (
     <>
       <div ref={pill} className="nav-register" data-tone="dark">
@@ -545,51 +533,6 @@ export default function Menu() {
               ))}
             </ol>
           </nav>
-
-          <div className="menu-squads menu-detail">
-            <p className="menu-kicker">{menuCopy.squads}</p>
-            <ul className="squad-index">
-              {SQUAD_ROWS.map(({ squad, num, count }) => (
-                <li key={squad}>
-                  <button
-                    type="button"
-                    className="squad-row"
-                    style={{ "--squad": catVar(squad) }}
-                    aria-label={menuCopy.squadJump(squad)}
-                    tabIndex={open ? 0 : -1}
-                    onClick={() => chooseSquad(squad)}
-                  >
-                    <span className="squad-num" aria-hidden="true">
-                      {num}
-                    </span>
-                    <span className="squad-name">{squad}</span>
-                    <span className="squad-count">{menuCopy.count(count)}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div className="menu-foot menu-detail">
-            <p>{site.college}</p>
-            {!registrationLive() && (
-              <p className="menu-status">
-                <span className="menu-status-dot" aria-hidden="true" />
-                {site.status}
-              </p>
-            )}
-            {SOCIALS.length > 0 && (
-              <ul className="menu-socials">
-                {SOCIALS.map((s) => (
-                  <li key={s.label}>
-                    <a href={s.href} target="_blank" rel="noopener noreferrer" tabIndex={open ? 0 : -1}>
-                      {s.label}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
         </div>
       </div>
     </>

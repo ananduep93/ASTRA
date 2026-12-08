@@ -39,7 +39,7 @@ import {
 import { finale as FIN } from "@/lib/motion";
 import { storyStatus } from "@/lib/storyStatus";
 import { detailState, detailUi } from "@/lib/detail";
-import { indexState } from "@/lib/missionIndex";
+import { indexState, overlayUi } from "@/lib/missionIndex";
 import { perfStats } from "@/lib/perf";
 import { menuUi, footerUi } from "@/lib/siteUi";
 import { routeState } from "@/lib/route";
@@ -69,6 +69,9 @@ function TickerDriver() {
       if (menuUi.paused) return; // the menu is open: the page (and its last frame) is tilted away
       if (footerUi.top <= 0) return; // the opaque footer covers the whole screen: nothing of the scene shows
       if (routeState.page === "register") return; // the registration page covers the whole screen
+      // The cards view covers the whole screen (opaque): no frames behind it, so its own scroll stays
+      // smooth. A detail opened from a card prints in the scene, so it keeps running then.
+      if (overlayUi.open && !detailUi.open && !detailState.open) return;
       advance(time);
     };
     gsap.ticker.add(tick);
