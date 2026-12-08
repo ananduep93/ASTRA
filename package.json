@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "next dev",
     "check:shapes": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-shapes.mjs",
-    "prebuild": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-shapes.mjs",
+    "prebuild": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-shapes.mjs && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-programs.mjs",
+    "test:programs": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-programs.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
