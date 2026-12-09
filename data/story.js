@@ -71,7 +71,7 @@ export const detailCopy = {
   close: "Close mission file",
   prev: "Previous mission",
   next: "Next mission",
-  swipeHint: "Swipe or use the arrows for the next mission", // EDITABLE
+  swipeHint: "Swipe for the next mission", // EDITABLE
 };
 
 /* Menu labels. */
