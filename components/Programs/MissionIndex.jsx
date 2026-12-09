@@ -298,8 +298,11 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs", va
         let line = 0;
         let top = null;
         return chars.map((c) => {
-          if (c.offsetTop !== top) {
-            top = c.offsetTop;
+          // The screen position, not offsetTop: SplitText's words are position: relative, so a char's
+          // offsetTop is 0 on every line and the second line kept the first line's spacing (indent).
+          const y = Math.round(c.getBoundingClientRect().top);
+          if (top === null || Math.abs(y - top) > 4) {
+            top = y;
             line = 0;
           } else line += 1;
           return line * T.spread;
@@ -371,10 +374,26 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs", va
       // The lanyard card (poster rows): shown with the active poster row while the index is on.
       let lanEl = null;
       let lanId = null;
+      let lanEar = null; // the card's listener the last request went to
+      // It counts from the moment its slot exists (the card itself is built in idle time and shows
+      // the last request once ready), so a poster never forms from dots first; only a failed build
+      // (no WebGL) hands the poster back to the dots.
       const setLan = (id) => {
-        if (!lanEl?.isConnected) lanEl = el.querySelector(".mindex-lanyard[data-ready]");
-        indexState.lanyard = !!lanEl;
-        if (!lanEl || id === lanId) return;
+        if (!lanEl?.isConnected) {
+          // A new card element (it mounts once the world is live): it has heard nothing yet.
+          lanEl = el.querySelector(".mindex-lanyard");
+          lanId = null;
+        }
+        indexState.lanyard = !!lanEl && lanEl.dataset.failed !== "true";
+        // Not listening yet (its effect runs after the first paint): ask again on a later tick. A new
+        // listener (the card was rebuilt: a remount, dev double effects) has heard nothing: send again.
+        const ear = lanEl?.dataset.listening;
+        if (!indexState.lanyard || !ear) return;
+        if (ear !== lanEar) {
+          lanEar = ear;
+          lanId = undefined;
+        }
+        if (id === lanId) return;
         lanId = id;
         const prog = id ? programsShown.find((p) => p.id === id) : null;
         lanEl.dispatchEvent(new CustomEvent(LANYARD_EVENT, { detail: { url: prog?.poster ?? null, shown: !!id } }));
@@ -442,7 +461,8 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs", va
         const raw = clamp((y - M.trackTop) / M.rowPx, 0, S - 1);
         const i = Math.max(0, Math.min(S - 2, Math.floor(raw)));
         // The small break (MI.dwell): the list rests on each row for part of the way, then glides on.
-        const u = clamp((raw - i - MI.dwell / 2) / (1 - MI.dwell), 0, 1);
+        const dwell = coarse.matches ? MI.touch.dwell : MI.dwell;
+        const u = clamp((raw - i - dwell / 2) / (1 - dwell), 0, 1);
         const t = i + u * u * (3 - 2 * u);
         const c = S > 1 ? M.centres[i] + (M.centres[i + 1] - M.centres[i]) * (t - i) : M.centres[0];
         const ty = Math.round((M.focus - c) * 10) / 10;
@@ -518,11 +538,12 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs", va
         const goal = rowY(target);
         if (
           active && lenis && !lenis.isStopped && !lenis.isLocked && !touching &&
-          time - lastMove > MI.snapIdle && time > snapUntil &&
+          time - lastMove > (coarse.matches ? MI.touch.snapIdle : MI.snapIdle) && time > snapUntil &&
           y > M.trackTop - 2 && y < rowY(S - 1) + 2 && Math.abs(y - goal) > 1.5
         ) {
-          snapUntil = time + MI.snap + 0.1;
-          lenis.scrollTo(goal, { duration: MI.snap, easing: snapEase });
+          const snapFor = coarse.matches ? MI.touch.snap : MI.snap;
+          snapUntil = time + snapFor + 0.1;
+          lenis.scrollTo(goal, { duration: snapFor, easing: snapEase });
         }
       };
       gsap.ticker.add(tick);
@@ -557,7 +578,7 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs", va
       ref={root}
       className={home ? "mindex" : "mindex mindex--all"}
       aria-labelledby="mindex-title"
-      style={{ "--mi-dim": MI.dim, "--mi-travel": `${(S - 1) * MI.rowVh}svh`, "--mi-tail": `${MI.tailSvh}svh` }}
+      style={{ "--mi-dim": MI.dim, "--mi-travel": `${(S - 1) * MI.rowVh}svh`, "--mi-travel-touch": `${(S - 1) * MI.touch.rowVh}svh`, "--mi-tail": `${MI.tailSvh}svh` }}
     >
       {home && (
       <header className="mindex-head">

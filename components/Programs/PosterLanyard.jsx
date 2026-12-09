@@ -6,14 +6,15 @@
  * poster card, our palette (lib/theme.js), an "ASTRA 2027" strap, settings from lib/motion.js
  * (detail.lanyard). The foil finishes, orientations and intro drop of the original are left out.
  *
- * How it fits the index (components/World/ProgramField.jsx):
- *  - The dots form the program's poster at a fixed box (88% of the stage's shorter side, 3:4,
- *    centred). The card rests on exactly that box, so the dots' print sweep (clip-path, top to
- *    bottom, written by ProgramField's syncPoster) reveals the hanging card in their place.
- *  - syncPoster sends `astra:lanyard` events to this element: { url } swaps the poster (the card
- *    is reset to rest on the box first) and { shown } wakes / sleeps the render loop.
- *  - Mouse: drag, stretch and throw the card, click to flip it. Touch: no interaction (a finger
- *    on the card still scrolls the page). The loop only runs while the card is shown and on screen.
+ * How it fits the index (components/Programs/MissionIndex.jsx):
+ *  - A poster program shows ONLY this card (the dots do not form the poster first): the index
+ *    sends `astra:lanyard` events to this element, { url, shown }; the card is painted, then
+ *    drops in from the side on its strap and swings to rest on the poster box (88% of the
+ *    stage's shorter side, 3:4, centred).
+ *  - The renderer is built in idle time after the page shows and its GPU context is given back
+ *    when the page goes (phones allow only a few contexts at once).
+ *  - Mouse and touch: drag, stretch and throw the card, click / tap to flip it (an up / down swipe
+ *    on a phone still scrolls the page). The loop only runs while the card is shown and on screen.
  */
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
@@ -530,17 +531,17 @@ function physicsFor() {
   };
 }
 
-export default function PosterLanyard({ urls = [], className = "" }) {
-  const root = useRef(null);
-
-  useEffect(() => {
-    const container = root.current;
-    if (!container) return undefined;
+/**
+ * Build the card's renderer, scene and simulation inside `container`. Returns { show, dispose },
+ * or null without WebGL. Called once the page has settled (see the component below), so the
+ * shader compiles and texture uploads never land in the middle of a page change.
+ */
+function mountLanyard(container, urls) {
     let renderer;
     try {
       renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
     } catch {
-      return undefined; // no WebGL: the flat poster images stay (CSS)
+      return null; // no WebGL: the flat poster images stay (CSS)
     }
     container.dataset.ready = "true";
     const fine = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
@@ -649,14 +650,16 @@ export default function PosterLanyard({ urls = [], className = "" }) {
      *  STAGE's shorter side, centred in the stage); the canvas may reach above the stage (up px). */
     const frameView = () => {
       const aspect = view.width / view.height;
-      const cardPx = BOX_SHARE * Math.min(stage.w, stage.h);
+      // Phones on /programs (no room above the stage): a smaller card hung lower, so its strap shows.
+      const cardPx = BOX_SHARE * Math.min(stage.w, stage.h) * (stage.short ? L.short.scale : 1);
       const viewHeight = (CARD_H * view.height) / cardPx;
       camera.aspect = aspect;
       camera.position.set(0, 0, viewHeight / 2 / Math.tan((FOV * Math.PI) / 360));
       camera.lookAt(0, 0, 0);
       camera.updateProjectionMatrix();
       camera.updateMatrixWorld();
-      const centreY = viewHeight / 2 - ((stage.up + stage.h / 2) / view.height) * viewHeight;
+      const drop = stage.short ? stage.h * L.short.drop : 0;
+      const centreY = viewHeight / 2 - ((stage.up + stage.h / 2 + drop) / view.height) * viewHeight;
       const cardTop = centreY + CARD_H / 2; // the card's top edge at rest (world y)
       const hangTop = cardTop + (LAYOUT.hangY - CARD_H / 2);
       const anchorY = viewHeight / 2 + 0.2;
@@ -783,8 +786,8 @@ export default function PosterLanyard({ urls = [], className = "" }) {
 
     // { url, shown }: show a poster (painted first, then the card drops in and swings into place)
     // or hide (the loop sleeps; CSS fades the canvas out via data-on).
-    const onLanyard = (e) => {
-      const d = e.detail || {};
+    const onLanyard = (detail) => {
+      const d = detail || {};
       const mine = ++showToken;
       if (!d.shown) {
         shown = false;
@@ -800,9 +803,10 @@ export default function PosterLanyard({ urls = [], className = "" }) {
         start();
       });
     };
-    container.addEventListener(LANYARD_EVENT, onLanyard);
 
-    // Mouse only: grab, drag, throw; a short click flips the card.
+    // Mouse and touch: grab, drag, throw; a short click / tap flips the card. On touch the canvas
+    // keeps touch-action: pan-y, so an up / down swipe still scrolls the page (the browser then
+    // cancels the pointer and the card is let go, no flip); a sideways drag swings the card.
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
     const toPointer = (event) => {
@@ -829,7 +833,7 @@ export default function PosterLanyard({ urls = [], className = "" }) {
       b.angular.addScaledVector(up, FLIP_SPIN * dir);
     };
     const onPointerDown = (event) => {
-      if (event.pointerType !== "mouse" || event.button > 0 || !shown) return;
+      if (event.button > 0 || !shown) return;
       toPointer(event);
       const hit = pickCard();
       if (!hit) return;
@@ -843,10 +847,11 @@ export default function PosterLanyard({ urls = [], className = "" }) {
       press = { x: event.clientX, y: event.clientY, time: performance.now(), point: hit.point.clone() };
       canvas.setPointerCapture?.(event.pointerId);
       setCursor("grabbing");
-      event.preventDefault();
+      if (event.pointerType === "mouse") event.preventDefault();
     };
     const onPointerMove = (event) => {
-      if (event.pointerType !== "mouse" || !shown) return;
+      if (!shown) return;
+      if (event.pointerType !== "mouse" && !sim.grab) return; // touch: no hover
       toPointer(event);
       if (sim.grab) {
         if (press && Math.hypot(event.clientX - press.x, event.clientY - press.y) > 6) press = null;
@@ -864,24 +869,23 @@ export default function PosterLanyard({ urls = [], className = "" }) {
       canvas.releasePointerCapture?.(event.pointerId);
       setCursor(hovering ? "grab" : "");
     };
-    if (fine) {
-      canvas.addEventListener("pointerdown", onPointerDown);
-      canvas.addEventListener("pointermove", onPointerMove);
-      canvas.addEventListener("pointerup", onPointerUp);
-      canvas.addEventListener("pointercancel", onPointerUp);
-      canvas.addEventListener("lostpointercapture", onPointerUp);
-    }
+    canvas.addEventListener("pointerdown", onPointerDown);
+    canvas.addEventListener("pointermove", onPointerMove);
+    canvas.addEventListener("pointerup", onPointerUp);
+    canvas.addEventListener("pointercancel", onPointerUp);
+    canvas.addEventListener("lostpointercapture", onPointerUp);
 
     // The stage (the dots' box is measured on it) and how far the canvas reaches above it: up to
     // the top of the stuck deck, so the strap hangs from the top of the screen. /programs on
     // phones has the title and chips there: the canvas stays inside the stage.
-    const stage = { w: 1, h: 1, up: 0 };
+    const stage = { w: 1, h: 1, up: 0, short: false };
     const measureStage = () => {
       const el = container.parentElement;
       const deck = el?.closest(".mindex-deck");
       stage.w = Math.max(1, el?.clientWidth ?? 1);
       stage.h = Math.max(1, el?.clientHeight ?? 1);
       const narrowAll = !!el?.closest(".mindex--all") && window.innerWidth < 900;
+      stage.short = narrowAll;
       const up = deck && !narrowAll ? Math.max(0, Math.round(el.getBoundingClientRect().top - deck.getBoundingClientRect().top)) : 0;
       if (up !== stage.up) {
         stage.up = up;
@@ -913,13 +917,12 @@ export default function PosterLanyard({ urls = [], className = "" }) {
     const idle = window.requestIdleCallback ?? ((f) => setTimeout(f, 200));
     idle(() => urls.forEach((u) => loadImage(u)));
 
-    return () => {
+    const dispose = () => {
       alive = false;
       cancelAnimationFrame(raf);
       ro.disconnect();
       io.disconnect();
       document.removeEventListener("visibilitychange", onVisibility);
-      container.removeEventListener(LANYARD_EVENT, onLanyard);
       canvas.removeEventListener("pointerdown", onPointerDown);
       canvas.removeEventListener("pointermove", onPointerMove);
       canvas.removeEventListener("pointerup", onPointerUp);
@@ -930,8 +933,57 @@ export default function PosterLanyard({ urls = [], className = "" }) {
       [faceTexture, strapTexture, grain, weave].forEach((tx) => tx.dispose());
       environment.dispose();
       renderer.dispose();
+      // Give the GPU context back now: phones allow only a few at once, and when the limit is hit
+      // the browser drops the OLDEST one, which is the page's main dot canvas (blank background).
+      renderer.forceContextLoss();
       delete container.dataset.ready;
+      delete container.dataset.on;
       canvas.remove();
+    };
+    return { show: onLanyard, dispose };
+}
+
+let listeners = 0; // each listener gets its own id (MissionIndex resends to a new one)
+
+export default function PosterLanyard({ urls = [], className = "" }) {
+  const root = useRef(null);
+
+  useEffect(() => {
+    const container = root.current;
+    if (!container) return undefined;
+    // The index asks for a poster at once (the event below); the card itself is built a moment
+    // later, in idle time, so building it never stalls a page change or the first scroll. The last
+    // request waits for it.
+    let api = null;
+    let pending = null;
+    let gone = false;
+    const onLanyard = (e) => {
+      if (api) api.show(e.detail);
+      else pending = e.detail;
+    };
+    container.addEventListener(LANYARD_EVENT, onLanyard);
+    container.dataset.listening = String(++listeners); // the index sends its first request only from now on
+    const build = () => {
+      if (gone || api) return;
+      api = mountLanyard(container, urls);
+      if (!api) {
+        container.dataset.failed = "true"; // the index falls back to the dots' poster
+        return;
+      }
+      if (pending) api.show(pending);
+      pending = null;
+    };
+    const idle = window.requestIdleCallback;
+    const handle = idle ? idle(build, { timeout: L.buildWithin * 1000 }) : setTimeout(build, 200);
+    return () => {
+      gone = true;
+      if (idle) window.cancelIdleCallback(handle);
+      else clearTimeout(handle);
+      container.removeEventListener(LANYARD_EVENT, onLanyard);
+      delete container.dataset.listening;
+      api?.dispose();
+      api = null;
+      delete container.dataset.failed;
     };
     // urls: read once at mount (warm-up only).
     // eslint-disable-next-line react-hooks/exhaustive-deps

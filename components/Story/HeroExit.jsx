@@ -12,12 +12,17 @@ import { useEffect } from "react";
 import gsap from "gsap";
 import { exitState, startGate, stepExit, seekExit, playOut, playIn, snapHero, snapIndex } from "@/lib/heroExit";
 import { prefersReducedMotion } from "@/lib/motion";
+import { programs } from "@/data/programs";
+
+// The first mission has a poster: it shows as the hanging card only (components/Programs/
+// PosterLanyard.jsx), so the hero's dots do not fly into a dot poster; they ride the sheet away.
+const FIRST_IS_POSTER = !!programs.find((p) => p.id === exitState.firstId)?.poster;
 
 const modeNow = () => {
   if (prefersReducedMotion()) return "fade";
   const q = new URLSearchParams(window.location.search).get("transition");
   const live = document.documentElement.dataset.world === "live";
-  return { mode: q === "tilt" || !live ? "tilt" : "flow", live };
+  return { mode: q === "tilt" || !live || FIRST_IS_POSTER ? "tilt" : "flow", live };
 };
 
 export default function HeroExit() {

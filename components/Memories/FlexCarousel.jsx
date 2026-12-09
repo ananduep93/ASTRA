@@ -17,13 +17,19 @@ import { memories as MEM, REDUCED_MOTION_QUERY } from '@/lib/motion';
 
 import './FlexCarousel.css';
 
-/** True where the carousel can draw (WebGL2). Call in the browser only. */
+/** True where the carousel can draw (WebGL2). Call in the browser only. Tested once per page load,
+ *  and the test context is given back at once (phones allow only a few GPU contexts). */
+let webgl2Ok = null;
 export function carouselAvailable() {
+  if (webgl2Ok !== null) return webgl2Ok;
   try {
-    return !!document.createElement('canvas').getContext('webgl2');
+    const gl = document.createElement('canvas').getContext('webgl2');
+    webgl2Ok = !!gl;
+    gl?.getExtension('WEBGL_lose_context')?.loseContext();
   } catch {
-    return false;
+    webgl2Ok = false;
   }
+  return webgl2Ok;
 }
 
 const hexToRgb = hex => {
@@ -451,6 +457,7 @@ const FlexCarousel = ({
     const introState = { kind: 'none', t: 0, running: false, done: false, readyAt: 0 };
     const focus = { index: -1, pending: -1, t: 0, v: 0, target: 0 };
     let instances = [];
+    const uploads = []; // posters decoded and waiting for their GPU upload (one per frame)
 
     const loadSlot = (item, index) => {
       const texture = new Texture(gl, {
@@ -474,7 +481,9 @@ const FlexCarousel = ({
       const image = new Image();
       image.crossOrigin = 'anonymous';
       image.decoding = 'async';
-      image.onload = () => {
+      // Decoded off the main thread first, then uploaded one poster per frame (uploads queue), so
+      // the posters arriving together never stall a frame on a phone.
+      const upload = () => {
         if (!alive || !slots.includes(slot)) return;
         texture.image = image;
         texture.update();
@@ -502,6 +511,16 @@ const FlexCarousel = ({
         slot.loaded = true;
         dirty = true;
         start();
+      };
+      image.onload = () => {
+        if (!alive || !slots.includes(slot)) return;
+        const queue = () => {
+          if (!alive || !slots.includes(slot)) return;
+          uploads.push(upload);
+          start();
+        };
+        if (image.decode) image.decode().then(queue, queue);
+        else queue();
       };
       image.onerror = () => {
         if (!alive) return;
@@ -706,6 +725,7 @@ const FlexCarousel = ({
         applyResize();
       }
       if (!alive) return;
+      if (uploads.length) uploads.shift()(); // the rest on the next frames (see the end of frame)
       const s = settingsRef.current;
       const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
       last = now;
@@ -980,7 +1000,7 @@ const FlexCarousel = ({
         else container.removeAttribute('data-hover');
       }
 
-      if (visible && (animating || waiting || dirty || pointer.down)) raf = requestAnimationFrame(frame);
+      if (visible && (animating || waiting || dirty || pointer.down || uploads.length)) raf = requestAnimationFrame(frame);
     };
 
     const start = () => {

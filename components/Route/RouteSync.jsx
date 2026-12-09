@@ -24,7 +24,7 @@ export default function RouteSync() {
 
   useEffect(() => {
     routeState.navigate = (href, { replace = false } = {}) => {
-      routeState.pushAt = performance.now();
+      routeState.lastNav = "push";
       if (replace) router.replace(href, { scroll: false });
       else router.push(href, { scroll: false });
     };
@@ -42,9 +42,9 @@ export default function RouteSync() {
     prev.current = page;
     routeState.page = page;
     if (was === null || was === page) return; // first render, or a move inside the same page
-    // Not asked for by navigate() (a link here, the menu): Back / Forward.
-    const pop = performance.now() - routeState.pushAt > 3000;
-    routeState.pushAt = -1e9;
+    // Back / Forward (lib/route.js listens for popstate); everything else starts at the top.
+    const pop = routeState.lastNav === "pop";
+    routeState.lastNav = "push";
     const y = pop ? (page === "home" ? routeState.homeY : page === "programs" ? routeState.programsY : 0) : 0;
     // To / from /register (a full-screen page with its own scroll): the cover transition, not the tilt.
     const reg = page === "register" || was === "register";

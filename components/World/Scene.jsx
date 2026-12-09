@@ -13,7 +13,7 @@
  * Loop: frameloop="never" and advanced from gsap.ticker, so Lenis, GSAP and
  * three.js share one requestAnimationFrame loop. Paused while the tab is hidden.
  */
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import gsap from "gsap";
@@ -321,6 +321,20 @@ function DebugStats({ tier, count }) {
 export default function Scene({ tier = "high", debug = false, perf = false }) {
   const cfg = TIERS[tier] ?? TIERS.mid;
   const wrap = useRef(null);
+  // The GPU context can be taken away (a phone dropping its oldest context when too many are
+  // open, a driver reset). three.js recovers if the browser hands it back; if it has not within
+  // a moment, the canvas is rebuilt (a new key), so the page never stays background-only.
+  const [gen, setGen] = useState(0);
+  const lostTimer = useRef(0);
+  useEffect(() => () => clearTimeout(lostTimer.current), []);
+  const watchContext = (gl) => {
+    const el = gl.domElement;
+    el.addEventListener("webglcontextlost", () => {
+      clearTimeout(lostTimer.current);
+      lostTimer.current = setTimeout(() => setGen((g) => g + 1), 1200);
+    });
+    el.addEventListener("webglcontextrestored", () => clearTimeout(lostTimer.current));
+  };
 
   return (
     <div
@@ -333,7 +347,9 @@ export default function Scene({ tier = "high", debug = false, perf = false }) {
       style={{ opacity: 0, transition: "opacity var(--astra-dur-fast) var(--astra-ease-out)" }}
     >
       <Canvas
-        onCreated={() => {
+        key={gen}
+        onCreated={({ gl }) => {
+          watchContext(gl);
           if (wrap.current) wrap.current.style.opacity = "1";
         }}
         frameloop="never"

@@ -273,6 +273,18 @@ export default function Memories() {
     });
   }, []);
 
+  // The carousel (its own GPU context, 15 posters to upload) is only built once the visitor gets
+  // near it, never as home mounts or comes back: that work used to land inside page changes.
+  const photos = useRef(null);
+  const [near, setNear] = useState(false);
+  useEffect(() => {
+    const el = photos.current;
+    if (!el || !flex) return undefined;
+    const io = new IntersectionObserver(([e]) => e.isIntersecting && setNear(true), { rootMargin: "120% 0px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [flex]);
+
   return (
     <section ref={section} className="memories" data-finale-end="" aria-labelledby="memories-title">
       <div className="memories-inner">
@@ -289,11 +301,11 @@ export default function Memories() {
         </div>
         {/* The 2026 mission posters, AFTER the reels (never over them): the bent carousel; without
             WebGL2 a swipeable row. */}
-        <div className="memories-photos">
+        <div ref={photos} className="memories-photos">
           <p className="memories-hint">{flex ? (mode === "hover" ? COPY.drag : COPY.swipe) : COPY.photos}</p>
           {flex ? (
             <div className="memories-carousel-box">
-              <FlexCarousel
+              {near && <FlexCarousel
                 items={memoryPosters}
                 preset="liquid"
                 intro="rise"
@@ -306,7 +318,7 @@ export default function Memories() {
                 focusOnClick
                 captions
                 ariaLabel={COPY.carousel}
-              />
+              />}
             </div>
           ) : (
             <ul className="memories-strip">

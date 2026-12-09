@@ -57,8 +57,9 @@
 }
 .memories-hint {
   margin: 0.6rem 0 0;
-  font: 0.875rem var(--astra-font-body);
-  color: color-mix(in srgb, var(--astra-white) 60%, transparent);
+  font: 600 0.9375rem var(--astra-font-body);
+  letter-spacing: 0.02em;
+  color: color-mix(in srgb, var(--astra-white) 82%, transparent); /* was 60%: too faint on the posters' glow */
 }
 .memories-reels {
   display: flex;

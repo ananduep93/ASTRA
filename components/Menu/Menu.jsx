@@ -182,10 +182,12 @@ function release() {
   menuUi.frozen = false;
 }
 
-/** After a jump while held: show the new place in the sheet too. */
+/** After a jump or a page change while held: show the new place (and the new page's height) in the sheet too. */
 function syncSheet() {
-  const { scroller } = parts();
-  if (scroller && document.documentElement.classList.contains("menu-engaged")) scroller.scrollTop = window.scrollY;
+  const { wrapper, scroller, spacer } = parts();
+  if (!scroller || !document.documentElement.classList.contains("menu-engaged")) return;
+  if (wrapper && spacer) spacer.style.height = `${wrapper.offsetHeight}px`;
+  scroller.scrollTop = window.scrollY;
 }
 
 /** Scroll lock: html overflow + Lenis (the cards view keeps the page locked under it). */
@@ -240,6 +242,9 @@ export default function Menu() {
   useEffect(() => {
     let timer = 0;
     const onRoute = (e) => {
+      // RouteSync has just put the new page at its y: the held sheet must show that too, not the
+      // old page's y (from /programs that landed home on its footer for a moment).
+      syncSheet();
       if (e.detail?.page !== "home" || !routeState.after) return;
       const item = ITEMS.find((it) => it.id === routeState.after);
       routeState.after = null;

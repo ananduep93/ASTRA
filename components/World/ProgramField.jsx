@@ -1063,9 +1063,11 @@ export default function ProgramField({ count, detailCount = count }) {
         : I.handFrom && now - I.handAt < 0.5
           ? I.handId
           : null;
-    // A poster program with the lanyard card running (components/Programs/PosterLanyard.jsx): the card
-    // drops in on its own; the dots step aside (fade) instead of forming the poster.
-    const want = !handing && indexState.lanyard && POSTER_IDS.has(wantRaw) ? null : wantRaw;
+    // A poster program with the lanyard card (components/Programs/PosterLanyard.jsx): the card drops
+    // in on its own; the dots step aside (fade) instead of forming the poster, the hero's hand-off
+    // included (the first mission is a poster: the hero's dots ride its sheet away instead).
+    const cardOnly = indexState.lanyard && POSTER_IDS.has(wantRaw);
+    const want = cardOnly ? null : wantRaw;
     const fin = finaleAt(toVh(scrollState.smooth));
     // Into the finale, the index shape does not fade: the finale takes its dots over as they are.
     if (want || (I.alpha > 0 && !fin)) {
@@ -1158,7 +1160,7 @@ export default function ProgramField({ count, detailCount = count }) {
       I.t = now;
       I.alpha += ((want ? 1 : 0) - I.alpha) * (1 - Math.exp(-MI.fadeIn * dt));
       if (want && I.alpha > 0.995) I.alpha = 1;
-      if (handing) I.alpha = exitState.fieldAlpha; // the transition's own cross-fade, exactly
+      if (handing && want) I.alpha = exitState.fieldAlpha; // the transition's own cross-fade, exactly
       if (!want) I.printAt = null; // leaving: the dots, not the picture, fade out
       if (!want && I.alpha < 0.01) {
         I.alpha = 0;

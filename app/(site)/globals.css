@@ -1893,6 +1893,16 @@ button.squad-row:focus-visible .squad-name {
     display: none;
   }
 }
+/* Phones: the header breathes (it read as cramped: Home, title and chips almost touching). */
+@media (max-width: 639px) {
+  .programs-bar {
+    gap: var(--astra-space-md);
+    padding-top: var(--astra-space-md);
+  }
+  .programs-bar-title {
+    font-size: clamp(2rem, 9vw, 2.5rem);
+  }
+}
 /* Back to the story: a small outline pill above the title. */
 .programs-home {
   display: inline-flex;
@@ -1983,6 +1993,12 @@ button.squad-row:focus-visible .squad-name {
 /* Live: the deck. */
 :root[data-world="live"] .mindex-track {
   height: calc(100svh + var(--mi-travel));
+}
+/* Touch: less finger travel per row (lib/motion.js missionIndex.touch.rowVh). */
+@media (pointer: coarse) {
+  :root[data-world="live"] .mindex-track {
+    height: calc(100svh + var(--mi-travel-touch, var(--mi-travel)));
+  }
 }
 :root[data-world="live"] .mindex-tail {
   height: var(--mi-tail);
@@ -2732,7 +2748,7 @@ button.squad-row:focus-visible .squad-name {
 }
 /* The lanyard card (components/Programs/PosterLanyard.jsx): the stage (and up to the top of the
    screen) is its canvas. A poster row shows it (data-on, set by MissionIndex): the card drops in
-   from the side and swings into place; other rows fade it out. Mouse: drag / flip while shown. */
+   from the side and swings into place; other rows fade it out. Drag / flip while shown. */
 .mindex-lanyard {
   position: absolute;
   inset: 0;
@@ -2756,10 +2772,10 @@ button.squad-row:focus-visible .squad-name {
   width: 100%;
   height: 100%;
 }
-@media (hover: hover) and (pointer: fine) {
-  .mindex-lanyard {
-    pointer-events: auto;
-  }
+/* Only the shown card takes pointers (mouse and touch: drag, tap to flip); its canvas keeps
+   touch-action: pan-y, so an up / down swipe over it still scrolls the page. */
+.mindex-lanyard[data-on="true"] {
+  pointer-events: auto;
 }
 /* With the live canvas the dots draw the shape; the static one keeps the layout. */
 :root[data-world="live"] .detail-static-art {
