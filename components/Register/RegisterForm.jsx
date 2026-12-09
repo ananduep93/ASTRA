@@ -22,6 +22,7 @@ import { messageFor, post } from "@/lib/messages";
 import { registerCopy as COPY, statusLabel } from "@/data/register";
 import { colors } from "@/lib/theme";
 import ShapeArt from "@/components/Programs/ShapeArt";
+import HoldButton from "@/components/HoldButton/HoldButton";
 
 const CHECKOUT_JS = "https://checkout.razorpay.com/v1/checkout.js";
 // Valid under the browser's "v" regex flag (a bare "-" inside [...] is not).
@@ -272,6 +273,8 @@ function DetailsForm({ program, onBack, onDone, onError }) {
   });
   const [bad, setBad] = useState(null); // field key with a server error
   const [busy, setBusy] = useState(false);
+  const [tapHint, setTapHint] = useState(false); // a quick tap on the hold button shows "press and hold"
+  const formRef = useRef(null);
   const [idemKey] = useState(() => crypto.randomUUID()); // one key per attempt: retries return the same registration
 
   // Non-sensitive answers survive a refresh (never phone / email).
@@ -330,7 +333,7 @@ function DetailsForm({ program, onBack, onDone, onError }) {
   }
 
   return (
-    <form onSubmit={submit} className="reg-form reg-form--details" aria-busy={busy} noValidate={false}>
+    <form ref={formRef} onSubmit={submit} className="reg-form reg-form--details" aria-busy={busy} noValidate={false}>
       {BASE_FIELDS.map((f) => (
         <Field
           key={f.key}
@@ -414,11 +417,22 @@ function DetailsForm({ program, onBack, onDone, onError }) {
       <p className="reg-note">{COPY.holdNote}</p>
       <div className="reg-actions">
         <button type="button" className="reg-btn reg-btn--ghost" onClick={onBack} disabled={busy}><span className="reg-btn-back" aria-hidden="true">←</span>{COPY.back}</button>
-        <button type="submit" className="reg-btn" disabled={busy}>
-          {busy ? COPY.working : COPY.holdSeat}
-          {!busy && <span className="reg-btn-arrow" aria-hidden="true">→</span>}
-        </button>
+        {/* Hold to confirm: a full hold submits the form (requestSubmit runs the browser's own field checks first). */}
+        <HoldButton
+          className="reg-hold"
+          size="lg"
+          disabled={busy}
+          doneLabel={COPY.working}
+          onHold={() => {
+            setTapHint(false);
+            formRef.current?.requestSubmit();
+          }}
+          onTap={() => setTapHint(true)}
+        >
+          {busy ? COPY.working : COPY.holdSeatHold}
+        </HoldButton>
       </div>
+      {tapHint && !busy && <p className="reg-note" role="status">{COPY.holdTapHint}</p>}
     </form>
   );
 }
