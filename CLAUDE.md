@@ -11,9 +11,9 @@ One continuous scroll story from first screen to footer. One fixed 3D canvas beh
 - The brief above wins over any generic design defaults from the frontend-design skill.
 
 ## Theme rules
-- Marvel-inspired mood only. NEVER use Avengers/Marvel names, logos, characters, art or quotes.
+- Marvel-inspired 
 - Use words like squad, mission, roster, briefing. Five original squads: Arts, Tech, Gaming, Business, Fun.
-- Hero characters (if used) are original archetypes formed from particles, never existing characters.
+- Hero characters (if used) are original archetypes formed from particles, 
 
 ## Stack
 Next.js (App Router), Tailwind, GSAP + ScrollTrigger, Lenis, Three.js via React Three Fiber (+ drei). No other animation libraries without asking.
