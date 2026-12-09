@@ -2817,7 +2817,8 @@ button.squad-row:focus-visible .squad-name {
 /* The lanyard card (components/Programs/PosterLanyard.jsx): the stage (and up to the top of the
    screen) is its canvas. A poster row shows it (data-on, set by MissionIndex): the card drops in
    from the side and swings into place; other rows fade it out. Drag / flip while shown. */
-.mindex-lanyard {
+.mindex-lanyard,
+.detail-lanyard {
   position: absolute;
   inset: 0;
   display: none;
@@ -2827,22 +2828,24 @@ button.squad-row:focus-visible .squad-name {
     opacity var(--astra-dur-fast) var(--astra-ease-out),
     visibility 0s linear var(--astra-dur-fast);
 }
-.mindex-lanyard[data-on="true"] {
+.mindex-lanyard[data-on="true"],
+.detail-lanyard[data-on="true"] {
   opacity: 1;
   visibility: visible;
   transition: opacity var(--astra-dur-fast) var(--astra-ease-out);
 }
-:root[data-world="live"] .mindex-lanyard {
+:root[data-world="live"] :is(.mindex-lanyard, .detail-lanyard) {
   display: block;
 }
-.mindex-lanyard .lanyard-canvas {
+:is(.mindex-lanyard, .detail-lanyard) .lanyard-canvas {
   display: block;
   width: 100%;
   height: 100%;
 }
 /* Only the shown card takes pointers (mouse and touch: drag, tap to flip); its canvas keeps
    touch-action: pan-y, so an up / down swipe over it still scrolls the page. */
-.mindex-lanyard[data-on="true"] {
+.mindex-lanyard[data-on="true"],
+.detail-lanyard[data-on="true"] {
   pointer-events: auto;
 }
 /* With the live canvas the dots draw the shape; the static one keeps the layout. */

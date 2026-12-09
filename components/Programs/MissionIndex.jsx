@@ -26,7 +26,7 @@ import { SplitText } from "gsap/SplitText";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
 import { programsCopy as COPY, indexCopy as ICOPY } from "@/data/story";
-import { ease, duration, stagger, missionIndex as MI, prefersReducedMotion, TOUCH_QUERY } from "@/lib/motion";
+import { ease, duration, stagger, missionIndex as MI, detail as DET, prefersReducedMotion, TOUCH_QUERY } from "@/lib/motion";
 import { setLayout, setIndexStart, transitionDone, programsRevealed, partAt, toVh, indexLeash, finaleGate } from "@/lib/journey";
 import { exitState } from "@/lib/heroExit";
 import { scrollState, getLenis } from "@/lib/scrollStore";
@@ -94,7 +94,8 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs", va
   const [lanyard, setLanyard] = useState(false);
   useEffect(() => {
     const html = document.documentElement;
-    const check = () => setLanyard(html.dataset.world === "live" && !prefersReducedMotion());
+    // Only when the card hangs here (lib/motion.js detail.lanyard.place); else the dots print the poster.
+    const check = () => setLanyard(DET.lanyard.place === "index" && html.dataset.world === "live" && !prefersReducedMotion());
     check();
     const mo = new MutationObserver(check);
     mo.observe(html, { attributes: true, attributeFilter: ["data-world"] });

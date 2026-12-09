@@ -1,7 +1,8 @@
 "use client";
 
 /**
- * THE LANYARD: the mission index's poster card, hanging on a strap (one WebGL canvas in the stage).
+ * THE LANYARD: a poster card hanging on a strap (one WebGL canvas). Where it hangs is set by
+ * lib/motion.js detail.lanyard.place: the mission file's art (ProgramDetail) or the index's stage.
  * Adapted from React Bits' <Lanyard /> (three.js, no other dependency): the card is a fixed 3:4
  * poster card, our palette (lib/theme.js), an "ASTRA 2027" strap, settings from lib/motion.js
  * (detail.lanyard). The foil finishes, orientations and intro drop of the original are left out.
@@ -837,6 +838,8 @@ function mountLanyard(container, urls) {
       toPointer(event);
       const hit = pickCard();
       if (!hit) return;
+      // Marked for the mission file: a drag that grabs the card moves the card, not to the next mission.
+      event.astraLanyardGrab = true;
       sim.grab = {
         local: hit.point.clone().sub(sim.body.position).applyQuaternion(sim.body.quaternion.clone().invert()),
         rotation: sim.body.quaternion.clone(),
