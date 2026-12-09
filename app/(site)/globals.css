@@ -1896,47 +1896,47 @@ button.squad-row:focus-visible .squad-name {
 /* Phones: the header breathes (it read as cramped: Home, title and chips almost touching). */
 @media (max-width: 639px) {
   .programs-bar {
-    gap: var(--astra-space-md);
-    padding-top: var(--astra-space-md);
+    gap: var(--astra-space-sm);
+    padding-top: var(--astra-space-xs);
   }
   .programs-bar-title {
     font-size: clamp(2rem, 9vw, 2.5rem);
   }
 }
-/* Back to the story: a small outline pill above the title. */
-.programs-home {
+/* Back: in the top bar's left corner, level with Register and the menu (the same 44px height and
+   edge), styled like the cards overlay's Back (.cards-back): arrow + word, no pill. */
+.programs-back {
+  position: fixed;
+  top: calc(var(--hud-edge-t) - 2px);
+  left: calc(var(--hud-edge-l) - 2px);
+  z-index: 54;
   display: inline-flex;
-  align-self: flex-start;
-  min-height: 40px;
+  min-height: 44px;
   align-items: center;
-  gap: 0.6rem;
-  padding: 0.35rem 1rem 0.35rem 0.75rem;
-  border: 1px solid color-mix(in srgb, var(--astra-white) 22%, transparent);
-  border-radius: 999px;
+  gap: 0.5rem;
+  padding: 0 0.25rem;
   color: var(--astra-white);
-  font-size: 0.75rem;
+  font-size: 0.875rem;
   font-weight: 600;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.1em;
   text-decoration: none;
   text-transform: uppercase;
-  transition:
-    border-color var(--astra-dur-fast) var(--astra-ease-out),
-    background-color var(--astra-dur-fast) var(--astra-ease-out);
+  -webkit-tap-highlight-color: transparent;
+  transition: transform var(--astra-dur-fast) var(--astra-ease-out);
 }
-.programs-home-arrow {
+.programs-back-arrow {
   display: inline-block;
   transition: transform var(--astra-dur-fast) var(--astra-ease-out);
 }
+.programs-back:active {
+  transform: scale(0.96);
+}
 @media (hover: hover) {
-  .programs-home:hover {
-    border-color: var(--astra-accent);
-    background: color-mix(in srgb, var(--astra-accent) 12%, transparent);
-  }
-  .programs-home:hover .programs-home-arrow {
-    transform: translateX(-4px);
+  .programs-back:hover .programs-back-arrow {
+    transform: translateX(-3px);
   }
 }
-.programs-home:focus-visible {
+.programs-back:focus-visible {
   outline: 2px solid var(--astra-accent);
   outline-offset: 3px;
 }
@@ -2046,7 +2046,7 @@ button.squad-row:focus-visible .squad-name {
   padding-bottom: var(--astra-space-sm);
 }
 :root[data-world="live"] .mindex--all .mindex-stage {
-  height: 42svh; /* was 30svh */
+  height: 50svh; /* was 42svh: the Home row moved to the top bar (2026-12-09) */
 }
 /* Until the star-iris has faded to black the deck shows nothing (the flash plays behind it). */
 :root[data-world="live"] .mindex[data-ready="false"] .mindex-window {
