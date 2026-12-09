@@ -24,3 +24,6 @@ next-env.d.ts
 /reels/
 /Program Details/
 /Claude outputs/
+
+# Brochure source (117 MB PSD is over the GitHub file limit; keep locally)
+/brochure/*.psd
