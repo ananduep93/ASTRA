@@ -1179,3 +1179,16 @@
     height: auto;
   }
 }
+
+/* The hold-to-confirm submit (components/HoldButton): takes the main button's place in the row. */
+.reg-actions > .reg-hold {
+  flex: 1;
+  min-width: 0;
+  padding: 0 1.4rem;
+}
+@media (max-width: 480px) {
+  .reg-actions > .reg-hold {
+    flex: 1 1 100%;
+    order: -1;
+  }
+}

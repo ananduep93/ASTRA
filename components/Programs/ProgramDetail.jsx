@@ -58,6 +58,7 @@ import { numberOf, squadIdsOf } from "@/lib/programOrder";
 import { toProgress, programsScrollY, HERO_END } from "@/lib/journey";
 import { overlayUi, indexState, CARDS_HASH } from "@/lib/missionIndex";
 import ShapeArt from "./ShapeArt";
+import PosterLanyard, { LANYARD_EVENT } from "./PosterLanyard";
 import { slugOf, shown as showing } from "@/lib/route";
 import { programTitle } from "@/lib/programMeta";
 import { useLivePrograms } from "@/lib/livePrograms";
@@ -70,10 +71,28 @@ if (typeof window !== "undefined") gsap.registerPlugin(SplitText);
 const SW = DET.swap;
 const ALL = programs.map((p) => p.id);
 const TOTAL = programs.length;
+const POSTER_URLS = programs.filter((p) => p.poster).map((p) => p.poster); // warmed by the hanging card
 const noSubscribe = () => () => {};
 const pad = (n) => String(n).padStart(2, "0");
 const liveCanvas = () => document.documentElement.dataset.world === "live" && !prefersReducedMotion();
 const canvasEl = () => document.querySelector('[data-world="canvas"]');
+/** The mission file's hanging card element (mounted while open, live world only). */
+const lanyardIn = (root) => root?.querySelector(".detail-lanyard") ?? null;
+/** `prog` shows the hanging card (not the dots' poster): a poster, and the card exists and built. */
+const cardShows = (root, prog) => {
+  const el = lanyardIn(root);
+  return !!prog?.poster && !!el && el.dataset.failed !== "true";
+};
+/** Show `prog`'s poster on the card (null: hide it). Resent until the card is listening. */
+const sendLanyard = (root, prog, tries = 0) => {
+  const el = lanyardIn(root);
+  if (!el) return;
+  if (!el.dataset.listening) {
+    if (tries < 30) requestAnimationFrame(() => sendLanyard(root, prog, tries + 1));
+    return;
+  }
+  el.dispatchEvent(new CustomEvent(LANYARD_EVENT, { detail: { url: prog?.poster ?? null, shown: !!prog } }));
+};
 /** What a program opens from / returns to: its card in the cards overlay (when open), else its mission index row. */
 const cardFor = (id) =>
   showing(overlayUi.open ? `.cards-overlay .card[data-id="${id}"]` : `.index-row[data-id="${id}"]`);
@@ -220,6 +239,23 @@ export default function ProgramDetail({ basePath = null, title = null }) {
   const tapped = useRef(null); // the card's boxes, measured at the tap (before React changes anything)
   const artRect = useRef(null); // the detail's art area, measured once per open
   const swapped = useRef(false); // this open is the list <-> detail swap (it closes the same way)
+  const unlift = useRef(null); // a pending "canvas back under the surface" (after the dots fade out)
+
+  /*
+   * THE LANYARD in the mission file (lib/motion.js detail.lanyard.place = "detail"): a poster
+   * program's card drops in on its strap in the art area and swings there (drag, tap to flip);
+   * the dots do not form the poster. Programs without a poster keep their dot shape. Only where
+   * the live 3D world runs and motion is allowed; if the card cannot be built, the dots return.
+   */
+  const [lanyardOk, setLanyardOk] = useState(false);
+  useEffect(() => {
+    const html = document.documentElement;
+    const check = () => setLanyardOk(DET.lanyard.place === "detail" && html.dataset.world === "live" && !prefersReducedMotion());
+    check();
+    const mo = new MutationObserver(check);
+    mo.observe(html, { attributes: true, attributeFilter: ["data-world"] });
+    return () => mo.disconnect();
+  }, []);
 
   const program = programs.find((p) => p.id === view.id);
   // Path mode: the tab title follows the open program (the server sets it on a direct load too).
@@ -406,6 +442,13 @@ export default function ProgramDetail({ basePath = null, title = null }) {
           gsap.set(print, { opacity: 0 }); // the static shape (same place) shows instead
           return;
         }
+        if (cardShows(el, prog)) {
+          // The card drops in on its strap; the flown print fades as it comes. The canvas stays
+          // under the surface, so the list's dots poster simply goes behind it (no second poster).
+          sendLanyard(el, prog);
+          gsap.to(print, { opacity: 0, duration: duration.fast, ease: ease.out });
+          return;
+        }
         lift(true);
         showDetailShape({
           programId: prog.id,
@@ -445,6 +488,8 @@ export default function ProgramDetail({ basePath = null, title = null }) {
   const finish = useCallback(
     (card) => {
       const el = panel.current;
+      // The page went away while the close played (the panel unmounted): nothing left to reset.
+      if (!el || !under.current) return;
       const { surface, print, inner } = parts(el);
       stopWait.current?.();
       el.hidden = true;
@@ -454,6 +499,8 @@ export default function ProgramDetail({ basePath = null, title = null }) {
       for (const node of [surface, print, inner]) node.removeAttribute("style");
       for (const node of el.querySelectorAll(".detail-info, .detail-nav, .detail-hint, .detail-top, .detail-art")) node.removeAttribute("style");
       swapped.current = false;
+      unlift.current?.kill();
+      unlift.current = null;
       print.removeAttribute("src");
       for (const cell of railCells(card)) cell.style.opacity = "";
       lift(false);
@@ -590,6 +637,7 @@ export default function ProgramDetail({ basePath = null, title = null }) {
         st.left = `${old.offsetLeft}px`;
         st.top = `${old.offsetTop}px`;
         st.width = `${old.offsetWidth}px`;
+        st.height = `${old.offsetHeight}px`; // phones: the panel's height, so the ghost never grows past it
         st.margin = "0";
         old.parentElement.appendChild(ghost);
         const reduced = prefersReducedMotion();
@@ -602,13 +650,29 @@ export default function ProgramDetail({ basePath = null, title = null }) {
         });
       }
       // The shape: turbulence, then the next shape (from wherever the dots are now).
-      if (liveCanvas() && detailState.open) {
-        showDetailShape({
-          programId: next,
-          squad: prog.squad,
-          rect: el.querySelector(".detail-art").getBoundingClientRect(),
-          phase: "switch",
-        });
+      if (liveCanvas()) {
+        if (cardShows(el, prog)) {
+          // To a poster: the dots (a shape program) fade, the card drops in with the new poster.
+          // Once faded, the canvas goes back under the surface (unless a shape came back meanwhile).
+          if (detailState.open) {
+            hideDetailShape({ fade: true });
+            unlift.current?.kill();
+            unlift.current = gsap.delayedCall(duration.base, () => {
+              if (!detailState.open) lift(false);
+            });
+          }
+          sendLanyard(el, prog);
+        } else {
+          // To a shape: the card goes; the dots melt into the next shape (or form it from a cloud).
+          sendLanyard(el, null);
+          unlift.current?.kill();
+          const rect = el.querySelector(".detail-art").getBoundingClientRect();
+          if (detailState.open) showDetailShape({ programId: next, squad: prog.squad, rect, phase: "switch" });
+          else {
+            lift(true);
+            showDetailShape({ programId: next, squad: prog.squad, rect, phase: "cloud" });
+          }
+        }
       }
       returnTo.current = cardFor(next);
       history.replaceState(null, "", urlFor(next));
@@ -729,7 +793,8 @@ export default function ProgramDetail({ basePath = null, title = null }) {
   }, [view.id, requestClose, step]);
 
   // Swipe: a mostly horizontal drag of DET.swipe px moves to the next / previous program.
-  const onPointerDown = (e) => (swipe.current = { x: e.clientX, y: e.clientY });
+  // A drag that grabbed the hanging card moves the card only (PosterLanyard marks it).
+  const onPointerDown = (e) => (swipe.current = e.nativeEvent.astraLanyardGrab ? null : { x: e.clientX, y: e.clientY });
   const onPointerUp = (e) => {
     const s = swipe.current;
     swipe.current = null;
@@ -784,6 +849,9 @@ export default function ProgramDetail({ basePath = null, title = null }) {
             ) : (
               <ShapeArt programId={shown.id} className="detail-static-art" />
             )}
+            {/* The hanging card (poster programs): mounted only while the file is open, so its GPU
+                context is given back on close (phones allow only a few at once). */}
+            {lanyardOk && view.id && <PosterLanyard className="detail-lanyard" urls={POSTER_URLS} />}
           </div>
           <div className="detail-info">
             <h2 id="detail-name" className="detail-name" key={shown.id}>
@@ -796,7 +864,8 @@ export default function ProgramDetail({ basePath = null, title = null }) {
                 {shown.hostedBy && <span>{COPY.hostedBy(shown.hostedBy)}</span>}
               </p>
             )}
-            <dl className="detail-facts">
+            {/* data-lenis-prevent: on phones this list scrolls inside the panel (Lenis leaves the wheel to it). */}
+            <dl className="detail-facts" data-lenis-prevent="">
               {COPY.fields.map((f) => {
                 const live = livePrograms.find((p) => p.id === shown.id) ?? shown;
                 if (f.key === "prizes") {

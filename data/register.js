@@ -51,6 +51,8 @@ export const registerCopy = {
   choose: "Choose…",
   holdNote: "Your details are saved as Unpaid. Next you pay the fee online.",
   holdSeat: "Continue to payment", // the note above says the details are saved first
+  holdSeatHold: "Hold to continue to payment", // the HoldButton label: press and hold to save
+  holdTapHint: "Press and hold the button until it fills to save your details.",
   working: "Please wait…",
   reference: "Reference",
   amount: "Amount",

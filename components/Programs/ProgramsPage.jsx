@@ -17,7 +17,7 @@ import { catSlug, catVar } from "@/lib/category";
 import { programsPageCopy as COPY } from "@/data/story";
 import { PROGRAMS_TITLE } from "@/lib/programMeta";
 import { getLenis } from "@/lib/scrollStore";
-import { CAT_EVENT } from "@/lib/route";
+import { CAT_EVENT, routeState } from "@/lib/route";
 import { leaveTo } from "@/lib/pageTransition";
 import MissionIndex from "./MissionIndex";
 import ProgramDetail from "./ProgramDetail";
@@ -77,22 +77,18 @@ export default function ProgramsPage() {
     chips[to].focus();
   };
 
-  /** Back to the story's start, with the page transition (a real link without JavaScript). */
-  const onHome = (e) => {
+  /** Back: to the page this tab came from (the browser's Back, which the site animates), or the
+      story's start when /programs was opened directly. A real link home without JavaScript. */
+  const onBack = (e) => {
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
-    leaveTo("/", { label: COPY.homeCover });
+    if (routeState.first !== "programs" && window.history.length > 1) window.history.back();
+    else leaveTo("/", { label: COPY.homeCover });
   };
 
   const options = [null, ...CATS];
   const bar = (
     <div className="programs-bar">
-      <Link href="/" className="programs-home" onClick={onHome} data-arrive>
-        <span className="programs-home-arrow" aria-hidden="true">
-          ←
-        </span>
-        {COPY.home}
-      </Link>
       <h1 id="mindex-title" className="programs-bar-title" data-arrive>
         {COPY.title(ORDERED.length)}
       </h1>
@@ -125,6 +121,13 @@ export default function ProgramsPage() {
 
   return (
     <>
+      {/* In the top bar's empty left corner, level with Register and the menu (fixed, like them). */}
+      <Link href="/" className="programs-back" onClick={onBack} data-arrive>
+        <span className="programs-back-arrow" aria-hidden="true">
+          ←
+        </span>
+        {COPY.back}
+      </Link>
       <main className="programs-page">
         {/* Re-keyed per filter: the index measures its rows once (lib/motion.js missionIndex). */}
         <MissionIndex key={cat ?? "all"} ids={ids} allHref={null} variant="all" bar={bar} listLabel={COPY.listLabel(cat)} />

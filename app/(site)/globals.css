@@ -1896,47 +1896,47 @@ button.squad-row:focus-visible .squad-name {
 /* Phones: the header breathes (it read as cramped: Home, title and chips almost touching). */
 @media (max-width: 639px) {
   .programs-bar {
-    gap: var(--astra-space-md);
-    padding-top: var(--astra-space-md);
+    gap: var(--astra-space-sm);
+    padding-top: var(--astra-space-xs);
   }
   .programs-bar-title {
     font-size: clamp(2rem, 9vw, 2.5rem);
   }
 }
-/* Back to the story: a small outline pill above the title. */
-.programs-home {
+/* Back: in the top bar's left corner, level with Register and the menu (the same 44px height and
+   edge), styled like the cards overlay's Back (.cards-back): arrow + word, no pill. */
+.programs-back {
+  position: fixed;
+  top: calc(var(--hud-edge-t) - 2px);
+  left: calc(var(--hud-edge-l) - 2px);
+  z-index: 54;
   display: inline-flex;
-  align-self: flex-start;
-  min-height: 40px;
+  min-height: 44px;
   align-items: center;
-  gap: 0.6rem;
-  padding: 0.35rem 1rem 0.35rem 0.75rem;
-  border: 1px solid color-mix(in srgb, var(--astra-white) 22%, transparent);
-  border-radius: 999px;
+  gap: 0.5rem;
+  padding: 0 0.25rem;
   color: var(--astra-white);
-  font-size: 0.75rem;
+  font-size: 0.875rem;
   font-weight: 600;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.1em;
   text-decoration: none;
   text-transform: uppercase;
-  transition:
-    border-color var(--astra-dur-fast) var(--astra-ease-out),
-    background-color var(--astra-dur-fast) var(--astra-ease-out);
+  -webkit-tap-highlight-color: transparent;
+  transition: transform var(--astra-dur-fast) var(--astra-ease-out);
 }
-.programs-home-arrow {
+.programs-back-arrow {
   display: inline-block;
   transition: transform var(--astra-dur-fast) var(--astra-ease-out);
 }
+.programs-back:active {
+  transform: scale(0.96);
+}
 @media (hover: hover) {
-  .programs-home:hover {
-    border-color: var(--astra-accent);
-    background: color-mix(in srgb, var(--astra-accent) 12%, transparent);
-  }
-  .programs-home:hover .programs-home-arrow {
-    transform: translateX(-4px);
+  .programs-back:hover .programs-back-arrow {
+    transform: translateX(-3px);
   }
 }
-.programs-home:focus-visible {
+.programs-back:focus-visible {
   outline: 2px solid var(--astra-accent);
   outline-offset: 3px;
 }
@@ -2046,7 +2046,7 @@ button.squad-row:focus-visible .squad-name {
   padding-bottom: var(--astra-space-sm);
 }
 :root[data-world="live"] .mindex--all .mindex-stage {
-  height: 42svh; /* was 30svh */
+  height: 50svh; /* was 42svh: the Home row moved to the top bar (2026-12-09) */
 }
 /* Until the star-iris has faded to black the deck shows nothing (the flash plays behind it). */
 :root[data-world="live"] .mindex[data-ready="false"] .mindex-window {
@@ -2710,6 +2710,74 @@ button.squad-row:focus-visible .squad-name {
   position: relative;
   min-height: 30svh;
 }
+/*
+ * Phones and tablets (one column): HERO CARD + BRIEFING PANEL.
+ * The art gets a fixed, large row (the poster / dots are sized from this box, so the card
+ * is big and never changes size between missions). Under it, the details are a panel that
+ * slides up over the card's bottom edge: name at the top, Register pinned at the bottom,
+ * and the facts + rules in between scroll inside the panel. The art box is exactly its row
+ * (no 30svh floor), so nothing can spill onto the name.
+ * ".detail" in front of the selectors: this block sits above the base rules in the file.
+ */
+@media (max-width: 899px) {
+  .detail .detail-inner {
+    grid-template-rows: auto clamp(220px, 46svh, 520px) minmax(0, 1fr) auto auto;
+  }
+  .detail .detail-art {
+    min-height: 0;
+  }
+  .detail .detail-info {
+    z-index: 1;
+    display: flex;
+    min-height: 0;
+    flex-direction: column;
+    gap: var(--astra-space-2xs);
+    margin-top: -20px; /* over the card's bottom edge */
+    padding: var(--astra-space-xs) var(--astra-space-sm) var(--astra-space-sm);
+    border: 1px solid color-mix(in srgb, var(--astra-accent) 28%, transparent);
+    border-top: 2px solid var(--astra-accent);
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--astra-panel) 94%, transparent);
+    box-shadow: 0 -18px 32px -12px rgb(0 0 0 / 0.75);
+  }
+  .detail .detail-name,
+  .detail .detail-rule,
+  .detail .detail-sub,
+  .detail .detail-register {
+    flex: none;
+  }
+  /* The facts (and rules) are the part that scrolls; Register stays in view under them. */
+  .detail .detail-facts {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-gutter: stable; /* the text never runs under the scrollbar */
+    align-content: start;
+    padding-bottom: 14px;
+    /* A soft fade at the bottom: there is more to scroll (the rules). */
+    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent);
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent);
+  }
+  /* In the panel the name is a little smaller, so two-word names stay on one line at 360px. */
+  .detail .detail-name {
+    font-size: min(var(--astra-text-h2), 9.5vw);
+  }
+  .detail .detail-facts div[data-key="rules"] dd {
+    max-height: none;
+    overflow: visible;
+  }
+}
+/* Short phones: the swipe hint goes (the arrows say the same), the panel gets the room. */
+@media (max-width: 899px) and (max-height: 760px) {
+  .detail .detail-inner {
+    grid-template-rows: auto clamp(220px, 44svh, 520px) minmax(0, 1fr) auto;
+  }
+  .detail .detail-hint {
+    display: none;
+  }
+}
 .detail-static-art {
   position: absolute;
   inset: 0;
@@ -2746,10 +2814,40 @@ button.squad-row:focus-visible .squad-name {
 :root[data-world="live"] .mindex-poster {
   display: block;
 }
+/* The decay card (components/Programs/DecayPoster.jsx): the poster card's box (as .mindex-poster),
+   its canvas 124% of it so the tears spill past the edges. Shown (data-on) while a poster row is
+   active; the shader fades and pulls the card together, CSS only fades it out. */
+.mindex-decay {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  height: calc(min(100cqw, 100cqh) * 0.88);
+  aspect-ratio: 3 / 4;
+  translate: -50% -50%;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity var(--astra-dur-fast) var(--astra-ease-out),
+    visibility 0s linear var(--astra-dur-fast);
+}
+.mindex-decay[data-on="true"] {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity var(--astra-dur-fast) var(--astra-ease-out);
+}
+.decay-poster-canvas {
+  position: absolute;
+  inset: -12%;
+  display: block;
+  width: 124%;
+  height: 124%;
+}
 /* The lanyard card (components/Programs/PosterLanyard.jsx): the stage (and up to the top of the
    screen) is its canvas. A poster row shows it (data-on, set by MissionIndex): the card drops in
    from the side and swings into place; other rows fade it out. Drag / flip while shown. */
-.mindex-lanyard {
+.mindex-lanyard,
+.detail-lanyard {
   position: absolute;
   inset: 0;
   display: none;
@@ -2759,22 +2857,24 @@ button.squad-row:focus-visible .squad-name {
     opacity var(--astra-dur-fast) var(--astra-ease-out),
     visibility 0s linear var(--astra-dur-fast);
 }
-.mindex-lanyard[data-on="true"] {
+.mindex-lanyard[data-on="true"],
+.detail-lanyard[data-on="true"] {
   opacity: 1;
   visibility: visible;
   transition: opacity var(--astra-dur-fast) var(--astra-ease-out);
 }
-:root[data-world="live"] .mindex-lanyard {
+:root[data-world="live"] :is(.mindex-lanyard, .detail-lanyard) {
   display: block;
 }
-.mindex-lanyard .lanyard-canvas {
+:is(.mindex-lanyard, .detail-lanyard) .lanyard-canvas {
   display: block;
   width: 100%;
   height: 100%;
 }
 /* Only the shown card takes pointers (mouse and touch: drag, tap to flip); its canvas keeps
    touch-action: pan-y, so an up / down swipe over it still scrolls the page. */
-.mindex-lanyard[data-on="true"] {
+.mindex-lanyard[data-on="true"],
+.detail-lanyard[data-on="true"] {
   pointer-events: auto;
 }
 /* With the live canvas the dots draw the shape; the static one keeps the layout. */

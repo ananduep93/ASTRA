@@ -38,7 +38,8 @@ export const indexCopy = {
 /* /programs: every mission, filterable by category. */
 export const programsPageCopy = {
   title: (n) => `All ${n} missions`, // EDITABLE
-  home: "Home", // the button back to the story
+  home: "Home",
+  back: "Back", // the back button in the top bar's left corner (as the cards overlay's)
   homeCover: "ASTRA 2027", // the label on the transition cover going home
   filterLabel: "Filter by category",
   all: "All",

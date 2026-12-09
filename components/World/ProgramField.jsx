@@ -1066,7 +1066,8 @@ export default function ProgramField({ count, detailCount = count }) {
     // A poster program with the lanyard card (components/Programs/PosterLanyard.jsx): the card drops
     // in on its own; the dots step aside (fade) instead of forming the poster, the hero's hand-off
     // included (the first mission is a poster: the hero's dots ride its sheet away instead).
-    const cardOnly = indexState.lanyard && POSTER_IDS.has(wantRaw);
+    // A card shows the poster (the lanyard, or the list's decay card): the dots step aside.
+    const cardOnly = (indexState.lanyard || indexState.decay) && POSTER_IDS.has(wantRaw);
     const want = cardOnly ? null : wantRaw;
     const fin = finaleAt(toVh(scrollState.smooth));
     // Into the finale, the index shape does not fade: the finale takes its dots over as they are.
