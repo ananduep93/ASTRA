@@ -488,6 +488,8 @@ export default function ProgramDetail({ basePath = null, title = null }) {
   const finish = useCallback(
     (card) => {
       const el = panel.current;
+      // The page went away while the close played (the panel unmounted): nothing left to reset.
+      if (!el || !under.current) return;
       const { surface, print, inner } = parts(el);
       stopWait.current?.();
       el.hidden = true;

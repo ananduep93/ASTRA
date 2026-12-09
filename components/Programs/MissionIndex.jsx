@@ -42,6 +42,8 @@ import { leaveTo } from "@/lib/pageTransition";
 import { catVar } from "@/lib/category";
 import ShapeArt from "./ShapeArt";
 import PosterLanyard, { LANYARD_EVENT } from "./PosterLanyard";
+import DecayPoster from "./DecayPoster";
+import { decayAvailable } from "@/lib/decayShader";
 import StrokeText from "@/components/StrokeText";
 
 /** StrokeText gate: the name has risen out of its mask (the list's own reveal is done), so the
@@ -92,10 +94,17 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs", va
   // The lanyard card (poster programs): only where the live 3D world runs (it is revealed by the
   // dots' print). Decided after hydration; static pages keep the flat posters.
   const [lanyard, setLanyard] = useState(false);
+  // Else the decay card (DecayPoster: WebGL2, no reduced motion); else the dots print the poster.
+  const [decay, setDecay] = useState(false);
   useEffect(() => {
     const html = document.documentElement;
     // Only when the card hangs here (lib/motion.js detail.lanyard.place); else the dots print the poster.
-    const check = () => setLanyard(DET.lanyard.place === "index" && html.dataset.world === "live" && !prefersReducedMotion());
+    const check = () => {
+      const live = html.dataset.world === "live" && !prefersReducedMotion();
+      const hang = DET.lanyard.place === "index" && live;
+      setLanyard(hang);
+      setDecay(!hang && live && decayAvailable());
+    };
     check();
     const mo = new MutationObserver(check);
     mo.observe(html, { attributes: true, attributeFilter: ["data-world"] });
@@ -400,8 +409,19 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs", va
         lanEl.dispatchEvent(new CustomEvent(LANYARD_EVENT, { detail: { url: prog?.poster ?? null, shown: !!id } }));
       };
 
+      // The decay card (poster rows): MissionIndex writes the poster to show into its data-url.
+      let decEl = null;
+      const setDec = (id) => {
+        if (!decEl?.isConnected) decEl = el.querySelector(".mindex-decay");
+        indexState.decay = !!decEl && decEl.dataset.failed !== "true";
+        if (!indexState.decay) return;
+        const url = (id && programsShown.find((p) => p.id === id)?.poster) || "";
+        if (decEl.dataset.url !== url) decEl.dataset.url = url;
+      };
+
       const off = () => {
         setLan(null);
+        setDec(null);
         indexState.on = false;
         indexState.near = false;
         indexLeash.on = false;
@@ -510,6 +530,7 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs", va
         indexState.on = active;
         const shownId = IDS[Math.min(shown, N - 1)];
         setLan(active && programsShown.find((p) => p.id === shownId)?.poster ? shownId : null);
+        setDec(active ? shownId : null);
 
         // Leash: the page stays within leashRows of the shown stop (both ways) while the deck is in play.
         const end = S - 1;
@@ -606,6 +627,7 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs", va
               (ProgramField reveals either with the sweep). */}
           <div className="mindex-stage" aria-hidden="true">
             {lanyard && <PosterLanyard className="mindex-lanyard" urls={list.filter((p) => p.poster).map((p) => p.poster)} />}
+            {decay && <DecayPoster className="mindex-decay" />}
             {list.filter((p) => p.poster).map((p) => (
               // eslint-disable-next-line @next/next/no-img-element -- a fixed-size poster, served as WebP already
               <img key={p.id} className="mindex-poster" data-id={p.id} src={p.poster} alt="" draggable={false} decoding="async" width={810} height={1080} />

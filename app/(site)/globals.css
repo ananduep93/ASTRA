@@ -2814,6 +2814,35 @@ button.squad-row:focus-visible .squad-name {
 :root[data-world="live"] .mindex-poster {
   display: block;
 }
+/* The decay card (components/Programs/DecayPoster.jsx): the poster card's box (as .mindex-poster),
+   its canvas 124% of it so the tears spill past the edges. Shown (data-on) while a poster row is
+   active; the shader fades and pulls the card together, CSS only fades it out. */
+.mindex-decay {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  height: calc(min(100cqw, 100cqh) * 0.88);
+  aspect-ratio: 3 / 4;
+  translate: -50% -50%;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity var(--astra-dur-fast) var(--astra-ease-out),
+    visibility 0s linear var(--astra-dur-fast);
+}
+.mindex-decay[data-on="true"] {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity var(--astra-dur-fast) var(--astra-ease-out);
+}
+.decay-poster-canvas {
+  position: absolute;
+  inset: -12%;
+  display: block;
+  width: 124%;
+  height: 124%;
+}
 /* The lanyard card (components/Programs/PosterLanyard.jsx): the stage (and up to the top of the
    screen) is its canvas. A poster row shows it (data-on, set by MissionIndex): the card drops in
    from the side and swings into place; other rows fade it out. Drag / flip while shown. */
