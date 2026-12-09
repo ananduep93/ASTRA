@@ -590,6 +590,7 @@ export default function ProgramDetail({ basePath = null, title = null }) {
         st.left = `${old.offsetLeft}px`;
         st.top = `${old.offsetTop}px`;
         st.width = `${old.offsetWidth}px`;
+        st.height = `${old.offsetHeight}px`; // phones: the panel's height, so the ghost never grows past it
         st.margin = "0";
         old.parentElement.appendChild(ghost);
         const reduced = prefersReducedMotion();
@@ -796,7 +797,8 @@ export default function ProgramDetail({ basePath = null, title = null }) {
                 {shown.hostedBy && <span>{COPY.hostedBy(shown.hostedBy)}</span>}
               </p>
             )}
-            <dl className="detail-facts">
+            {/* data-lenis-prevent: on phones this list scrolls inside the panel (Lenis leaves the wheel to it). */}
+            <dl className="detail-facts" data-lenis-prevent="">
               {COPY.fields.map((f) => {
                 const live = livePrograms.find((p) => p.id === shown.id) ?? shown;
                 if (f.key === "prizes") {
