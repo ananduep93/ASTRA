@@ -103,11 +103,6 @@ export default function RegisterForm({ slug, onPick, headingId }) {
       </aside>
 
       <div className="reg-main">
-        {live.testMode && (
-          <p className="reg-testribbon" role="status">
-            <strong>{COPY.testRibbon}</strong> {COPY.testRibbonNote}
-          </p>
-        )}
         {step !== "done" && (
           <p className="reg-kicker" aria-hidden="true">
             {COPY.stepOf(stepNo, total)}
@@ -564,7 +559,7 @@ function PayStep({ pending, onDone, setError }) {
         </div>
         <div className="reg-bill-total">
           <span className="reg-label">{COPY.amount}</span>
-          <span className="reg-bill-amount">{rupees(pending.amountPaise)}{isTest ? " · TEST" : ""}</span>
+          <span className="reg-bill-amount">{rupees(pending.amountPaise)}</span>
         </div>
       </div>
       {!isTest && <p className="reg-note">{COPY.payNote}</p>}
