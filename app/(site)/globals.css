@@ -3073,7 +3073,7 @@ button.squad-row:focus-visible .squad-name {
 .detail-nav {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center; /* only the counter is left: the arrow buttons were removed */
 }
 .detail-count {
   font-size: 0.875rem;

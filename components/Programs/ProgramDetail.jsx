@@ -917,15 +917,9 @@ export default function ProgramDetail({ basePath = null, title = null }) {
           </div>
           {view.list.length > 1 && (
             <div className="detail-nav">
-              <button type="button" className="detail-step" aria-label={COPY.prev} onClick={() => step(-1)}>
-                <span aria-hidden="true">←</span>
-              </button>
               <p className="detail-count" aria-live="polite">
                 {index + 1} / {view.list.length}
               </p>
-              <button type="button" className="detail-step" aria-label={COPY.next} onClick={() => step(1)}>
-                <span aria-hidden="true">→</span>
-              </button>
             </div>
           )}
           <p className="detail-hint">{COPY.swipeHint}</p>
