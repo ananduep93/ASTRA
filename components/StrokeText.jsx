@@ -126,8 +126,16 @@ export default function StrokeText({
     if (!el || el.dataset.stroke !== "pending") return;
     let seen = trigger === "mount";
     let started = false;
+    // Safety net: GSAP's ticker follows requestAnimationFrame, which a background or throttled tab
+    // pauses. A plain timer keeps trying to start the draw so the title never stays hidden.
+    let poll = 0;
+    const stopPoll = () => {
+      clearInterval(poll);
+      poll = 0;
+    };
     const start = () => {
       if (started || !seen || (gate && !gate(el))) return;
+      stopPoll();
       const title = body.current?.firstElementChild?.firstElementChild ?? el;
       if (window.matchMedia(PHONE).matches) {
         // Phones: the real title wipes in, under an outline copy of it (same class: same font and
@@ -139,7 +147,10 @@ export default function StrokeText({
         return;
       }
       const g = readLines(title);
-      if (!g) return;
+      if (!g) {
+        if (!poll) poll = setInterval(start, 500); // not measurable yet: try again
+        return;
+      }
       started = true;
       gsap.ticker.remove(start);
       io?.disconnect();
@@ -162,8 +173,13 @@ export default function StrokeText({
         ? new IntersectionObserver(
             ([e]) => {
               seen = e.isIntersecting;
-              if (seen) gsap.ticker.add(start);
-              else gsap.ticker.remove(start);
+              if (seen) {
+                gsap.ticker.add(start);
+                if (!poll) poll = setInterval(start, 500);
+              } else {
+                gsap.ticker.remove(start);
+                stopPoll();
+              }
             },
             { rootMargin: ST.enterMargin, threshold: ST.enterShare }
           )
@@ -172,10 +188,12 @@ export default function StrokeText({
     else {
       seen = true;
       gsap.ticker.add(start);
+      poll = setInterval(start, 500);
     }
     return () => {
       io?.disconnect();
       gsap.ticker.remove(start);
+      stopPoll();
     };
   }, [trigger, gate, strokeWidth, strokeWidthPhone]);
 
@@ -196,11 +214,16 @@ export default function StrokeText({
       delete el.dataset.stroke; // the HTML title shows; the overlay goes
       setGeo(null);
     };
+    // Safety net: if the draw has not finished well after it should have (paused ticker, throttled
+    // tab), drop the overlay and show the plain title. A timer, not the ticker, so it still fires.
+    const nChars = geo.lines ? geo.lines.reduce((a, l) => a + l.text.length, 0) : 0;
+    const limit = (drawDuration + stagger * nChars + fillDelay + ST.fill + ST.outlineFade + 2.5) * 1000;
+    const failsafe = setTimeout(done, limit);
 
     if (geo.mode === "wipe") {
       const outBox = el.querySelector(":scope > .stroke-text__wipe");
       const fillBox = body.current;
-      if (!outBox || !fillBox) return;
+      if (!outBox || !fillBox) return () => clearTimeout(failsafe);
       el.dataset.strokeMode = "wipe";
       const from = fromRight ? 100 : -100;
       const inner = [outBox.firstElementChild, fillBox.firstElementChild];
@@ -219,6 +242,7 @@ export default function StrokeText({
       reveal(fillBox, drawDuration + fillDelay, ST.fill, EASE.inOut);
       tl.to(outBox, { opacity: 0, duration: ST.outlineFade, ease: EASE.out }, `>-${ST.outlineFade * 0.5}`);
       return () => {
+        clearTimeout(failsafe);
         tl.kill();
         gsap.set([fillBox, ...inner], { clearProps: "transform" });
         delete el.dataset.strokeMode;
@@ -226,7 +250,7 @@ export default function StrokeText({
     }
 
     const s = svg.current;
-    if (!s) return;
+    if (!s) return () => clearTimeout(failsafe);
     const strokes = [...s.querySelectorAll("[data-stroke-char]")];
     const outline = s.querySelector(".stroke-text__stroke");
     const fillRect = wipe.current;
@@ -264,6 +288,7 @@ export default function StrokeText({
     tl.to(v, { fill: 1, duration: ST.fill, ease: EASE.inOut }, drawDuration + fillDelay);
     tl.to(v, { fade: 0, duration: ST.outlineFade, ease: EASE.out }, `>-${ST.outlineFade * 0.5}`);
     return () => {
+      clearTimeout(failsafe);
       tl.kill();
       gsap.ticker.remove(paint);
     };

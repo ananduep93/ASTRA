@@ -343,11 +343,16 @@ html[data-world="live"] .hero-title-wrap {
   bottom: var(--hud-edge-b);
   border-width: 0 1px 1px 0;
 }
+/* The logo in the top-left corner: a wordmark (2026-12-09), so wider than the old 32px star; as
+   tall as the Register pill and menu (44px) and level with them. --hud-mark-w sets the gap after it. */
+.hud {
+  --hud-mark-w: 52px;
+}
 .hud-mark {
   position: absolute;
-  top: calc(var(--hud-edge-t) + 8px);
-  left: calc(var(--hud-edge-l) + 8px);
-  width: 32px;
+  top: calc(var(--hud-edge-t) + 1px);
+  left: calc(var(--hud-edge-l) + 4px);
+  width: var(--hud-mark-w);
   height: auto;
   opacity: 0; /* shown when the opening comet lands */
   filter: var(--hud-logo);
@@ -355,8 +360,8 @@ html[data-world="live"] .hero-title-wrap {
 .hud-status {
   position: absolute;
   top: calc(var(--hud-edge-t) + 12px);
-  left: calc(var(--hud-edge-l) + 52px); /* right of the logo mark; the Register pill and menu sit on the right */
-  max-width: calc(100vw - var(--hud-edge-l) - var(--hud-edge-r) - 52px - var(--menu-w) - 230px);
+  left: calc(var(--hud-edge-l) + var(--hud-mark-w) + 20px); /* right of the logo mark; the Register pill and menu sit on the right */
+  max-width: calc(100vw - var(--hud-edge-l) - var(--hud-edge-r) - var(--hud-mark-w) - 20px - var(--menu-w) - 230px);
   overflow: hidden;
   font-size: 0.875rem; /* 14px: meaningful */
   font-weight: 600;
@@ -370,7 +375,7 @@ html[data-world="live"] .hero-title-wrap {
 .hud-sync {
   position: absolute;
   top: calc(var(--hud-edge-t) + 36px);
-  left: calc(var(--hud-edge-l) + 52px);
+  left: calc(var(--hud-edge-l) + var(--hud-mark-w) + 20px);
   width: 96px;
   height: 1px;
   background: var(--astra-accent);
