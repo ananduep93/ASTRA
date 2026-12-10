@@ -9,17 +9,26 @@
  * (The hero gate, components/Story/HeroExit.jsx, is part of the home page itself: it writes to the
  * hero's DOM, so it must start only once that page has hydrated.)
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import EnterGate from "@/components/Story/EnterGate";
 import IntroPoster from "@/components/Story/IntroPoster";
 import ScrollCue from "@/components/Story/ScrollCue";
+import { introStatus } from "@/lib/intro";
 import { pageOf } from "@/lib/route";
 
 export default function HomeChrome() {
   const pathname = usePathname();
   // Same value on the server and in the first client render (the pathname is known on both).
   const [firstHome] = useState(() => pageOf(pathname) === "home");
+  // Not first loaded on home: no intro this visit. (introStatus starts as "full" / "pending" and only
+  // IntroPoster resets it; without this, coming home later, e.g. Close on /register, played the emblem
+  // and held it at the ENTER gate with no button to press.)
+  useEffect(() => {
+    if (firstHome) return;
+    introStatus.variant = "none";
+    if (introStatus.state === "pending") introStatus.state = "done";
+  }, [firstHome]);
   return (
     <>
       {firstHome && <EnterGate />}
