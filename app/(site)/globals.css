@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "lenis/dist/lenis.css";
+/* ASTRA 2027: the site's one stylesheet. Colours, fonts and motion values come from lib/theme.js. */
 
 /*
  * Token VALUES live in lib/theme.js and arrive as --astra-* variables on :root
@@ -2861,7 +2862,8 @@ button.squad-row:focus-visible .squad-name {
 @media (max-width: 899px) {
   .detail .detail-inner {
     /* The card row is a little shorter than before (was 46svh) so the briefing and its rules get room. */
-    grid-template-rows: auto clamp(200px, 38svh, 480px) minmax(0, 1fr) auto auto;
+    /* 32svh (was 38): the dossier panel needs the room for its rules. */
+    grid-template-rows: auto clamp(190px, 32svh, 480px) minmax(0, 1fr) auto auto;
   }
   .detail .detail-art {
     min-height: 0;
@@ -3486,5 +3488,151 @@ button.squad-row:focus-visible .squad-name {
   }
   :root[data-world="live"] .mindex--gallery .index-name-in {
     font-size: clamp(2.5rem, 4.5vw, 4.5rem);
+  }
+}
+/* ------------------------------------------------- mission file: CLASSIFIED DOSSIER
+   The rules as a numbered briefing list (all sizes): accent numbers, one line each. */
+.detail-rules {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: rule;
+  white-space: normal;
+}
+.detail-rules li {
+  display: grid;
+  grid-template-columns: 1.9em minmax(0, 1fr);
+  counter-increment: rule;
+}
+.detail-rules li::before {
+  content: counter(rule, decimal-leading-zero);
+  color: var(--astra-accent);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+/* The dossier head (case number, squad, stamp): phones only. */
+.detail-dossier {
+  display: none;
+}
+@media (max-width: 899px) {
+  /* The panel is a case file: faint diagonal hatching, a clipped corner, no rounded "card" look. */
+  .detail .detail-info {
+    border: 1px solid color-mix(in srgb, var(--astra-accent) 30%, transparent);
+    border-radius: 0;
+    background:
+      repeating-linear-gradient(135deg, color-mix(in srgb, var(--astra-white) 3%, transparent) 0 1px, transparent 1px 8px),
+      color-mix(in srgb, var(--astra-panel) 97%, transparent);
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - 22px), calc(100% - 22px) 100%, 0 100%);
+  }
+  .detail .detail-dossier {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--astra-space-xs);
+    margin: 0;
+    padding-bottom: 6px;
+    border-bottom: 1px dashed color-mix(in srgb, var(--astra-accent) 40%, transparent);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+  }
+  .detail-dossier-case {
+    color: color-mix(in srgb, var(--astra-white) 72%, transparent);
+  }
+  /* The stamp thumps down (scale + fade) each time a file opens: transform + opacity only. */
+  .detail-stamp {
+    padding: 2px 8px;
+    border: 2px solid var(--astra-accent);
+    color: var(--astra-accent);
+    font-family: var(--astra-font-display);
+    font-size: 0.875rem;
+    letter-spacing: 0.12em;
+    transform: rotate(-8deg);
+    animation: astra-stamp var(--astra-dur-base) var(--astra-ease-out) var(--astra-dur-fast) both;
+  }
+  /* The name: no accent underline (the dashed head line does that job now). */
+  .detail .detail-rule {
+    display: none;
+  }
+  /* Facts read like typed file entries: LABEL ........ value. */
+  .detail .detail-facts div {
+    align-items: baseline;
+    border-bottom: 0;
+    animation: astra-file-line var(--astra-dur-base) var(--astra-ease-out) both;
+    animation-delay: calc(var(--astra-dur-fast) + var(--i, 0) * var(--astra-stagger-base));
+  }
+  .detail .detail-facts div:not([data-key="rules"]) dd {
+    order: 2;
+    text-align: right;
+  }
+  /* Short entries stay on one line (a date must never break as "January / 12"). */
+  .detail .detail-facts div[data-key="date"] dd,
+  .detail .detail-facts div[data-key="fee"] dd {
+    white-space: nowrap;
+  }
+  .detail .detail-facts div[data-key="date"]::after,
+  .detail .detail-facts div[data-key="fee"]::after {
+    min-width: 6px;
+  }
+  /* Tighter entries leave the rules room to show. */
+  .detail .detail-facts > div:not([data-key="rules"]) {
+    padding-block: 5px;
+  }
+  .detail .detail-facts div:not([data-key="rules"])::after {
+    content: "";
+    order: 1;
+    flex: 1;
+    min-width: 12px;
+    border-bottom: 1px dotted color-mix(in srgb, var(--astra-white) 35%, transparent);
+    transform: translateY(-0.3em);
+  }
+  .detail .detail-facts dt {
+    color: color-mix(in srgb, var(--astra-white) 65%, transparent);
+    font-size: 0.75rem;
+    letter-spacing: 0.12em;
+  }
+  .detail .detail-facts div[data-key="rules"] {
+    margin-top: 6px;
+    padding: 10px 12px;
+    border-left: 2px solid var(--astra-accent);
+    background: color-mix(in srgb, var(--astra-white) 4%, transparent);
+  }
+  .detail .detail-facts div[data-key="rules"] dt {
+    color: var(--astra-accent);
+  }
+}
+@keyframes astra-stamp {
+  from {
+    opacity: 0;
+    transform: rotate(-8deg) scale(1.8);
+  }
+  to {
+    opacity: 1;
+    transform: rotate(-8deg) scale(1);
+  }
+}
+@keyframes astra-file-line {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .detail-stamp,
+  .detail .detail-facts div {
+    animation-name: astra-fade;
+  }
+}
+@keyframes astra-fade {
+  from {
+    opacity: 0;
   }
 }

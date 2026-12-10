@@ -76,6 +76,14 @@ const TOTAL = programs.length;
 const POSTER_URLS = programs.filter((p) => p.poster).map((p) => p.poster); // warmed by the hanging card
 const noSubscribe = () => () => {};
 const pad = (n) => String(n).padStart(2, "0");
+/** Rules as a list: one item per line, without its own "1." (the list numbers them). One line: null. */
+const splitRules = (text) => {
+  const lines = String(text ?? "")
+    .split(/\n+/)
+    .map((l) => l.replace(/^\s*\d+[.)]\s*/, "").trim())
+    .filter(Boolean);
+  return lines.length > 1 ? lines : null;
+};
 const liveCanvas = () => document.documentElement.dataset.world === "live" && !prefersReducedMotion();
 const canvasEl = () => document.querySelector('[data-world="canvas"]');
 /** The mission file's hanging card element (mounted while open, live world only). */
@@ -875,6 +883,14 @@ export default function ProgramDetail({ basePath = null, title = null }) {
             {lanyardOk && view.id && <PosterLanyard className="detail-lanyard" urls={POSTER_URLS} />}
           </div>
           <div className="detail-info">
+            {/* The dossier's head (phones: the mission file reads as a classified case file). Re-keyed per
+                mission, so the stamp thumps down again on every file. */}
+            <p className="detail-dossier" key={`dossier-${shown.id}`} aria-hidden="true">
+              <span className="detail-dossier-case">
+                {COPY.caseFile} {pad(numberOf(shown.id))} · {shown.squad}
+              </span>
+              <span className="detail-stamp">{COPY.stamp}</span>
+            </p>
             <h2 id="detail-name" className="detail-name" key={shown.id}>
               {shown.name}
             </h2>
@@ -886,13 +902,13 @@ export default function ProgramDetail({ basePath = null, title = null }) {
               </p>
             )}
             {/* data-lenis-prevent: on phones this list scrolls inside the panel (Lenis leaves the wheel to it). */}
-            <dl className="detail-facts" data-lenis-prevent="">
-              {COPY.fields.map((f) => {
+            <dl className="detail-facts" data-lenis-prevent="" key={`facts-${shown.id}`}>
+              {COPY.fields.map((f, i) => {
                 const live = livePrograms.find((p) => p.id === shown.id) ?? shown;
                 if (f.key === "prizes") {
                   const rows = prizeRows(live);
                   return (
-                    <div key={f.key} data-key={f.key}>
+                    <div key={f.key} data-key={f.key} style={{ "--i": i }}>
                       <dt>{f.label}</dt>
                       <dd>
                         {rows.length ? (
@@ -910,11 +926,23 @@ export default function ProgramDetail({ basePath = null, title = null }) {
                     </div>
                   );
                 }
+                // Rules written one per line ("1. ...", "2. ...") read as a numbered briefing list.
+                const ruleLines = f.key === "rules" ? splitRules(live.rules) : null;
                 return (
-                  <div key={f.key} data-key={f.key}>
+                  <div key={f.key} data-key={f.key} style={{ "--i": i }}>
                     <dt>{f.label}</dt>
                     {/* Long rules scroll inside their own box (data-lenis-prevent: the wheel scrolls it). */}
-                    <dd data-lenis-prevent={f.key === "rules" ? "" : undefined}>{live[f.key]}</dd>
+                    <dd data-lenis-prevent={f.key === "rules" ? "" : undefined}>
+                      {ruleLines ? (
+                        <ol className="detail-rules">
+                          {ruleLines.map((line, n) => (
+                            <li key={n}>{line}</li>
+                          ))}
+                        </ol>
+                      ) : (
+                        live[f.key]
+                      )}
+                    </dd>
                   </div>
                 );
               })}

@@ -67,6 +67,8 @@ export const detailCopy = {
   prizesSoon: "Prizes announced soon",
   hostedBy: (who) => `Hosted by ${who}`,
   register: "Continue to register",
+  caseFile: "Case file", // EDITABLE: the dossier head on phones ("Case file 03 · Arts")
+  stamp: "Classified", // EDITABLE: the stamp on the dossier
   registerSoon: "Opens soon",
   close: "Close mission file",
   prev: "Previous mission",
