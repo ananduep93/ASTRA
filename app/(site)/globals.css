@@ -3402,3 +3402,89 @@ button.squad-row:focus-visible .squad-name {
     text-transform: uppercase;
   }
 }
+/* ---------------------------------------------------------- mission GALLERY
+   components/Programs/MissionGallery.jsx: every mission's card on an arc BEHIND the section (the
+   stage fills the whole deck), turned by the page scroll. Only the active mission's number, squad
+   and name show, smaller, at the bottom (over a soft dark scrim); the rest of the list is hidden. */
+.mgallery {
+  position: absolute;
+  inset: 0;
+  touch-action: pan-y; /* vertical swipes scroll the page; sideways ones step (MissionIndex) */
+  user-select: none;
+  -webkit-user-select: none;
+  pointer-events: auto;
+}
+.mgallery[data-pointer] {
+  cursor: pointer;
+}
+.mgallery-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.mindex-stage:has(.mgallery[data-ready="true"]) .mindex-card {
+  display: none;
+}
+:root[data-world="live"] .mindex--gallery .mindex-stage {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  height: auto;
+  margin: 0;
+  pointer-events: auto;
+  /* Desktop: the deck is a grid; an absolute child with AUTO placement is sized by the deck's whole
+     padding box (a placed one only gets its cell, inside the padding). */
+  grid-column: auto;
+  grid-row: auto;
+  align-self: stretch;
+  justify-self: stretch;
+}
+/* A soft dark floor under the name, so it reads over the cards. */
+:root[data-world="live"] .mindex--gallery .mindex-deck::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 40%;
+  background: linear-gradient(transparent, color-mix(in srgb, var(--astra-black) 88%, transparent) 70%);
+  pointer-events: none;
+}
+:root[data-world="live"] .mindex--gallery .programs-bar {
+  position: relative;
+  z-index: 2;
+}
+:root[data-world="live"] .mindex--gallery .mindex-window {
+  z-index: 2;
+  flex: none;
+  height: 30svh;
+  margin-top: auto;
+  pointer-events: none;
+}
+:root[data-world="live"] .mindex--gallery .index-row[data-active],
+:root[data-world="live"] .mindex--gallery .mindex-all {
+  pointer-events: auto;
+}
+/* Only the active mission: the others fade out (their slide stays, GSAP's transform). */
+:root[data-world="live"] .mindex--gallery .index-row:not([data-active]) {
+  opacity: 0 !important;
+  transition: opacity var(--astra-dur-fast) var(--astra-ease-out);
+}
+:root[data-world="live"] .mindex--gallery .index-name-in {
+  font-size: clamp(2rem, 10vw, 3.25rem);
+}
+:root[data-world="live"] .mindex--gallery .mindex-swipe-hint {
+  top: calc(var(--mg-card-bottom, 70%) + 12px);
+  bottom: auto;
+}
+@media (min-width: 900px) {
+  :root[data-world="live"] .mindex--gallery .mindex-window {
+    grid-column: 1 / -1;
+    align-self: end;
+    height: 32svh;
+  }
+  :root[data-world="live"] .mindex--gallery .index-name-in {
+    font-size: clamp(2.5rem, 4.5vw, 4.5rem);
+  }
+}

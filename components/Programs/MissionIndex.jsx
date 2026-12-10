@@ -43,6 +43,7 @@ import { catVar } from "@/lib/category";
 import ShapeArt from "./ShapeArt";
 import PosterLanyard, { LANYARD_EVENT } from "./PosterLanyard";
 import DecayPoster from "./DecayPoster";
+import MissionGallery from "@/components/Programs/MissionGallery";
 import ProgramPoster from "./ProgramPoster";
 import { cardImageNow, cardImageUrl, warmCardImages } from "@/lib/cardImage";
 import { decayAvailable } from "@/lib/decayShader";
@@ -102,14 +103,19 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs", va
   const [lanyard, setLanyard] = useState(false);
   // Else the decay card (DecayPoster: WebGL2, no reduced motion); else the dots print the poster.
   const [decay, setDecay] = useState(false);
+  // Else (first choice in cards mode) the mission GALLERY behind the list (MissionGallery: WebGL2).
+  const [gallery, setGallery] = useState(false);
+  const [galleryFailed, setGalleryFailed] = useState(false);
   useEffect(() => {
     const html = document.documentElement;
     // Only when the card hangs here (lib/motion.js detail.lanyard.place); else the dots print the poster.
     const check = () => {
       const live = html.dataset.world === "live" && !prefersReducedMotion();
       const hang = !MI.cards && DET.lanyard.place === "index" && live;
+      const wantGallery = MI.cards && MI.gallery.on && live;
       setLanyard(hang);
-      setDecay(!hang && live && decayAvailable());
+      setGallery(wantGallery);
+      setDecay(!hang && !wantGallery && live && decayAvailable());
     };
     check();
     const mo = new MutationObserver(check);
@@ -117,6 +123,8 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs", va
     return () => mo.disconnect();
   }, []);
   const root = useRef(null);
+  const stepRef = useRef(null); // the tick setup's stepTo (MissionGallery's mouse drag steps with it)
+  const galleryOn = gallery && !galleryFailed;
   // Cards mode with the decay card: draw the list's card pictures in idle time, before they are needed.
   useEffect(() => {
     if (MI.cards && decay) warmCardImages(ids);
@@ -266,6 +274,9 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs", va
       measure();
       const ro = new ResizeObserver(measure);
       ro.observe(el);
+      // The window and the list change size on their own too (the gallery layout: a shorter window, smaller names).
+      ro.observe(win);
+      ro.observe(list);
       window.addEventListener(SETTLED_EVENT, measure);
       document.fonts?.ready.then(measure);
       const mo = new MutationObserver(() => requestAnimationFrame(measure)); // live <-> static
@@ -314,6 +325,7 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs", va
         else window.scrollTo(0, rowY(k));
         return true;
       };
+      stepRef.current = stepTo;
       const sideways = (dx, dy) => Math.abs(dx) >= MI.swipe && Math.abs(dx) > Math.abs(dy) * MI.swipeRatio;
       let sw = null;
       const onSwipeStart = (e) => {
@@ -554,6 +566,7 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs", va
         const t = i + u * u * (3 - 2 * u);
         const c = S > 1 ? M.centres[i] + (M.centres[i + 1] - M.centres[i]) * (t - i) : M.centres[0];
         const ty = Math.round((M.focus - c) * 10) / 10;
+        indexState.pos = Math.min(t, N - 1); // MissionGallery glides after this
         if (ty !== lastTy) {
           list.style.transform = `translate3d(0, ${ty}px, 0)`;
           lastTy = ty;
@@ -673,7 +686,7 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs", va
     <section
       id="programs"
       ref={root}
-      className={home ? "mindex" : "mindex mindex--all"}
+      className={`${home ? "mindex" : "mindex mindex--all"}${galleryOn ? " mindex--gallery" : ""}`}
       aria-labelledby="mindex-title"
       style={{ "--mi-dim": MI.dim, "--mi-travel": `${(S - 1) * MI.rowVh}svh`, "--mi-travel-touch": `${(S - 1) * MI.touch.rowVh}svh`, "--mi-tail": `${MI.tailSvh}svh` }}
     >
@@ -719,8 +732,17 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs", va
               ))}
             {/* Touch screens: a quiet hint that the list swipes sideways too. */}
             {MI.cards && <p className="mindex-swipe-hint">{DCOPY.swipeHint}</p>}
+            {/* The gallery: every card on an arc, turned by the page scroll; a card click opens it. */}
+            {galleryOn && (
+              <MissionGallery
+                ids={IDS}
+                onPick={(k) => root.current?.querySelectorAll(".index-row")[k]?.click()}
+                onStep={(dir) => stepRef.current?.(dir)}
+                onFail={() => setGalleryFailed(true)}
+              />
+            )}
             {/* The card itself opens the active mission's file (the row's own button does the work). */}
-            {MI.cards && (
+            {MI.cards && !galleryOn && (
               <button
                 type="button"
                 className="mindex-stage-open"

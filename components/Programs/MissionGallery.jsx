@@ -1,0 +1,457 @@
+"use client";
+
+/**
+ * The MISSION GALLERY: every mission's card (its poster, or the card drawn from its facts,
+ * lib/cardImage.js) on a gentle arc behind the mission list. Adapted from React Bits
+ * "CircularGallery" (WebGL2, one textured, curved quad per card) for ASTRA:
+ *  - portrait 3:4 cards, finite (no wrap-around), no titles (the list shows the active name);
+ *  - it takes no wheel / drag scroll of its own: the PAGE scroll drives it. MissionIndex writes
+ *    where the list is (indexState.pos, rows as a float) and the gallery glides after it, so the
+ *    mission you scroll to comes to rest in the centre by itself;
+ *  - a tap / click on a card opens THAT mission (onPick); a sideways mouse drag steps one mission
+ *    (onStep; touch swipes are handled by MissionIndex on the whole deck);
+ *  - cards away from the centre are darker and a little smaller; they ripple while moving;
+ *  - all values come from lib/motion.js missionIndex.gallery; nothing draws while nothing moves.
+ * Without WebGL2 it renders nothing and marks data-failed: the plain cards beside the list stay.
+ */
+import { useEffect, useRef } from "react";
+import { missionIndex as MI, prefersReducedMotion } from "@/lib/motion";
+import { indexState } from "@/lib/missionIndex";
+import { cardImageUrl } from "@/lib/cardImage";
+
+const G = MI.gallery;
+const SEG_X = 24;
+const SEG_Y = 18;
+const WORLD_HEIGHT = 16.57; // the original's bend unit (bend 3 = a curve this tall in its world units)
+
+const VERTEX = `#version 300 es
+in vec2 aPosition;
+uniform vec2 uResolution;
+uniform vec2 uCenter;
+uniform vec2 uSize;
+uniform float uAngle;
+uniform float uPad;
+uniform float uWave;
+uniform float uWaveTime;
+uniform float uFocal;
+out vec2 vLocal;
+void main() {
+  vec2 local = aPosition * (uSize + 2.0 * uPad);
+  vec2 unit = local / max(uSize, vec2(1.0));
+  float z = uWave * (sin(unit.x * 4.0 + uWaveTime) + cos(unit.y * 2.0 + uWaveTime)) * 0.5;
+  float depth = uFocal / max(uFocal - z, 1.0);
+  float c = cos(uAngle);
+  float s = sin(uAngle);
+  vec2 turned = vec2(c * local.x - s * local.y, s * local.x + c * local.y);
+  vLocal = local;
+  gl_Position = vec4((uCenter + turned * depth) / (uResolution * 0.5), 0.0, 1.0);
+}`;
+
+const FRAGMENT = `#version 300 es
+precision highp float;
+uniform sampler2D uTexture;
+uniform vec2 uResolution;
+uniform vec2 uSize;
+uniform float uRadius;
+uniform float uImageAspect;
+uniform float uReady;
+uniform vec3 uPlaceholder;
+uniform float uDim;
+uniform float uAlpha;
+uniform float uFade;
+uniform float uShadow;
+uniform float uBlur;
+uniform vec2 uShadowOffset;
+in vec2 vLocal;
+out vec4 outColor;
+float roundBox(vec2 p, vec2 b, float r) {
+  vec2 q = abs(p) - b + r;
+  return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+}
+float smoother(float x) {
+  x = clamp(x, 0.0, 1.0);
+  return x * x * x * (x * (x * 6.0 - 15.0) + 10.0);
+}
+float edgeFade() {
+  if (uFade <= 0.0) return 1.0;
+  float u = gl_FragCoord.x / uResolution.x;
+  return smoother(u / uFade) * smoother((1.0 - u) / uFade);
+}
+void main() {
+  vec2 extent = uSize * 0.5;
+  if (uShadow > 0.0) {
+    float d = roundBox(vLocal - uShadowOffset, extent, uRadius);
+    float a = uShadow * (1.0 - smoothstep(-uBlur, uBlur, d)) * uAlpha * edgeFade();
+    outColor = vec4(0.0, 0.0, 0.0, a);
+    return;
+  }
+  float d = roundBox(vLocal, extent, uRadius);
+  float pixel = max(length(vec2(dFdx(d), dFdy(d))), 1e-4);
+  float cover = clamp(0.5 - d / pixel, 0.0, 1.0);
+  vec2 uv = vLocal / uSize + 0.5;
+  float aspect = uSize.x / uSize.y;
+  vec2 crop = aspect > uImageAspect ? vec2(1.0, uImageAspect / aspect) : vec2(aspect / uImageAspect, 1.0);
+  vec3 image = texture(uTexture, (uv - 0.5) * crop + 0.5).rgb;
+  vec3 color = mix(uPlaceholder, image, uReady) * (1.0 - uDim);
+  float body = cover * mix(0.35, 1.0, uReady);
+  outColor = vec4(color * body, body) * uAlpha * edgeFade();
+}`;
+
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const mix = (a, b, t) => a + (b - a) * t;
+const smooth = (v) => v * v * (3 - 2 * v);
+
+function compile(gl, type, src) {
+  const sh = gl.createShader(type);
+  if (!sh) return null;
+  gl.shaderSource(sh, src);
+  gl.compileShader(sh);
+  if (gl.getShaderParameter(sh, gl.COMPILE_STATUS)) return sh;
+  gl.deleteShader(sh);
+  return null;
+}
+
+function link(gl) {
+  const v = compile(gl, gl.VERTEX_SHADER, VERTEX);
+  const f = compile(gl, gl.FRAGMENT_SHADER, FRAGMENT);
+  const program = gl.createProgram();
+  if (!v || !f || !program) return null;
+  gl.attachShader(program, v);
+  gl.attachShader(program, f);
+  gl.bindAttribLocation(program, 0, "aPosition");
+  gl.linkProgram(program);
+  gl.deleteShader(v);
+  gl.deleteShader(f);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+    gl.deleteProgram(program);
+    return null;
+  }
+  const u = {};
+  const n = gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS);
+  for (let i = 0; i < n; i++) {
+    const info = gl.getActiveUniform(program, i);
+    if (info) u[info.name] = gl.getUniformLocation(program, info.name);
+  }
+  return { program, u };
+}
+
+export default function MissionGallery({ ids, onPick, onStep, onFail, className = "mgallery" }) {
+  const rootRef = useRef(null);
+  const canvasRef = useRef(null);
+  const cb = useRef({ onPick, onStep, onFail });
+  useEffect(() => {
+    cb.current = { onPick, onStep, onFail };
+  });
+
+  useEffect(() => {
+    const root = rootRef.current;
+    const canvas = canvasRef.current;
+    const gl = canvas?.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false });
+    const prog = gl && link(gl);
+    if (!root || !gl || !prog) {
+      if (root) root.dataset.failed = "true";
+      cb.current.onFail?.(); // the plain cards beside the list take over
+      return undefined;
+    }
+    const { u } = prog;
+    const reduce = prefersReducedMotion();
+    const touch = window.matchMedia("(pointer: coarse)").matches;
+    const count = ids.length;
+
+    // One shared grid of (SEG_X x SEG_Y) cells: bent by the vertex shader's wave.
+    const verts = [];
+    for (let y = 0; y <= SEG_Y; y++) for (let x = 0; x <= SEG_X; x++) verts.push(x / SEG_X - 0.5, y / SEG_Y - 0.5);
+    const idx = [];
+    for (let y = 0; y < SEG_Y; y++) {
+      for (let x = 0; x < SEG_X; x++) {
+        const a = y * (SEG_X + 1) + x;
+        const c = a + SEG_X + 1;
+        idx.push(a, a + 1, c + 1, a, c + 1, c);
+      }
+    }
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    const vbo = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(verts), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    const ibo = gl.createBuffer();
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(idx), gl.STATIC_DRAW);
+    const blank = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, blank);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 0]));
+
+    // Each mission's card texture (its poster or its drawn card), loaded as it becomes ready.
+    let alive = true;
+    const tex = ids.map(() => ({ texture: null, aspect: 0.75, ready: 0, loaded: false }));
+    ids.forEach((id, k) => {
+      cardImageUrl(id).then((url) => {
+        if (!alive || !url) return;
+        const img = new Image();
+        img.decoding = "async";
+        img.onload = () => {
+          if (!alive) return;
+          const t = gl.createTexture();
+          gl.bindTexture(gl.TEXTURE_2D, t);
+          gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+          gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+          gl.generateMipmap(gl.TEXTURE_2D);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+          tex[k].texture = t;
+          tex[k].aspect = img.naturalWidth / Math.max(1, img.naturalHeight);
+          tex[k].loaded = true;
+          dirty = true;
+        };
+        img.src = url;
+      });
+    });
+
+    const view = { w: 1, h: 1, ratio: 1 };
+    const st = { scroll: 0, velocity: 0, waveTime: 0, intro: reduce ? 1 : 0, introOn: false, spacing: 1 };
+    let cards = [];
+    let dirty = true;
+    let visible = true;
+    let raf = 0;
+    let last = 0;
+
+    const measure = () => {
+      const h = 0.6 * view.h * G.itemSize;
+      const w = h * G.aspect;
+      const s = Math.min(1, (view.w * 0.82) / w);
+      return { w: w * s, h: h * s, spacing: w * s * (1 + G.gap) };
+    };
+    const arcOf = (x) => {
+      if (!G.bend) return { y: 0, angle: 0 };
+      const depth = (Math.abs(G.bend) * view.h) / WORLD_HEIGHT;
+      const half = Math.max(view.w, view.h * 1.9) / 2;
+      const radius = (half * half + depth * depth) / (2 * depth);
+      const reach = Math.min(Math.abs(x), half, radius * 0.999);
+      const arc = radius - Math.sqrt(radius * radius - reach * reach);
+      const angle = Math.sign(x) * Math.asin(reach / radius);
+      return G.bend > 0 ? { y: -arc, angle: -angle } : { y: arc, angle };
+    };
+
+    const resize = () => {
+      view.w = Math.max(1, root.clientWidth);
+      view.h = Math.max(1, root.clientHeight);
+      view.ratio = Math.min(window.devicePixelRatio || 1, touch ? G.dprTouch : G.dpr);
+      canvas.width = Math.round(view.w * view.ratio);
+      canvas.height = Math.round(view.h * view.ratio);
+      const m = measure();
+      if (st.spacing > 1 && m.spacing !== st.spacing) st.scroll = (st.scroll / st.spacing) * m.spacing;
+      st.spacing = m.spacing;
+      // Where the centre card's bottom edge is (px from the top): the swipe hint sits under it.
+      const bottom = view.h / 2 - view.h * G.centerY + m.h / 2;
+      root.parentElement?.style.setProperty("--mg-card-bottom", `${Math.round(bottom)}px`);
+      dirty = true;
+    };
+
+    const layout = () => {
+      const m = measure();
+      const lift = view.h * G.centerY;
+      const introE = 1 - Math.pow(1 - st.intro, 3);
+      const scroll = st.scroll + (1 - introE) * m.spacing * 1.6; // the intro: cards slide in from the right
+      const out = [];
+      for (let k = 0; k < count; k++) {
+        const x = k * m.spacing - scroll;
+        if (Math.abs(x) > view.w / 2 + m.spacing) continue;
+        const arc = arcOf(x);
+        const off = Math.abs(x) / m.spacing; // 0 at the centre, 1 one card away
+        const order = Math.abs(k * m.spacing - st.scroll) / m.spacing;
+        const shown = smooth(clamp(st.intro * 2.2 - order * 0.22, 0, 1));
+        const scale = 1 - Math.min(1, off) * G.sideScale;
+        out.push({
+          k,
+          x,
+          y: arc.y + lift - (1 - shown) * m.h * 0.18,
+          angle: arc.angle,
+          w: m.w * scale,
+          h: m.h * scale,
+          radius: G.radius * Math.min(m.w, m.h),
+          alpha: shown,
+          dim: Math.min(1, off) * G.sideDim,
+        });
+      }
+      out.sort((a, b) => Math.abs(b.x) - Math.abs(a.x)); // the centre card draws last (on top)
+      cards = out;
+      return m;
+    };
+
+    const draw = (m) => {
+      const r = view.ratio;
+      const speed = Math.min(Math.abs(st.velocity) / Math.max(m.spacing * 4, 1), 1);
+      const wavePx = reduce ? 0 : G.wave * speed * view.h * 0.08 * r;
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      gl.useProgram(prog.program);
+      gl.bindVertexArray(vao);
+      gl.uniform2f(u.uResolution, canvas.width, canvas.height);
+      gl.uniform1f(u.uFocal, view.h * 1.207 * r);
+      gl.uniform1f(u.uWaveTime, st.waveTime);
+      gl.uniform1f(u.uFade, G.fadeEdges);
+      gl.uniform3f(u.uPlaceholder, 0.09, 0.1, 0.09);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.uniform1i(u.uTexture, 0);
+      const n = SEG_X * SEG_Y * 6;
+      const blur = Math.max(10, m.h * 0.09) * r;
+      const place = (c) => {
+        gl.uniform2f(u.uCenter, c.x * r, c.y * r);
+        gl.uniform2f(u.uSize, c.w * r, c.h * r);
+        gl.uniform1f(u.uAngle, c.angle);
+        gl.uniform1f(u.uRadius, Math.min(c.radius, c.w / 2, c.h / 2) * r);
+        gl.uniform1f(u.uWave, wavePx);
+        gl.uniform1f(u.uAlpha, c.alpha);
+      };
+      if (G.shadow > 0) {
+        gl.uniform1f(u.uShadow, G.shadow);
+        gl.uniform1f(u.uBlur, blur);
+        gl.uniform2f(u.uShadowOffset, 0, -blur * 0.45);
+        gl.uniform1f(u.uPad, blur * 1.6);
+        gl.bindTexture(gl.TEXTURE_2D, blank);
+        cards.forEach((c) => {
+          place(c);
+          gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_SHORT, 0);
+        });
+      }
+      gl.uniform1f(u.uShadow, 0);
+      gl.uniform1f(u.uPad, 4 * r);
+      cards.forEach((c) => {
+        place(c);
+        const t = tex[c.k];
+        gl.bindTexture(gl.TEXTURE_2D, t.texture || blank);
+        gl.uniform1f(u.uImageAspect, t.aspect);
+        gl.uniform1f(u.uReady, t.ready);
+        gl.uniform1f(u.uDim, c.dim);
+        gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_SHORT, 0);
+      });
+    };
+
+    const frame = (now) => {
+      raf = requestAnimationFrame(frame);
+      const dt = last ? clamp((now - last) / 1000, 0.0005, 0.05) : 1 / 60;
+      last = now;
+      if (!visible || document.hidden) return;
+      // The list's position (rows, float) -> the gallery's target; it glides after it.
+      const pos = clamp(indexState.pos || 0, 0, count - 1);
+      const target = pos * st.spacing;
+      if (indexState.on && !st.introOn) {
+        st.introOn = true; // the first time the list shows: the cards glide in
+        if (!reduce && st.intro >= 1) st.intro = 0;
+        if (!last || st.scroll === 0) st.scroll = target;
+      }
+      const follow = reduce ? 1 : 1 - Math.pow(1 - G.follow, dt * 60);
+      const before = st.scroll;
+      st.scroll += (target - st.scroll) * follow;
+      if (Math.abs(target - st.scroll) < 0.05) st.scroll = target;
+      const v = (st.scroll - before) / dt;
+      st.velocity += (v - st.velocity) * (1 - Math.exp(-dt / 0.08));
+      if (Math.abs(st.velocity) < 0.5) st.velocity = 0;
+      let moving = st.scroll !== before || st.velocity !== 0;
+      if (st.introOn && st.intro < 1) {
+        st.intro = Math.min(1, st.intro + dt / G.intro);
+        moving = true;
+      }
+      tex.forEach((t) => {
+        if (!t.loaded || t.ready >= 1) return;
+        t.ready = reduce ? 1 : Math.min(1, t.ready + dt / 0.45);
+        moving = true;
+      });
+      if (moving) st.waveTime += dt * 2.4;
+      if (!moving && !dirty) return; // nothing changed: no draw
+      dirty = false;
+      draw(layout());
+      if (root.dataset.ready !== "true") root.dataset.ready = "true";
+    };
+
+    // Pointer: a tap / click opens the card under it; a sideways mouse drag steps one mission.
+    const point = (e) => {
+      const b = root.getBoundingClientRect();
+      return { x: e.clientX - b.left - b.width / 2, y: b.height / 2 - (e.clientY - b.top) };
+    };
+    const hit = ({ x, y }) => {
+      for (let i = cards.length - 1; i >= 0; i--) {
+        const c = cards[i];
+        if (c.alpha < 0.05) continue;
+        const dx = x - c.x;
+        const dy = y - c.y;
+        const cs = Math.cos(-c.angle);
+        const sn = Math.sin(-c.angle);
+        if (Math.abs(cs * dx - sn * dy) <= c.w / 2 && Math.abs(sn * dx + cs * dy) <= c.h / 2) return c;
+      }
+      return null;
+    };
+    let press = null;
+    const onDown = (e) => {
+      if (e.button !== 0) return;
+      press = { x: e.clientX, y: e.clientY, type: e.pointerType, p: point(e) };
+    };
+    const onUp = (e) => {
+      if (!press) return;
+      const dx = e.clientX - press.x;
+      const dy = e.clientY - press.y;
+      const was = press;
+      press = null;
+      if (Math.hypot(dx, dy) <= MI.dragSlop) {
+        const c = hit(was.p);
+        if (c) cb.current.onPick?.(c.k);
+        return;
+      }
+      // Touch swipes: MissionIndex's deck listener steps (it covers the whole deck).
+      if (was.type === "mouse" && Math.abs(dx) >= MI.swipe && Math.abs(dx) > Math.abs(dy) * MI.swipeRatio) {
+        cb.current.onStep?.(dx < 0 ? 1 : -1);
+      }
+    };
+    const onMove = (e) => {
+      if (e.pointerType !== "mouse") return;
+      if (hit(point(e))) root.setAttribute("data-pointer", "");
+      else root.removeAttribute("data-pointer");
+    };
+    const onLeave = () => root.removeAttribute("data-pointer");
+
+    const ro = new ResizeObserver(resize);
+    ro.observe(root);
+    const io = new IntersectionObserver((entries) => {
+      visible = entries.some((en) => en.isIntersecting);
+      dirty = true;
+    });
+    io.observe(root);
+    root.addEventListener("pointerdown", onDown);
+    window.addEventListener("pointerup", onUp);
+    root.addEventListener("pointermove", onMove);
+    root.addEventListener("pointerleave", onLeave);
+    resize();
+    raf = requestAnimationFrame(frame);
+
+    return () => {
+      alive = false;
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+      io.disconnect();
+      root.removeEventListener("pointerdown", onDown);
+      window.removeEventListener("pointerup", onUp);
+      root.removeEventListener("pointermove", onMove);
+      root.removeEventListener("pointerleave", onLeave);
+      tex.forEach((t) => t.texture && gl.deleteTexture(t.texture));
+      gl.deleteTexture(blank);
+      gl.deleteProgram(prog.program);
+      gl.deleteBuffer(vbo);
+      gl.deleteBuffer(ibo);
+      gl.deleteVertexArray(vao);
+    };
+  }, [ids]);
+
+  return (
+    <div ref={rootRef} className={className} aria-hidden="true">
+      <canvas ref={canvasRef} className="mgallery-canvas" />
+    </div>
+  );
+}
