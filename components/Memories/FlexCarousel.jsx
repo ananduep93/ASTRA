@@ -459,6 +459,19 @@ const FlexCarousel = ({
     const focus = { index: -1, pending: -1, t: 0, v: 0, target: 0 };
     let instances = [];
     const uploads = []; // posters decoded and waiting for their GPU upload (one per frame)
+    // Off screen (built ahead of time, Memories.jsx), frames do not run: upload the posters in idle
+    // moments instead, one at a time, so they are all on the GPU before the carousel is seen.
+    let idlePump = 0;
+    const pumpIdle = () => {
+      if (idlePump || !uploads.length || visible) return;
+      const run = () => {
+        idlePump = 0;
+        if (!alive || visible || !uploads.length) return;
+        uploads.shift()();
+        pumpIdle();
+      };
+      idlePump = window.requestIdleCallback ? window.requestIdleCallback(run, { timeout: 1500 }) : window.setTimeout(run, 50);
+    };
 
     const loadSlot = (item, index) => {
       const texture = new Texture(gl, {
@@ -493,35 +506,18 @@ const FlexCarousel = ({
         texture.update();
         slot.image = [img.width, img.height];
         slot.aspect = slot.image[0] / slot.image[1];
-        try {
-          const probe = document.createElement('canvas');
-          probe.width = 8;
-          probe.height = 8;
-          const ctx = probe.getContext('2d', { willReadFrequently: true });
-          if (ctx) {
-            ctx.drawImage(img.source, 0, 0, 8, 8);
-            const data = ctx.getImageData(0, 0, 8, 8).data;
-            const avg = [0, 0, 0];
-            for (let i = 0; i < data.length; i += 4) {
-              avg[0] += data[i];
-              avg[1] += data[i + 1];
-              avg[2] += data[i + 2];
-            }
-            slot.color = avg.map(v => v / 64 / 255);
-          }
-        } catch {
-          slot.color = PLACEHOLDER;
-        }
+        slot.color = img.swatch || PLACEHOLDER; // worked out while decoding (lib/gpuImage.js)
         slot.loaded = true;
         dirty = true;
         start();
       };
       let cancelled = false;
-      loadGpuImage(item.src).then(
+      loadGpuImage(item.src, { swatch: true }).then(
         img => {
           if (cancelled || !alive || !slots.includes(slot)) return img.close();
           pending = img;
           uploads.push(upload);
+          pumpIdle();
           start();
         },
         () => {
