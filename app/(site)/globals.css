@@ -2697,9 +2697,8 @@ button.squad-row:focus-visible .squad-name {
   text-align: center;
   text-transform: uppercase;
   color: color-mix(in srgb, var(--astra-white) 60%, transparent);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  line-height: 1.35;
+  text-wrap: balance;
 }
 /* A finished organiser poster: the image is the whole card (no panel, no frame). */
 .pposter--image {
