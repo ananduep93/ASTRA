@@ -18,13 +18,18 @@ export const SQUADS = ["Arts", "Tech", "Gaming", "Business", "Fun", "Social Work
  * "Prizes announced soon" until its prizes are confirmed.
  * The admin panel (database) wins over these values whenever it has its own.
  */
+export const EVENT_DATE = "January 12";
+export const EVENT_VENUE = "Don Bosco College, Mampetta";
+const venueText = (room) => (room && room !== "College premises" ? `${EVENT_VENUE} (${room})` : EVENT_VENUE);
 const program = (id, name, squad, d = {}) => ({
   id,
   name,
   squad,
-  date: TBA,
+  // Event day (confirmed by the organisers): January 12 for every mission.
+  date: EVENT_DATE,
   time: d.time ?? TBA,
-  venue: d.venue ?? TBA,
+  // Event venue (confirmed): the college. A room is added in brackets where the form named one.
+  venue: venueText(d.venue),
   contact: d.contact ?? TBA,
   team: d.team ?? TBA,
   fee: d.fee ?? TBA,

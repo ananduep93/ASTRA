@@ -175,7 +175,7 @@ html[data-world="live"] .hero-title-wrap {
 .hero-cards-link {
   position: fixed;
   left: 50%;
-  bottom: calc(var(--hud-edge-b, 24px) + 118px);
+  bottom: calc(var(--hud-edge-b, 24px) + 40px); /* under the scroll cue, which comes first */
   z-index: 11; /* over the page content (10), like the scroll cue */
   /* A quiet shortcut, not a main button: the missions after the hero are the main list. */
   display: inline-flex;
@@ -1170,7 +1170,7 @@ button.squad-row:focus-visible .squad-name {
 .scroll-cue {
   position: fixed;
   left: 50%;
-  bottom: calc(var(--hud-edge-b) + 40px); /* where the Enter button was (it is gone by then) */
+  bottom: calc(var(--hud-edge-b) + 118px); /* above the browse link: scroll is the main way in */
   z-index: 11;
   display: flex;
   flex-direction: column;
@@ -1413,6 +1413,25 @@ button.squad-row:focus-visible .squad-name {
   font-weight: 800;
   line-height: 1;
   text-transform: uppercase;
+}
+/* The map: rounded, a thin accent edge, a little darker than the page; the link sits under it. */
+.footer-map {
+  width: 100%;
+  max-width: 22rem;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  border-top: 2px solid var(--astra-accent-deep);
+  border-radius: 12px;
+  background: color-mix(in srgb, currentColor 6%, transparent);
+  margin: 0.25rem 0 0.5rem;
+}
+.footer-map iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  filter: grayscale(0.25) contrast(1.05);
 }
 .footer-maps {
   display: inline-flex;
