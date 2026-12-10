@@ -22,10 +22,14 @@ ok(programs.slice(-4).map((p) => p.id).join() === "reverse-marketing,shark-tank,
 ok(byId["fashion-show-group"]?.squad === "Arts", "Fashion Show Group stays in Arts");
 ok(byId["shark-tank"]?.subtitle === "Business Idea Presentation", "Shark Tank subtitle");
 
+console.log("\n# event day and venue (set for every mission: January 12, Don Bosco College, Mampetta)");
+ok(programs.every((p) => p.date === "January 12"), "every program is on January 12");
+ok(programs.every((p) => typeof p.venue === "string" && p.venue.startsWith("Don Bosco College, Mampetta")), "every program is at Don Bosco College, Mampetta");
+
 console.log("\n# new programs: nothing invented");
 for (const id of ["reverse-marketing", "shark-tank", "best-social-worker", "marketing-game"]) {
   const p = byId[id];
-  ok(p && ["fee", "team", "rules", "date", "venue", "time", "contact"].every((k) => p[k] === TBA), `${id}: fee, team, rules, date, venue, time, contact are TBA`);
+  ok(p && ["fee", "team", "rules", "time", "contact"].every((k) => p[k] === TBA), `${id}: fee, team, rules, time, contact are TBA`);
 }
 
 console.log("\n# hosted by");
