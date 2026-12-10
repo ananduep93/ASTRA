@@ -3543,17 +3543,6 @@ button.squad-row:focus-visible .squad-name {
   .detail-dossier-case {
     color: color-mix(in srgb, var(--astra-white) 72%, transparent);
   }
-  /* The stamp thumps down (scale + fade) each time a file opens: transform + opacity only. */
-  .detail-stamp {
-    padding: 2px 8px;
-    border: 2px solid var(--astra-accent);
-    color: var(--astra-accent);
-    font-family: var(--astra-font-display);
-    font-size: 0.875rem;
-    letter-spacing: 0.12em;
-    transform: rotate(-8deg);
-    animation: astra-stamp var(--astra-dur-base) var(--astra-ease-out) var(--astra-dur-fast) both;
-  }
   /* The name: no accent underline (the dashed head line does that job now). */
   .detail .detail-rule {
     display: none;
@@ -3605,16 +3594,6 @@ button.squad-row:focus-visible .squad-name {
     color: var(--astra-accent);
   }
 }
-@keyframes astra-stamp {
-  from {
-    opacity: 0;
-    transform: rotate(-8deg) scale(1.8);
-  }
-  to {
-    opacity: 1;
-    transform: rotate(-8deg) scale(1);
-  }
-}
 @keyframes astra-file-line {
   from {
     opacity: 0;
@@ -3626,7 +3605,6 @@ button.squad-row:focus-visible .squad-name {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .detail-stamp,
   .detail .detail-facts div {
     animation-name: astra-fade;
   }

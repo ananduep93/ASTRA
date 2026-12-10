@@ -237,6 +237,9 @@ export default function MissionGallery({ ids, onPick, onStep, onFail, className 
       return G.bend > 0 ? { y: -arc, angle: -angle } : { y: arc, angle };
     };
 
+    // Tall (phone) screens: the centre card sits higher, so the hint and the name under it have room.
+    const centerY = () => (view.h > view.w * 1.2 ? G.centerYTall : G.centerY);
+
     const resize = () => {
       view.w = Math.max(1, root.clientWidth);
       view.h = Math.max(1, root.clientHeight);
@@ -247,14 +250,14 @@ export default function MissionGallery({ ids, onPick, onStep, onFail, className 
       if (st.spacing > 1 && m.spacing !== st.spacing) st.scroll = (st.scroll / st.spacing) * m.spacing;
       st.spacing = m.spacing;
       // Where the centre card's bottom edge is (px from the top): the swipe hint sits under it.
-      const bottom = view.h / 2 - view.h * G.centerY + m.h / 2;
+      const bottom = view.h / 2 - view.h * centerY() + m.h / 2;
       root.parentElement?.style.setProperty("--mg-card-bottom", `${Math.round(bottom)}px`);
       dirty = true;
     };
 
     const layout = () => {
       const m = measure();
-      const lift = view.h * G.centerY;
+      const lift = view.h * centerY();
       const introE = 1 - Math.pow(1 - st.intro, 3);
       const scroll = st.scroll + (1 - introE) * m.spacing * 1.6; // the intro: cards slide in from the right
       const out = [];

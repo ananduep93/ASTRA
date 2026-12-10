@@ -888,13 +888,11 @@ export default function ProgramDetail({ basePath = null, title = null }) {
             {lanyardOk && view.id && <PosterLanyard className="detail-lanyard" urls={POSTER_URLS} />}
           </div>
           <div className="detail-info">
-            {/* The dossier's head (phones: the mission file reads as a classified case file). Re-keyed per
-                mission, so the stamp thumps down again on every file. */}
+            {/* The dossier's head (phones: the mission file reads as a case file). */}
             <p className="detail-dossier" key={`dossier-${shown.id}`} aria-hidden="true">
               <span className="detail-dossier-case">
                 {COPY.caseFile} {pad(numberOf(shown.id))} · {shown.squad}
               </span>
-              <span className="detail-stamp">{COPY.stamp}</span>
             </p>
             <h2 id="detail-name" className="detail-name" key={shown.id}>
               {shown.name}
