@@ -7,7 +7,7 @@
  *  - a kinetic header (SplitText lines, state-based reveal) and one short line
  *  - five rows, one per squad (Arts, Tech, Gaming, Business, Fun): a row header
  *    (emblem, squad, "6 programs", arrow buttons) and a horizontal RAIL of
- *    poster cards with progress dots under it.
+ *    poster cards.
  *
  * Rails: native horizontal overflow with CSS scroll-snap (centre). Touch swipes
  * natively; the mouse can drag; arrow buttons and the left / right keys step
@@ -83,7 +83,7 @@ function goTo(rail, i, smooth = true) {
  * is full size, the others sit smaller; its number and print brighten through
  * `--on` (opacity only); the shape drifts with the rail (parallax); every card
  * tilts slightly with the swipe speed and settles back. Transforms only, no layout reads per frame (card centres are
- * measured on resize). Also: dots, arrow states, mouse drag (touch stays
+ * measured on resize). Also: arrow states, mouse drag (touch stays
  * native), left / right keys, arrows. Returns a cleanup function.
  */
 function wireRail(row) {
@@ -92,7 +92,6 @@ function wireRail(row) {
   const cards = cells.map((c) => c.querySelector(".card"));
   // Poster cards show the poster whole (no parallax inside them): only shape prints drift.
   const frames = cells.map((c) => c.querySelector(".card:not(.card--poster) .card-frame"));
-  const dots = [...row.querySelectorAll(".rail-dot")];
   const [prevBtn, nextBtn] = row.querySelectorAll(".rail-arrow");
   const calm = prefersReducedMotion() || isStatic(); // no float, no tilt, no parallax
   const F = PGM.focus;
@@ -109,7 +108,6 @@ function wireRail(row) {
   measure();
 
   const last = cells.map(() => ({ tf: "", on: "", px: "" })); // last written styles per card
-  let active = -1;
   let lastLeft = rail.scrollLeft;
   let vel = 0; // px per second, smoothed
   let tilt = 0;
@@ -136,15 +134,9 @@ function wireRail(row) {
       else delete rail.dataset.moving;
     }
     const mid = left + half;
-    let best = 0;
-    let bestD = Infinity;
     for (let i = 0; i < cells.length; i++) {
       const d = (centres[i] - mid) / Math.max(1, step); // cards from the centre (signed)
       const ad = Math.abs(d);
-      if (ad < bestD) {
-        bestD = ad;
-        best = i;
-      }
       const on = 1 - Math.min(1, ad); // 1 = the centre card
       const scale = F.sideScale + (1 - F.sideScale) * on;
       const y = F.lift * on;
@@ -157,10 +149,6 @@ function wireRail(row) {
         const px = `translate3d(${(clamp(-d, -1.5, 1.5) * PGM.parallax).toFixed(1)}%, 0, 0)`;
         if (frames[i] && px !== last[i].px) frames[i].style.transform = last[i].px = px;
       }
-    }
-    if (best !== active) {
-      active = best;
-      dots.forEach((dot, k) => (k === best ? dot.setAttribute("data-on", "") : dot.removeAttribute("data-on")));
     }
     if (prevBtn && prevBtn.disabled !== left <= 2) prevBtn.disabled = left <= 2;
     if (nextBtn && nextBtn.disabled !== left >= maxLeft) nextBtn.disabled = left >= maxLeft;
@@ -263,7 +251,7 @@ export default function Programs() {
   const liveOpen = (id) => !!live.programs.find((x) => x.id === id)?.open;
   const root = useRef(null);
 
-  /* Rails: centre scale, parallax, dots, arrows, drag, keys. */
+  /* Rails: centre scale, parallax, arrows, drag, keys. */
   useEffect(() => {
     const offs = [...root.current.querySelectorAll(".rail-row")].map(wireRail);
     return () => offs.forEach((off) => off());
@@ -294,14 +282,13 @@ export default function Programs() {
         },
       });
 
-      // One reveal per row: its header rises, the cards wipe up in turn, then the dots.
+      // One reveal per row: its header rises, the cards wipe up in turn, .
       const rows = [...el.querySelectorAll(".rail-row")].map((row) => {
         const tl = gsap.timeline({ paused: true });
         const head = row.querySelector(".rail-head");
         const cells = row.querySelectorAll(".rail-cell");
-        const dots = row.querySelector(".rail-dots");
         if (reduced) {
-          tl.from([head, ...cells, dots], { opacity: 0, duration: duration.base, ease: ease.out });
+          tl.from([head, ...cells], { opacity: 0, duration: duration.base, ease: ease.out });
         } else {
           tl.from(head, { opacity: 0, yPercent: 30, duration: duration.base, ease: ease.out });
           // Cards rise and fade in whole (no clip wipe): a card is never shown cropped at the top,
@@ -312,7 +299,6 @@ export default function Programs() {
             { opacity: 1, yPercent: 0, duration: duration.slow, ease: ease.expo, stagger: PGM.cardStagger },
             duration.fast
           );
-          tl.from(dots, { opacity: 0, duration: duration.base, ease: ease.out }, "<0.2");
         }
         return { row, r: stateReveal(() => tl) };
       });
@@ -428,12 +414,6 @@ export default function Programs() {
                 </li>
               ))}
             </ul>
-
-            <div className="rail-dots" aria-hidden="true">
-              {items.map((p) => (
-                <span key={p.id} className="rail-dot" />
-              ))}
-            </div>
           </section>
         );
       })}

@@ -14,6 +14,7 @@ import Hud from "@/components/HUD/Hud";
 import ScrollReadout from "@/components/Debug/ScrollReadout";
 import Footer from "@/components/Footer/Footer";
 import Memories from "@/components/Memories/Memories";
+import ProgramGrid from "@/components/Programs/ProgramGrid";
 import HeroExit from "@/components/Story/HeroExit";
 
 export const metadata = { alternates: { canonical: "/" } };
@@ -33,6 +34,8 @@ export default function Home() {
         <MissionIndex />
         {/* "Last year at ASTRA": dark, right after the missions (the finale screen was removed 2026-12-08). */}
         <Memories />
+        {/* One dummy card per program (all 15). */}
+        <ProgramGrid />
         {/* Then the off-white footer rises over it (the wipe). */}
         <Footer />
         <Hud />
