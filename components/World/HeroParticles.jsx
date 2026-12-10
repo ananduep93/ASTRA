@@ -535,6 +535,9 @@ export default function HeroParticles({ count, detailCount = count }) {
     let lastW = window.innerWidth;
     let lastH = window.innerHeight;
     let sampled = false;
+    // ?debug=1: window.__astraHero shows the sampling and the intro phase (tests).
+    const debugHero = new URLSearchParams(window.location.search).has("debug") ? { samples: [], intro: intro.current } : null;
+    if (debugHero) window.__astraHero = debugHero;
 
     // Emblem dots follow the letters (they are paired by position), so they are placed after every sample.
     const placeEmblem = () => {
@@ -572,6 +575,7 @@ export default function HeroParticles({ count, detailCount = count }) {
       if (sheet && tf) sheet.style.transform = "none";
       const sample = sampleWords(words);
       if (sheet && tf) sheet.style.transform = tf;
+      if (debugHero) debugHero.samples.push({ at: Math.round(performance.now()), lit: sample?.lit.length ?? 0, w: window.innerWidth, h: window.innerHeight });
       if (!sample) return;
       const geo = points.current.geometry;
       const scatter = geo.attributes.aScatter.array;
@@ -617,8 +621,24 @@ export default function HeroParticles({ count, detailCount = count }) {
     // Back on home from /programs (lib/route.js): its letters are on the page again.
     const onRoute = (e) => e.detail?.page === "home" && resample();
     window.addEventListener(ROUTE_EVENT, onRoute);
+    // Self-heal: if the letters could not be measured when sampled (hidden, not laid out yet: the
+    // canvas rebuilt after a phone took its GPU context away, a page change mid-way), the hero was
+    // left as plain stars with nothing to try again. Until a sample succeeds, look again now and then.
+    let busy = false;
+    const heal = setInterval(async () => {
+      if (sampled || busy || document.hidden || !allShown("[data-hero-word]").length) return;
+      busy = true;
+      try {
+        await resample();
+        // Found late, while the stars were already up: form the headline from them (Menu Home's replay).
+        if (sampled && intro.current.phase === "running") storyStatus.replayHero = true;
+      } finally {
+        busy = false;
+      }
+    }, hero.resampleRetryMs);
     return () => {
       cancelled = true;
+      clearInterval(heal);
       clearTimeout(timer);
       window.removeEventListener("resize", onResize);
       window.removeEventListener(ROUTE_EVENT, onRoute);

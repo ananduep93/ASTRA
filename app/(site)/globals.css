@@ -1433,6 +1433,7 @@ button.squad-row:focus-visible .squad-name {
   height: 100%;
   border: 0;
   filter: grayscale(0.25) contrast(1.05);
+  animation: astra-fade var(--astra-dur-base) var(--astra-ease-out) both;
 }
 .footer-maps {
   display: inline-flex;

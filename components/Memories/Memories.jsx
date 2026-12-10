@@ -282,7 +282,26 @@ export default function Memories() {
     if (!el || !flex) return undefined;
     const io = new IntersectionObserver(([e]) => e.isIntersecting && setNear(true), { rootMargin: "120% 0px" });
     io.observe(el);
-    return () => io.disconnect();
+    // Better still: build it while nobody is scrolling (the page still for MEM.carousel.idleBuildMs,
+    // then a browser idle moment). Built mid-scroll, its first frame froze the page for ~300 ms.
+    let quiet = 0;
+    let idle = 0;
+    const build = () => {
+      idle = window.requestIdleCallback ? window.requestIdleCallback(() => setNear(true), { timeout: 2000 }) : setTimeout(() => setNear(true), 0);
+    };
+    const wait = () => {
+      clearTimeout(quiet);
+      quiet = setTimeout(build, MEM.carousel.idleBuildMs);
+    };
+    wait();
+    window.addEventListener("scroll", wait, { passive: true });
+    return () => {
+      io.disconnect();
+      clearTimeout(quiet);
+      if (window.cancelIdleCallback) window.cancelIdleCallback(idle);
+      clearTimeout(idle);
+      window.removeEventListener("scroll", wait);
+    };
   }, [flex]);
 
   return (

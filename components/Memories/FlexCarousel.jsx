@@ -13,6 +13,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Renderer, Program, Mesh, Triangle, Plane, Texture, RenderTarget } from 'ogl';
 import { colors } from '@/lib/theme';
+import { loadGpuImage } from '@/lib/gpuImage';
 import { memories as MEM, REDUCED_MOTION_QUERY } from '@/lib/motion';
 
 import './FlexCarousel.css';
@@ -478,16 +479,19 @@ const FlexCarousel = ({
         image: [1, 1],
         dispose: () => {}
       };
-      const image = new Image();
-      image.crossOrigin = 'anonymous';
-      image.decoding = 'async';
-      // Decoded off the main thread first, then uploaded one poster per frame (uploads queue), so
-      // the posters arriving together never stall a frame on a phone.
+      // Decoded in the background into an ImageBitmap (lib/gpuImage.js), then uploaded one poster
+      // per frame (uploads queue): the upload is a copy, so a poster arriving never stalls a frame
+      // (an <img> upload decoded the poster inside the frame: 30-200 ms stutters while scrolling).
+      let pending = null;
       const upload = () => {
-        if (!alive || !slots.includes(slot)) return;
-        texture.image = image;
+        const img = pending;
+        pending = null;
+        if (!img) return;
+        if (!alive || !slots.includes(slot)) return img.close();
+        texture.flipY = !img.flipped;
+        texture.image = img.source;
         texture.update();
-        slot.image = [image.naturalWidth || 1, image.naturalHeight || 1];
+        slot.image = [img.width, img.height];
         slot.aspect = slot.image[0] / slot.image[1];
         try {
           const probe = document.createElement('canvas');
@@ -495,7 +499,7 @@ const FlexCarousel = ({
           probe.height = 8;
           const ctx = probe.getContext('2d', { willReadFrequently: true });
           if (ctx) {
-            ctx.drawImage(image, 0, 0, 8, 8);
+            ctx.drawImage(img.source, 0, 0, 8, 8);
             const data = ctx.getImageData(0, 0, 8, 8).data;
             const avg = [0, 0, 0];
             for (let i = 0; i < data.length; i += 4) {
@@ -512,26 +516,23 @@ const FlexCarousel = ({
         dirty = true;
         start();
       };
-      image.onload = () => {
-        if (!alive || !slots.includes(slot)) return;
-        const queue = () => {
-          if (!alive || !slots.includes(slot)) return;
+      let cancelled = false;
+      loadGpuImage(item.src).then(
+        img => {
+          if (cancelled || !alive || !slots.includes(slot)) return img.close();
+          pending = img;
           uploads.push(upload);
           start();
-        };
-        if (image.decode) image.decode().then(queue, queue);
-        else queue();
-      };
-      image.onerror = () => {
-        if (!alive) return;
-        slot.failed = true;
-        dirty = true;
-        start();
-      };
-      image.src = item.src;
+        },
+        () => {
+          if (cancelled || !alive) return;
+          slot.failed = true;
+          dirty = true;
+          start();
+        }
+      );
       slot.dispose = () => {
-        image.onload = null;
-        image.onerror = null;
+        cancelled = true;
         gl.deleteTexture(texture.texture);
       };
       return slot;
@@ -1217,6 +1218,9 @@ const FlexCarousel = ({
     resizeObserver.observe(container);
     const intersectionObserver = new IntersectionObserver(([entry]) => {
       visible = entry.isIntersecting;
+      // Built ahead of time (Memories.jsx, while the page is still): the posters upload and the
+      // intro waits from the moment it is first seen, not from when it was built.
+      if (visible && !introState.running && !introState.done) introState.readyAt = performance.now();
       start();
     });
     intersectionObserver.observe(container);

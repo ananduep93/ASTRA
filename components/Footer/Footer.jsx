@@ -38,6 +38,7 @@ import { scrollState, getLenis, startTrip } from "@/lib/scrollStore";
 import { stateReveal, isJump } from "@/lib/reveal";
 import { footerUi, menuUi } from "@/lib/siteUi";
 import RegisterPill from "@/components/Nav/RegisterPill";
+import FooterMap from "./FooterMap";
 import FooterWordmark from "./FooterWordmark";
 import { routeHeld } from "@/lib/route";
 
@@ -307,15 +308,8 @@ export default function Footer() {
                 <span className="footer-place-name">{site.location.name}</span>
                 <span>{site.location.place}</span>
               </p>
-              {/* A small map of the college (Google's own embed, loaded only when the footer is near: lazy). */}
-              <div className="footer-map">
-                <iframe
-                  src={site.location.embedHref}
-                  title={`Map: ${site.location.name}, ${site.location.place}`}
-                  loading="lazy"
-                  referrerPolicy="no-referrer-when-downgrade"
-                />
-              </div>
+              {/* A small map of the college (Google's own embed): started only once you stop on it (FooterMap). */}
+              <FooterMap src={site.location.embedHref} title={`Map: ${site.location.name}, ${site.location.place}`} />
               <a className="footer-maps" href={site.location.mapsHref} target="_blank" rel="noopener noreferrer">
                 <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
                   <path

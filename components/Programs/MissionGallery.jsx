@@ -18,6 +18,7 @@ import { useEffect, useRef } from "react";
 import { missionIndex as MI, prefersReducedMotion } from "@/lib/motion";
 import { indexState } from "@/lib/missionIndex";
 import { cardImageUrl } from "@/lib/cardImage";
+import { loadGpuImage } from "@/lib/gpuImage";
 
 const G = MI.gallery;
 const SEG_X = 24;
@@ -187,29 +188,30 @@ export default function MissionGallery({ ids, onPick, onStep, onFail, className 
     let alive = true;
     const tex = ids.map(() => ({ texture: null, aspect: 0.75, ready: 0, loaded: false }));
     ids.forEach((id, k) => {
-      cardImageUrl(id).then((url) => {
-        if (!alive || !url) return;
-        const img = new Image();
-        img.decoding = "async";
-        img.onload = () => {
-          if (!alive) return;
+      cardImageUrl(id)
+        // Decoded in the background (lib/gpuImage.js): the upload below is only a copy, no frame stalls.
+        .then((url) => (alive && url ? loadGpuImage(url, { crossOrigin: null }) : null))
+        .then((img) => {
+          if (!alive || !img) return img?.close();
           const t = gl.createTexture();
           gl.bindTexture(gl.TEXTURE_2D, t);
-          gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
-          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+          if (!img.flipped) gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img.source);
           gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+          img.close();
           gl.generateMipmap(gl.TEXTURE_2D);
           gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
           gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
           gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
           gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
           tex[k].texture = t;
-          tex[k].aspect = img.naturalWidth / Math.max(1, img.naturalHeight);
+          tex[k].aspect = img.width / Math.max(1, img.height);
           tex[k].loaded = true;
           dirty = true;
-        };
-        img.src = url;
-      });
+        })
+        .catch(() => {
+          /* the card stays a placeholder */
+        });
     });
 
     const view = { w: 1, h: 1, ratio: 1 };
