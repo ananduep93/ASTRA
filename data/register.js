@@ -59,6 +59,10 @@ export const registerCopy = {
   payNote: "You pay on Razorpay's secure window: UPI, card or net banking. We never see your card or UPI PIN. Your registration shows as Paid as soon as the payment goes through.",
   payNow: (amount) => `Pay ${amount}`,
   payAgain: "Try the payment again",
+  slideToPay: (amount) => `Slide to pay ${amount}`, // the SlideCommit label (keyboard: Enter also works)
+  slideAgain: "Slide to try again",
+  slideHint: "Slide the button to the end, or press Enter on it",
+  testSlide: "Slide: simulate success",
   payCancelled: "Payment not completed. Your registration is saved as Unpaid: you can pay now or later from this page.",
   payFailed: "That payment did not go through. No money was taken for it. You can try again.",
   phoneAgain: "Mobile number you registered with",

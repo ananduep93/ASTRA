@@ -3513,7 +3513,7 @@ button.squad-row:focus-visible .squad-name {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
-/* The dossier head (case number, squad, stamp): phones only. */
+/* The dossier head (case number, squad): phones only. */
 .detail-dossier {
   display: none;
 }

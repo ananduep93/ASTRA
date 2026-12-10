@@ -23,6 +23,7 @@ import { registerCopy as COPY, statusLabel } from "@/data/register";
 import { colors } from "@/lib/theme";
 import { cardImageUrl } from "@/lib/cardImage";
 import HoldButton from "@/components/HoldButton/HoldButton";
+import SlideCommit from "@/components/SlideCommit/SlideCommit";
 
 const CHECKOUT_JS = "https://checkout.razorpay.com/v1/checkout.js";
 // Valid under the browser's "v" regex flag (a bare "-" inside [...] is not).
@@ -586,16 +587,29 @@ function PayStep({ pending, onDone, setError }) {
       {!pending.phone && (
         <Field label={COPY.phoneAgain} value={phone} onChange={(e) => setPhone(e.target.value)} type="tel" inputMode="tel" autoComplete="tel-national" required pattern={PHONE_PATTERN} maxLength={20} />
       )}
-      <div className="reg-actions">
+      {/* Slide to pay (SlideCommit): a deliberate gesture before Razorpay's window opens. */}
+      <div className="reg-actions reg-actions--slide">
         {isTest ? (
           <>
-            <button type="button" className="reg-btn" disabled={busy || !phone} onClick={() => simulate("success")}>{COPY.testSuccess}</button>
+            <SlideCommit
+              label={COPY.testSlide}
+              busyLabel={COPY.working}
+              busy={busy}
+              disabled={!phone}
+              hint={COPY.slideHint}
+              onCommit={() => simulate("success")}
+            />
             <button type="button" className="reg-btn reg-btn--ghost" disabled={busy || !phone} onClick={() => simulate("failure")}>{COPY.testFailure}</button>
           </>
         ) : (
-          <button type="button" className="reg-btn" disabled={busy || !phone} onClick={payNow}>
-            {busy ? COPY.working : note ? COPY.payAgain : COPY.payNow(rupees(pending.amountPaise))}
-          </button>
+          <SlideCommit
+            label={note ? COPY.slideAgain : COPY.slideToPay(rupees(pending.amountPaise))}
+            busyLabel={COPY.working}
+            busy={busy}
+            disabled={!phone}
+            hint={COPY.slideHint}
+            onCommit={payNow}
+          />
         )}
       </div>
     </div>

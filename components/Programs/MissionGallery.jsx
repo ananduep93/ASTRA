@@ -19,8 +19,10 @@ import { missionIndex as MI, prefersReducedMotion } from "@/lib/motion";
 import { indexState } from "@/lib/missionIndex";
 import { cardImageUrl } from "@/lib/cardImage";
 import { loadGpuImage } from "@/lib/gpuImage";
+import { colors } from "@/lib/theme";
 
 const G = MI.gallery;
+const R = G.rays;
 const SEG_X = 24;
 const SEG_Y = 18;
 const WORLD_HEIGHT = 16.57; // the original's bend unit (bend 3 = a curve this tall in its world units)
@@ -98,6 +100,56 @@ void main() {
   outColor = vec4(color * body, body) * uAlpha * edgeFade();
 }`;
 
+// LIGHT RAYS (adapted from React Bits "LightRays"): one full-screen triangle drawn under the cards.
+// Two sets of beams from a source above the section, shimmering, brighter near the top.
+const RAYS_VERTEX = `#version 300 es
+void main() {
+  vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
+  gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
+}`;
+
+const RAYS_FRAGMENT = `#version 300 es
+precision highp float;
+uniform vec2 uRes;
+uniform float uTime;
+uniform vec2 uOrigin;
+uniform vec2 uDir;
+uniform vec3 uColor;
+uniform float uSpread;
+uniform float uLength;
+uniform float uFadeLen;
+uniform float uSpeed;
+uniform float uDistort;
+uniform float uNoise;
+uniform float uGlow;
+uniform float uStrength;
+out vec4 outColor;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+float beam(vec2 p, float a, float b, float speed) {
+  vec2 d = p - uOrigin;
+  float len = length(d);
+  float c = dot(d / max(len, 1e-3), uDir);
+  float ang = c + uDistort * sin(uTime * 2.0 + len / uRes.y * 6.0) * 0.2;
+  float cone = pow(max(ang, 0.0), 1.0 / max(uSpread, 0.001));
+  float reach = uRes.x * uLength;
+  float fall = clamp((reach - len) / reach, 0.0, 1.0);
+  float far = uRes.x * uFadeLen;
+  float fade = clamp((far - len) / far, 0.5, 1.0);
+  float body = clamp(0.75 + 0.15 * sin(ang * a + uTime * speed) + 0.2 * cos(-ang * b + uTime * speed), 0.0, 1.0);
+  return body * fall * fade * cone;
+}
+void main() {
+  vec2 p = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y);
+  float r = beam(p, 36.2214, 21.11349, 1.5 * uSpeed) * 0.5 + beam(p, 22.3991, 18.0234, 1.1 * uSpeed) * 0.4;
+  r *= 1.0 - uNoise + uNoise * hash(p * 0.01 + uTime * 0.1);
+  float top = 1.0 - p.y / uRes.y;
+  float halo = uGlow * exp(-length(p - uOrigin) / (uRes.y * 0.35));
+  vec3 c = uColor * (r * (0.3 + top * 0.7) + halo) * uStrength;
+  outColor = vec4(c, max(c.r, max(c.g, c.b)));
+}`;
+
+const hexRgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const mix = (a, b, t) => a + (b - a) * t;
 const smooth = (v) => v * v * (3 - 2 * v);
@@ -112,9 +164,9 @@ function compile(gl, type, src) {
   return null;
 }
 
-function link(gl) {
-  const v = compile(gl, gl.VERTEX_SHADER, VERTEX);
-  const f = compile(gl, gl.FRAGMENT_SHADER, FRAGMENT);
+function link(gl, vertex = VERTEX, fragment = FRAGMENT) {
+  const v = compile(gl, gl.VERTEX_SHADER, vertex);
+  const f = compile(gl, gl.FRAGMENT_SHADER, fragment);
   const program = gl.createProgram();
   if (!v || !f || !program) return null;
   gl.attachShader(program, v);
@@ -157,6 +209,12 @@ export default function MissionGallery({ ids, onPick, onStep, onFail, className 
     const { u } = prog;
     const reduce = prefersReducedMotion();
     const touch = window.matchMedia("(pointer: coarse)").matches;
+    // The light rays (none with reduced motion; if their shader fails, the cards simply draw alone).
+    const rays = R.on && !reduce ? link(gl, RAYS_VERTEX, RAYS_FRAGMENT) : null;
+    const raysVao = rays && gl.createVertexArray();
+    const raysColor = hexRgb(colors.accent);
+    const aim = { x: 0, y: 0, tx: 0, ty: 0 }; // the mouse lean (desktop), -1..1 across the section
+    let raysAt = 0;
     const count = ids.length;
 
     // One shared grid of (SEG_X x SEG_Y) cells: bent by the vertex shader's wave.
@@ -215,7 +273,7 @@ export default function MissionGallery({ ids, onPick, onStep, onFail, className 
     });
 
     const view = { w: 1, h: 1, ratio: 1 };
-    const st = { scroll: 0, velocity: 0, waveTime: 0, intro: reduce ? 1 : 0, introOn: false, spacing: 1 };
+    const st = { scroll: 0, velocity: 0, waveTime: 0, intro: reduce ? 1 : 0, introOn: false, spacing: 1, time: 0 };
     let cards = [];
     let dirty = true;
     let visible = true;
@@ -297,6 +355,31 @@ export default function MissionGallery({ ids, onPick, onStep, onFail, className 
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      if (rays) {
+        const ru = rays.u;
+        const ox = canvas.width / 2;
+        const oy = R.originY * canvas.height;
+        // Straight down, leaning towards the mouse (desktop) by R.follow.
+        const lx = aim.x * R.follow;
+        const ly = 1 + aim.y * R.follow * 0.5;
+        const ll = Math.hypot(lx, ly) || 1;
+        gl.useProgram(rays.program);
+        gl.bindVertexArray(raysVao);
+        gl.uniform2f(ru.uRes, canvas.width, canvas.height);
+        gl.uniform1f(ru.uTime, st.time);
+        gl.uniform2f(ru.uOrigin, ox, oy);
+        gl.uniform2f(ru.uDir, lx / ll, ly / ll);
+        gl.uniform3f(ru.uColor, raysColor[0], raysColor[1], raysColor[2]);
+        gl.uniform1f(ru.uSpread, R.spread);
+        gl.uniform1f(ru.uLength, R.length);
+        gl.uniform1f(ru.uFadeLen, R.fade);
+        gl.uniform1f(ru.uSpeed, R.speed);
+        gl.uniform1f(ru.uDistort, R.distortion);
+        gl.uniform1f(ru.uNoise, R.noise);
+        gl.uniform1f(ru.uGlow, R.glow);
+        gl.uniform1f(ru.uStrength, R.intensity * smooth(clamp(st.intro, 0, 1)));
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      }
       gl.useProgram(prog.program);
       gl.bindVertexArray(vao);
       gl.uniform2f(u.uResolution, canvas.width, canvas.height);
@@ -371,7 +454,17 @@ export default function MissionGallery({ ids, onPick, onStep, onFail, className 
         moving = true;
       });
       if (moving) st.waveTime += dt * 2.4;
-      if (!moving && !dirty) return; // nothing changed: no draw
+      // The rays move all the time: a redraw at most R.fps (R.fpsTouch on phones) times a second.
+      let raysDue = false;
+      if (rays && st.introOn) {
+        st.time += dt;
+        const ease = 1 - Math.pow(1 - R.followEase, dt * 60);
+        aim.x += (aim.tx - aim.x) * ease;
+        aim.y += (aim.ty - aim.y) * ease;
+        raysDue = now - raysAt >= 1000 / (touch ? R.fpsTouch : R.fps) - 2;
+      }
+      if (!moving && !dirty && !raysDue) return; // nothing changed: no draw
+      if (rays) raysAt = now;
       dirty = false;
       draw(layout());
       if (root.dataset.ready !== "true") root.dataset.ready = "true";
@@ -415,6 +508,13 @@ export default function MissionGallery({ ids, onPick, onStep, onFail, className 
         cb.current.onStep?.(dx < 0 ? 1 : -1);
       }
     };
+    // Desktop: the rays lean towards the mouse (anywhere over the section).
+    const onAim = (e) => {
+      if (e.pointerType !== "mouse") return;
+      const b = root.getBoundingClientRect();
+      aim.tx = clamp(((e.clientX - b.left) / Math.max(b.width, 1)) * 2 - 1, -1, 1);
+      aim.ty = clamp(((e.clientY - b.top) / Math.max(b.height, 1)) * 2 - 1, -1, 1);
+    };
     const onMove = (e) => {
       if (e.pointerType !== "mouse") return;
       if (hit(point(e))) root.setAttribute("data-pointer", "");
@@ -432,6 +532,7 @@ export default function MissionGallery({ ids, onPick, onStep, onFail, className 
     root.addEventListener("pointerdown", onDown);
     window.addEventListener("pointerup", onUp);
     root.addEventListener("pointermove", onMove);
+    if (rays && !touch && R.follow > 0) window.addEventListener("pointermove", onAim, { passive: true });
     root.addEventListener("pointerleave", onLeave);
     resize();
     raf = requestAnimationFrame(frame);
@@ -444,6 +545,7 @@ export default function MissionGallery({ ids, onPick, onStep, onFail, className 
       root.removeEventListener("pointerdown", onDown);
       window.removeEventListener("pointerup", onUp);
       root.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointermove", onAim);
       root.removeEventListener("pointerleave", onLeave);
       tex.forEach((t) => t.texture && gl.deleteTexture(t.texture));
       gl.deleteTexture(blank);
@@ -451,6 +553,10 @@ export default function MissionGallery({ ids, onPick, onStep, onFail, className 
       gl.deleteBuffer(vbo);
       gl.deleteBuffer(ibo);
       gl.deleteVertexArray(vao);
+      if (rays) {
+        gl.deleteProgram(rays.program);
+        gl.deleteVertexArray(raysVao);
+      }
     };
   }, [ids]);
 

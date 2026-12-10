@@ -1195,3 +1195,14 @@
     order: -1;
   }
 }
+
+/* The pay step: the slide-to-pay track takes the full width; the test "failure" button under it. */
+.reg-actions--slide {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  max-width: 26rem;
+}
+.reg-actions--slide .reg-btn--ghost {
+  align-self: flex-start;
+}
