@@ -13,8 +13,17 @@ import { useLivePrograms } from "@/lib/livePrograms";
 import { openRegisterPage } from "@/lib/registerRoute";
 
 export default function RegisterPill({ variant = "nav", className = "" }) {
-  const { open } = useLivePrograms();
+  const { open, status } = useLivePrograms();
   const cls = `reg-pill reg-pill--${variant} ${className}`.trim();
+  // Still asking the server (first render, server HTML included): show the label without the
+  // "Opens soon" text, so a open registration does not flash "Opens soon" on every page load.
+  if (status === "idle" || status === "loading") {
+    return (
+      <button type="button" className={cls} aria-disabled="true" aria-busy="true" aria-label={site.register.label} onClick={(e) => e.preventDefault()}>
+        <span className="reg-k">{site.register.label}</span>
+      </button>
+    );
+  }
   if (open) {
     return (
       <a

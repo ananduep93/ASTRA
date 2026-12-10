@@ -85,7 +85,7 @@ export const menu = {
 
 /* HUD status text (top right). */
 export const hudStatus = {
-  searching: "Signal: searching", // until the logo has arrived in the corner
+  searching: "Connecting…", // until the logo has arrived in the corner
   programs: "Mission files", // in the programs section
 };
 

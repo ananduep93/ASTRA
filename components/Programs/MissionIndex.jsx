@@ -45,6 +45,8 @@ import PosterLanyard, { LANYARD_EVENT } from "./PosterLanyard";
 import DecayPoster from "./DecayPoster";
 import { decayAvailable } from "@/lib/decayShader";
 import StrokeText from "@/components/StrokeText";
+import { useLivePrograms } from "@/lib/livePrograms";
+import { openRegisterPage } from "@/lib/registerRoute";
 
 /** StrokeText gate: the name has risen out of its mask (the list's own reveal is done), so the
  *  outline never draws unseen (e.g. under the hero, or before the hero -> index transition ends). */
@@ -91,6 +93,8 @@ function useStaticWorld() {
  * the deck, which is stuck from the top of the page). Re-key the component when `ids` changes.
  */
 export default function MissionIndex({ ids = FEATURED, allHref = "/programs", variant = "home", bar = null, listLabel = ICOPY.listLabel }) {
+  const live = useLivePrograms();
+  const liveOpen = (id) => !!live.programs.find((p) => p.id === id)?.open;
   // The lanyard card (poster programs): only where the live 3D world runs (it is revealed by the
   // dots' print). Decided after hydration; static pages keep the flat posters.
   const [lanyard, setLanyard] = useState(false);
@@ -644,7 +648,12 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs", va
                     aria-haspopup="dialog"
                     aria-label={`${p.name}, ${p.squad}, mission ${numberOf(p.id)} of ${TOTAL}. ${COPY.open}`}
                     style={{ "--squad": catVar(p.squad) }}
-                    onClick={(e) => openDetail(p.id, IDS, e.currentTarget)}
+                    onClick={(e) => {
+                      // A card press goes straight to registration when that program is open (home, /programs
+                      // and the rails alike); otherwise it opens the mission file.
+                      if (liveOpen(p.id)) openRegisterPage(p.id, e.currentTarget);
+                      else openDetail(p.id, IDS, e.currentTarget);
+                    }}
                   >
                     <span className="index-meta" aria-hidden="true">
                       <span className="index-num">

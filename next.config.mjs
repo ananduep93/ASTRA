@@ -23,7 +23,8 @@ const csp = [
   `img-src 'self' data: blob:${supabaseOrigin ? ` ${supabaseOrigin}` : ""}`,
   "font-src 'self' data:",
   `connect-src 'self' https://api.razorpay.com https://lumberjack.razorpay.com${dev ? " ws: wss:" : ""}`,
-  "frame-src https://api.razorpay.com https://checkout.razorpay.com",
+  // The footer map is Google's embed (components/Footer/Footer.jsx).
+  "frame-src https://api.razorpay.com https://checkout.razorpay.com https://www.google.com",
   "worker-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",

@@ -12,19 +12,24 @@ export const SQUADS = ["Arts", "Tech", "Gaming", "Business", "Fun", "Social Work
 /*
  * Details below come from the ASTRA 2026 registration forms and the old site (astrafest.live).
  * The coordinator approved reusing them for 2027; the team may still change them.
- * The 2027 date is NOT confirmed, so date stays TBA. Anything the forms did not say is TBA.
+ * The event day (January 12) and venue (Don Bosco College, Mampetta) are set for every mission. Anything else the forms did not say is TBA.
  * Prizes are the 2027 amounts the organisers gave (2026-12-08; Photography, Corporate Walk and
  * Scavenger Hunt fees + prizes confirmed from their posters the same day); every other program shows
  * "Prizes announced soon" until its prizes are confirmed.
  * The admin panel (database) wins over these values whenever it has its own.
  */
+export const EVENT_DATE = "January 12";
+export const EVENT_VENUE = "Don Bosco College, Mampetta";
+const venueText = (room) => (room && room !== "College premises" ? `${EVENT_VENUE} (${room})` : EVENT_VENUE);
 const program = (id, name, squad, d = {}) => ({
   id,
   name,
   squad,
-  date: TBA,
+  // Event day (confirmed by the organisers): January 12 for every mission.
+  date: EVENT_DATE,
   time: d.time ?? TBA,
-  venue: d.venue ?? TBA,
+  // Event venue (confirmed): the college. A room is added in brackets where the form named one.
+  venue: venueText(d.venue),
   contact: d.contact ?? TBA,
   team: d.team ?? TBA,
   fee: d.fee ?? TBA,

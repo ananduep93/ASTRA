@@ -30,17 +30,6 @@ const PARTS = [
   { id: "programs", label: LABELS.programs, at: () => pageStarts().programs },
 ];
 
-const pad = (n, w = 2) => String(Math.floor(n)).padStart(w, "0");
-
-/** Decorative sky coordinates from progress (not real data). */
-function coords(p) {
-  const ra = p * 24; // hours
-  const dec = -30 + p * 60; // degrees
-  const m = (ra % 1) * 60;
-  const dm = (Math.abs(dec) % 1) * 60;
-  return `RA ${pad(ra)}h ${pad(m)}m · DEC ${dec < 0 ? "−" : "+"}${pad(Math.abs(dec))}° ${pad(dm)}′`;
-}
-
 function statusAt(s) {
   const part = partAt(s);
   if (part === "programs") return hudStatus.programs;
@@ -59,7 +48,6 @@ export default function Hud() {
     const fill = el.querySelector(".hud-rail-fill");
     const rail = el.querySelector(".hud-rail");
     const ticks = [...el.querySelectorAll(".hud-tick")];
-    const coordEl = el.querySelector(".hud-coords");
     const sync = el.querySelector(".hud-sync");
     let lastSync = -1;
 
@@ -73,7 +61,6 @@ export default function Hud() {
     let lastStatus = "";
     let lastTone = "";
     let lastActive = -2;
-    let lastCoords = "";
     let lastFill = -1;
     let inFooter = false;
 
@@ -131,9 +118,6 @@ export default function Hud() {
         sync.style.transform = `scaleX(${Math.max(gr, 0.001)})`;
         sync.style.opacity = gr > 0 ? "1" : "0";
       }
-
-      const c = coords(scrollState.smooth);
-      if (c !== lastCoords) coordEl.textContent = lastCoords = c;
     };
     gsap.ticker.add(tick);
     return () => {
@@ -174,9 +158,6 @@ export default function Hud() {
           ))}
         </ol>
       </div>
-      <p className="hud-coords" aria-hidden="true">
-        {coords(0)}
-      </p>
     </div>
   );
 }

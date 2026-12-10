@@ -307,6 +307,15 @@ export default function Footer() {
                 <span className="footer-place-name">{site.location.name}</span>
                 <span>{site.location.place}</span>
               </p>
+              {/* A small map of the college (Google's own embed, loaded only when the footer is near: lazy). */}
+              <div className="footer-map">
+                <iframe
+                  src={site.location.embedHref}
+                  title={`Map: ${site.location.name}, ${site.location.place}`}
+                  loading="lazy"
+                  referrerPolicy="no-referrer-when-downgrade"
+                />
+              </div>
               <a className="footer-maps" href={site.location.mapsHref} target="_blank" rel="noopener noreferrer">
                 <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
                   <path

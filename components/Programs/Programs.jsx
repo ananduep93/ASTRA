@@ -39,7 +39,9 @@ import { stateReveal } from "@/lib/reveal";
 import { openDetail, detailUi } from "@/lib/detail";
 import { numberOf, TOTAL } from "@/lib/programOrder";
 import Emblem from "@/components/Story/Emblem";
-import ShapeArt from "./ShapeArt";
+import ProgramPoster from "./ProgramPoster";
+import { useLivePrograms } from "@/lib/livePrograms";
+import { openRegisterPage } from "@/lib/registerRoute";
 
 const pad = (n) => String(n).padStart(2, "0");
 const isStatic = () => document.documentElement.dataset.world === "static";
@@ -257,6 +259,8 @@ function wireRail(row) {
 /* ---------------------------------------------------------------- section */
 
 export default function Programs() {
+  const live = useLivePrograms();
+  const liveOpen = (id) => !!live.programs.find((x) => x.id === id)?.open;
   const root = useRef(null);
 
   /* Rails: centre scale, parallax, dots, arrows, drag, keys. */
@@ -408,29 +412,17 @@ export default function Programs() {
                     aria-haspopup="dialog"
                     aria-label={`${p.name}, ${p.squad}, mission ${numberOf(p.id)} of ${TOTAL}. ${COPY.open}`}
                     style={squadVars(p.squad)}
-                    onClick={(e) => openDetail(p.id, ids, e.currentTarget)}
+                    onClick={(e) => (liveOpen(p.id) ? openRegisterPage(p.id, e.currentTarget) : openDetail(p.id, ids, e.currentTarget))}
                   >
-                    {/* A program with a poster: the card IS the poster (the exact image, 3:4 like the card).
-                        Otherwise a poster page: a giant outlined number behind the print, the print
-                        (one image), the name, and a static squad-colour gradient + thin line at the bottom. */}
+                    {/* A finished poster (3:4, from the organisers) IS the card. Every other mission
+                        uses the same poster-style card (ProgramPoster), built from its own facts. */}
                     {p.poster ? (
-                      <span className="card-frame" aria-hidden="true">
+                      <span className="pposter pposter--image" aria-hidden="true">
                         {/* eslint-disable-next-line @next/next/no-img-element -- a fixed 3:4 poster, sized by the card */}
-                        <img className="card-art card-poster" src={p.poster} alt="" draggable={false} loading="lazy" decoding="async" />
+                        <img className="card-poster" src={p.poster} alt="" draggable={false} loading="lazy" decoding="async" />
                       </span>
                     ) : (
-                      <>
-                    <span className="card-foot" aria-hidden="true" />
-                    <span className="card-big" aria-hidden="true">
-                      {pad(numberOf(p.id))}
-                    </span>
-                    <span className="card-frame" aria-hidden="true">
-                      <ShapeArt programId={p.id} className="card-art" accent />
-                    </span>
-                    <span className="card-name" aria-hidden="true">
-                      {p.name}
-                    </span>
-                      </>
+                      <ProgramPoster p={p} />
                     )}
                   </button>
                 </li>

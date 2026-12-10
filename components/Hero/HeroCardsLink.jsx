@@ -19,6 +19,9 @@ import { ease, duration } from "@/lib/motion";
 import { introStatus } from "@/lib/intro";
 import { setCards, CARDS_HASH } from "@/lib/missionIndex";
 
+// The scroll cue comes first (ScrollCue: lock + 0.15 s); the browse link follows this much later.
+const BROWSE_DELAY_MS = 1400;
+
 const ready = () => {
   const html = document.documentElement;
   if (html.dataset.world && html.dataset.world !== "live") return true; // static page: no intro to wait for
@@ -32,10 +35,14 @@ export default function HeroCardsLink() {
     const el = root.current;
     const html = document.documentElement;
     let shown = false;
+    let readySince = 0; // when the hero became ready: the browse link waits, so "Scroll" comes first
     const tick = () => {
+      if (!ready()) readySince = 0;
+      else readySince ||= performance.now();
+      const waited = readySince && performance.now() - readySince > BROWSE_DELAY_MS;
       // Only on the hero itself: never further down the page (a jump, a reload mid-page, the footer).
       const want =
-        ready() && (!html.dataset.hero || html.dataset.hero === "hero") && window.scrollY < window.innerHeight * 0.5;
+        !!waited && (!html.dataset.hero || html.dataset.hero === "hero") && window.scrollY < window.innerHeight * 0.5;
       if (want === shown) return;
       shown = want;
       el.dataset.on = want ? "true" : "false";

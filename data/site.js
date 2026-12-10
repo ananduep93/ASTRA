@@ -37,9 +37,10 @@ export const site = {
 
   // Shown as "TBA" while empty. Fill in only once confirmed.
   facts: [
-    { label: "Date", value: "" },
-    { label: "Venue", value: "" },
-    { label: "Fee", value: "" },
+    { label: "Date", value: "January 12" },
+    { label: "Venue", value: "Don Bosco College, Mampetta" },
+    // Fees differ per program (each mission card shows its own), so the footer says so instead of "TBA".
+    { label: "Fee", value: "Set per mission" },
   ],
 
   // Hidden while empty. Example once confirmed: { label: "Email", value: "astra@...", href: "mailto:astra@..." }
@@ -62,7 +63,9 @@ export const site = {
   location: {
     name: "Don Bosco College",
     place: "Mampetta",
+    query: "Don Bosco College, Mampetta",
     mapsHref: "https://www.google.com/maps/search/?api=1&query=Don+Bosco+College+Mampetta",
+    embedHref: "https://www.google.com/maps?q=Don+Bosco+College+Mampetta&output=embed",
   },
 
   sponsors: [], // names, once confirmed
