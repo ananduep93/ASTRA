@@ -1651,6 +1651,8 @@ button.squad-row:focus-visible .squad-name {
   font-weight: 800;
   line-height: var(--astra-lh-display);
   text-transform: uppercase;
+  /* Comic offset: a red print shadow under the headline (no blur). */
+  text-shadow: 0.045em 0.045em 0 var(--astra-accent);
 }
 .mindex-sub {
   max-width: 34ch;
@@ -1733,12 +1735,21 @@ button.squad-row:focus-visible .squad-name {
   white-space: nowrap;
   align-items: center;
   gap: 0.4rem;
-  padding: 0.15rem 0.5rem;
-  border: 1px solid color-mix(in srgb, var(--astra-accent) 55%, transparent);
-  border-radius: 2px;
+  padding: 0.2rem 0.6rem;
+  transform: skewX(-12deg);
+  background: var(--squad, var(--astra-accent));
+  color: var(--astra-black);
+  font-weight: 800;
+  box-shadow: 3px 3px 0 var(--astra-white);
+}
+.index-tag-dot {
+  background: var(--astra-black) !important;
 }
 .index-num {
-  color: var(--astra-accent); /* counter "01 / 15": small label, 10.4:1 on black */
+  color: var(--astra-black);
+  padding: 0.15rem 0.5rem;
+  transform: skewX(-12deg);
+  background: var(--astra-white); /* a comic caption tag */
 }
 .index-tag-dot {
   width: 7px;
