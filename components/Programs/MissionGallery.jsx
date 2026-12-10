@@ -280,11 +280,41 @@ export default function MissionGallery({ ids, onPick, onStep, onFail, className 
     let raf = 0;
     let last = 0;
 
+    // The free band for the centre card (px from the top of the gallery), or null = the whole height.
+    // /programs puts its title + filter chips at the TOP of the same sticky deck: the card must sit
+    // under them (it was drawn over them on phones), and above the mission name (with room for the
+    // swipe hint between). Measured on resize.
+    let band = null;
+    const findBand = () => {
+      band = null;
+      if (view.h <= view.w * 1.2) return; // wide screens: the header sits to the left, beside the card
+      const deck = root.closest(".mindex-deck");
+      const bar = deck?.querySelector(".programs-bar");
+      const rb = root.getBoundingClientRect();
+      const b = bar?.getBoundingClientRect();
+      if (!b || !b.height || b.bottom - rb.top > view.h * 0.5) return; // no header up there (home)
+      const win = deck.querySelector(".mindex-window")?.getBoundingClientRect();
+      const top = b.bottom - rb.top + G.band.gap;
+      const bottom = (win && win.height ? win.top - rb.top : view.h) - G.band.hint;
+      if (bottom - top > 40) band = { top, bottom };
+    };
+
+    // Tall (phone) screens: the centre card sits higher, so the hint and the name under it have room.
+    const centerY = () => (view.h > view.w * 1.2 ? G.centerYTall : G.centerY);
+
+    // The centre card's size and where its centre sits (lift: px above the middle, y up).
     const measure = () => {
       const h = 0.6 * view.h * G.itemSize;
       const w = h * G.aspect;
-      const s = Math.min(1, (view.w * 0.82) / w);
-      return { w: w * s, h: h * s, spacing: w * s * (1 + G.gap) };
+      let s = Math.min(1, (view.w * 0.82) / w);
+      let lift = view.h * centerY();
+      const top = view.h / 2 - lift - (h * s) / 2;
+      if (band && top < band.top) {
+        // Under the header: shrink to the band if needed, its top edge just under the chips.
+        s = Math.min(s, (band.bottom - band.top) / h);
+        lift = view.h / 2 - (band.top + (h * s) / 2);
+      }
+      return { w: w * s, h: h * s, spacing: w * s * (1 + G.gap), lift };
     };
     const arcOf = (x) => {
       if (!G.bend) return { y: 0, angle: 0 };
@@ -297,27 +327,25 @@ export default function MissionGallery({ ids, onPick, onStep, onFail, className 
       return G.bend > 0 ? { y: -arc, angle: -angle } : { y: arc, angle };
     };
 
-    // Tall (phone) screens: the centre card sits higher, so the hint and the name under it have room.
-    const centerY = () => (view.h > view.w * 1.2 ? G.centerYTall : G.centerY);
-
     const resize = () => {
       view.w = Math.max(1, root.clientWidth);
       view.h = Math.max(1, root.clientHeight);
       view.ratio = Math.min(window.devicePixelRatio || 1, touch ? G.dprTouch : G.dpr);
       canvas.width = Math.round(view.w * view.ratio);
       canvas.height = Math.round(view.h * view.ratio);
+      findBand();
       const m = measure();
       if (st.spacing > 1 && m.spacing !== st.spacing) st.scroll = (st.scroll / st.spacing) * m.spacing;
       st.spacing = m.spacing;
       // Where the centre card's bottom edge is (px from the top): the swipe hint sits under it.
-      const bottom = view.h / 2 - view.h * centerY() + m.h / 2;
+      const bottom = view.h / 2 - m.lift + m.h / 2;
       root.parentElement?.style.setProperty("--mg-card-bottom", `${Math.round(bottom)}px`);
       dirty = true;
     };
 
     const layout = () => {
       const m = measure();
-      const lift = view.h * centerY();
+      const lift = m.lift;
       const introE = 1 - Math.pow(1 - st.intro, 3);
       const scroll = st.scroll + (1 - introE) * m.spacing * 1.6; // the intro: cards slide in from the right
       const out = [];
@@ -524,6 +552,9 @@ export default function MissionGallery({ ids, onPick, onStep, onFail, className 
 
     const ro = new ResizeObserver(resize);
     ro.observe(root);
+    // The /programs header (chips wrap, fonts load): the card's band changes with it.
+    const headBar = root.closest(".mindex-deck")?.querySelector(".programs-bar");
+    if (headBar) ro.observe(headBar);
     const io = new IntersectionObserver((entries) => {
       visible = entries.some((en) => en.isIntersecting);
       dirty = true;

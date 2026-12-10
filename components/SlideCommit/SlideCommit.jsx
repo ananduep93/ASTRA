@@ -162,7 +162,7 @@ export default function SlideCommit({ label, busyLabel, busy = false, disabled =
     <div ref={track} className="slide-commit" data-state={committed || busy ? "busy" : "idle"} data-disabled={disabled ? "true" : undefined}>
       <span ref={fill} className="slide-commit-fill" aria-hidden="true" />
       <span ref={text} className="slide-commit-label" aria-hidden="true">
-        {committed || busy ? busyLabel : label}
+        <span className="slide-commit-text">{committed || busy ? busyLabel : label}</span>
         {!(committed || busy) && (
           <span className="slide-commit-chevrons">
             <i />

@@ -2,9 +2,12 @@
 .slide-commit {
   position: relative;
   display: flex;
+  flex: none; /* never squashed by a column / grid parent (the pay step on phones made it 37px) */
+  box-sizing: border-box;
   width: 100%;
   max-width: 26rem;
-  height: 60px;
+  height: 62px;
+  min-height: 62px;
   align-items: center;
   overflow: hidden;
   border: 1px solid color-mix(in srgb, var(--astra-accent) 55%, transparent);
@@ -34,7 +37,10 @@
   align-items: center;
   justify-content: center;
   gap: 0.6rem;
-  padding-left: 52px; /* clear of the handle at rest */
+  min-width: 0;
+  padding: 0 14px 0 64px; /* clear of the handle at rest */
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: var(--astra-white);
   font-weight: 700;
   font-size: 0.9375rem;
@@ -44,9 +50,13 @@
   pointer-events: none;
 }
 .slide-commit[data-state="busy"] .slide-commit-label {
-  padding-left: 0;
-  padding-right: 52px; /* the handle sits at the end now */
+  padding: 0 64px 0 14px; /* the handle sits at the end now */
   color: var(--astra-black);
+}
+.slide-commit-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 /* Three small arrows pulse one after another: which way to slide. */
 .slide-commit-chevrons {
@@ -118,6 +128,16 @@
 @keyframes slide-commit-spin {
   to {
     transform: rotate(360deg);
+  }
+}
+/* Narrow phones: smaller, tighter words; the arrows go (the handle's own arrow shows the way). */
+@media (max-width: 420px) {
+  .slide-commit-label {
+    font-size: 0.8125rem;
+    letter-spacing: 0.04em;
+  }
+  .slide-commit-chevrons {
+    display: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {
