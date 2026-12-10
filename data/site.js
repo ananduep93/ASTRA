@@ -39,7 +39,8 @@ export const site = {
   facts: [
     { label: "Date", value: "" },
     { label: "Venue", value: "" },
-    { label: "Fee", value: "" },
+    // Fees differ per program (each mission card shows its own), so the footer says so instead of "TBA".
+    { label: "Fee", value: "Set per mission" },
   ],
 
   // Hidden while empty. Example once confirmed: { label: "Email", value: "astra@...", href: "mailto:astra@..." }

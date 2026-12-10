@@ -450,27 +450,6 @@ html[data-world="live"] .hero-title-wrap {
   opacity: 1;
   transform: scaleX(1.6);
 }
-/* Decorative coordinates: wide screens only (phones need the space for content). */
-.hud-coords {
-  display: none;
-  position: absolute;
-  bottom: calc(var(--hud-edge-b) + 6px);
-  left: calc(var(--hud-edge-l) + 22px);
-  font-size: 0.75rem; /* 12px decorative */
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.08em;
-  opacity: 0.6;
-  transition: opacity var(--astra-dur-fast) var(--astra-ease-out);
-}
-/* The program cards scroll under the HUD: no decorative readout over them. */
-.hud[data-cards="true"] .hud-coords {
-  opacity: 0;
-}
-@media (min-width: 900px) {
-  .hud-coords {
-    display: block;
-  }
-}
 
 /* ------------------------------------------------------------------ nav */
 /* The top-right bar: [Register pill] [Menu button]. Separate fixed elements: the pill sits
@@ -2757,9 +2736,11 @@ button.squad-row:focus-visible .squad-name {
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
-    scrollbar-width: thin;
-    scrollbar-gutter: stable; /* the text never runs under the scrollbar */
+    /* No visible scrollbar in the panel: the fade at the bottom says there is more, and the swipe scrolls it. */
+    scrollbar-width: none;
     align-content: start;
+    /* One column on a phone: Date, Venue and Fee each get the full width (no wrapped "College premises"). */
+    grid-template-columns: 1fr;
     padding-bottom: 14px;
     /* A soft fade at the bottom: there is more to scroll (the rules). */
     -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent);
@@ -2772,6 +2753,9 @@ button.squad-row:focus-visible .squad-name {
   .detail .detail-facts div[data-key="rules"] dd {
     max-height: none;
     overflow: visible;
+  }
+  .detail .detail-facts::-webkit-scrollbar {
+    display: none;
   }
 }
 /* Short phones: the swipe hint goes (the arrows say the same), the panel gets the room. */

@@ -68,6 +68,14 @@ export default function EnterGate() {
     };
     window.addEventListener("keydown", onKey);
 
+    // A visitor who scrolls or swipes at the gate means "go on": same as pressing the pill.
+    // (Without this the page looked broken: the scroll did nothing until the button was pressed.)
+    const onScrollIntent = () => {
+      if (state === "shown") go();
+    };
+    window.addEventListener("wheel", onScrollIntent, { passive: true });
+    window.addEventListener("touchstart", onScrollIntent, { passive: true });
+
     const tick = () => {
       if (state === "hidden") {
         if (!atGate()) {
@@ -86,6 +94,8 @@ export default function EnterGate() {
     return () => {
       gsap.ticker.remove(tick);
       window.removeEventListener("keydown", onKey);
+      window.removeEventListener("wheel", onScrollIntent);
+      window.removeEventListener("touchstart", onScrollIntent);
       el.removeEventListener("click", go);
       tl?.kill();
       split.revert();
