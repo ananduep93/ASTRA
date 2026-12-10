@@ -99,10 +99,20 @@ async function List({ searchParams }) {
                     <th><span className="sr-only">Select</span></th>
                     <th>{sortLink("reference", "Reference")}</th>
                     <th>{sortLink("name", "Name")}</th>
-                    <th>Program</th>
-                    <th>{sortLink("status", "Status")}</th>
+                    <th>Phone</th>
+                    <th>Email</th>
                     <th>{sortLink("college", "College")}</th>
-                    <th>{sortLink("created", "Created")}</th>
+                    <th>Student ID</th>
+                    <th>Course</th>
+                    <th>Year</th>
+                    <th>Program</th>
+                    <th>Team</th>
+                    <th>Amount</th>
+                    <th>{sortLink("status", "Payment")}</th>
+                    <th>Razorpay payment ID</th>
+                    <th>Paid at</th>
+                    <th>{sortLink("created", "Registered")}</th>
+                    <th>Checked in</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -112,11 +122,21 @@ async function List({ searchParams }) {
                         <input type="checkbox" name="registration_id" value={r.id} aria-label={`Select ${r.reference}`} disabled={!write || r.status !== "confirmed" || !!r.checked_in_at} />
                       </td>
                       <td><Link className="adm-mono" href={hrefWith("/admin/registrations", sp, { id: r.id })}>{r.reference}</Link><TestBadge on={r.is_test} /></td>
-                      <td>{r.student_name}<br /><span className="adm-sub">{r.phone}</span></td>
-                      <td>{r.program_name}</td>
-                      <td><Badge status={r.status} />{r.checked_in_at ? " ✓ in" : ""}</td>
+                      <td>{r.student_name}</td>
+                      <td>{r.phone}</td>
+                      <td>{r.email}</td>
                       <td>{r.college_name}</td>
+                      <td>{r.student_id}</td>
+                      <td>{r.course}</td>
+                      <td>{r.year}</td>
+                      <td>{r.program_name}</td>
+                      <td>{r.is_team ? `${r.team_name || "Team"} (+${Array.isArray(r.team_members) ? r.team_members.length : 0})` : "Solo"}</td>
+                      <td>{fmtMoney(r.amount_paise)}</td>
+                      <td><Badge status={r.status} /></td>
+                      <td className="adm-mono">{r.provider_payment_id || "–"}</td>
+                      <td>{r.paid_at ? fmtDate(r.paid_at) : "–"}</td>
                       <td>{fmtDate(r.created_at)}</td>
+                      <td>{r.checked_in_at ? "✓ Yes" : "No"}</td>
                     </tr>
                   ))}
                 </tbody>
