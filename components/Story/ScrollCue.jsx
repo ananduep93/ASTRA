@@ -13,7 +13,6 @@ import gsap from "gsap";
 import { scrollCueCopy } from "@/data/site";
 import { scrollCue as C, ease } from "@/lib/motion";
 import { introStatus } from "@/lib/intro";
-import { storyStatus } from "@/lib/storyStatus";
 import { overlayUi } from "@/lib/missionIndex";
 
 /** The hero is on screen at rest (lib/heroExit.js writes html[data-hero]; without it: the page top). */
@@ -21,8 +20,8 @@ const heroAtRest = () => {
   const hero = document.documentElement.dataset.hero;
   return hero ? hero === "hero" : window.scrollY <= C.goneAfter;
 };
-/** The headline is there to read: the intro's lock has lifted, or the letters are formed. */
-const introOver = () => !!introStatus.lock || introStatus.state === "done" || introStatus.state === "skipped" || storyStatus.heroForm >= 1;
+/** The headline is there to read: the intro has finished (its scroll lock lifted) or was skipped. */
+const introOver = () => !!introStatus.lock || introStatus.state === "done" || introStatus.state === "skipped";
 
 export default function ScrollCue() {
   const root = useRef(null);

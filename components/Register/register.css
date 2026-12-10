@@ -581,6 +581,9 @@
   height: 100%;
   object-fit: cover;
 }
+.reg-file-wait {
+  background: color-mix(in srgb, var(--astra-white) 6%, transparent);
+}
 .reg-file-text {
   display: grid;
   gap: 0.2rem;

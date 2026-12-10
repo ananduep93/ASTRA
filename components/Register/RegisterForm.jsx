@@ -21,7 +21,7 @@ import { prizeRows } from "@/lib/prizes";
 import { messageFor, post } from "@/lib/messages";
 import { registerCopy as COPY, statusLabel } from "@/data/register";
 import { colors } from "@/lib/theme";
-import ShapeArt from "@/components/Programs/ShapeArt";
+import { cardImageUrl } from "@/lib/cardImage";
 import HoldButton from "@/components/HoldButton/HoldButton";
 
 const CHECKOUT_JS = "https://checkout.razorpay.com/v1/checkout.js";
@@ -142,18 +142,37 @@ export default function RegisterForm({ slug, onPick, headingId }) {
   );
 }
 
-/** The program's file in the side column: its poster (or its halftone shape), name, fee and team. */
+/** The program's card in the side column: its poster, or the card drawn from its details
+ *  (lib/cardImage.js), the same card the mission list and the mission file show. */
+function CardArt({ program }) {
+  // The drawn card (when there is no poster), remembered with the program it belongs to.
+  const [drawn, setDrawn] = useState({ id: null, url: null });
+  useEffect(() => {
+    if (program.poster) return undefined;
+    let alive = true;
+    cardImageUrl(program.id).then((u) => alive && u && setDrawn({ id: program.id, url: u }));
+    return () => {
+      alive = false;
+    };
+  }, [program.id, program.poster]);
+  const url = program.poster || (drawn.id === program.id ? drawn.url : null);
+  return (
+    <div className="reg-file-art" data-poster="">
+      {url ? (
+        // eslint-disable-next-line @next/next/no-img-element -- a fixed-size card image (WebP / blob)
+        <img className="reg-file-img" src={url} alt="" draggable={false} decoding="async" width={810} height={1080} />
+      ) : (
+        <span className="reg-file-img reg-file-wait" aria-hidden="true" />
+      )}
+    </div>
+  );
+}
+
+/** The program's file in the side column: its card, name, fee and team. */
 function MissionFile({ program }) {
   return (
     <div className="reg-file">
-      <div className="reg-file-art" data-poster={program.poster ? "" : undefined}>
-        {program.poster ? (
-          // eslint-disable-next-line @next/next/no-img-element -- a fixed-size poster, served as WebP already
-          <img className="reg-file-img" src={program.poster} alt="" draggable={false} decoding="async" width={810} height={1080} />
-        ) : (
-          <ShapeArt programId={program.id} className="reg-file-img" accent />
-        )}
-      </div>
+      <CardArt program={program} />
       <div className="reg-file-text">
         <p className="reg-file-squad">{program.squad}</p>
         <p className="reg-file-name">{program.name}</p>
