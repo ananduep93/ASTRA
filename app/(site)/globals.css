@@ -1,6 +1,6 @@
 @import "tailwindcss";
 @import "lenis/dist/lenis.css";
-/* ASTRA 2027: the site's one stylesheet. Colours, fonts and motion values come from lib/theme.js. */
+/* ASTRA 2027: the site's one stylesheet. Colours, fonts and motion values come from lib/theme.js and lib/motion.js. */
 
 /*
  * Token VALUES live in lib/theme.js and arrive as --astra-* variables on :root
@@ -3634,5 +3634,75 @@ button.squad-row:focus-visible .squad-name {
 @keyframes astra-fade {
   from {
     opacity: 0;
+  }
+}
+
+/* ------------------------------------------------- ACCENT WIPE (lib/accentWipe.js)
+   The page-change signature: an accent panel sweeps across ahead of each page's cover.
+   Its z-index is set per call (just on top of the cover it leads). */
+.accent-wipe {
+  position: fixed;
+  inset: 0;
+  background: var(--astra-accent);
+  clip-path: inset(0% 100% 0% 0%);
+  pointer-events: none;
+  visibility: hidden;
+}
+/* The same wipe in small on the main buttons: an accent fill sweeps in from the left on hover or
+   keyboard focus (clip-path), and sweeps back out. Text sits above it (isolation + z-index -1). */
+.mindex-all,
+.reg-pill,
+.detail-register[data-live="true"] {
+  isolation: isolate;
+}
+.mindex-all::before,
+.reg-pill::before,
+.detail-register[data-live="true"]::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--astra-accent);
+  content: "";
+  clip-path: inset(0% 100% 0% 0%);
+  pointer-events: none;
+  transition: clip-path var(--astra-dur-base) var(--astra-ease-out);
+}
+.mindex-all,
+.reg-pill {
+  position: relative;
+  transition:
+    color var(--astra-dur-base) var(--astra-ease-out),
+    background-color var(--astra-dur-fast) var(--astra-ease-out);
+}
+/* On the accent "Continue to register" the sweep is white (an accent fill would not show). */
+.detail-register[data-live="true"]::before {
+  background: var(--astra-white);
+}
+.mindex-all:focus-visible::before,
+.reg-pill:not([aria-disabled="true"]):focus-visible::before,
+.detail-register[data-live="true"]:focus-visible::before {
+  clip-path: inset(0% 0% 0% 0%);
+}
+.mindex-all:focus-visible,
+.reg-pill:not([aria-disabled="true"]):focus-visible {
+  color: var(--astra-black);
+}
+@media (hover: hover) {
+  .mindex-all:hover::before,
+  .reg-pill:not([aria-disabled="true"]):hover::before,
+  .detail-register[data-live="true"]:hover::before {
+    clip-path: inset(0% 0% 0% 0%);
+  }
+  .mindex-all:hover,
+  .reg-pill:not([aria-disabled="true"]):hover {
+    color: var(--astra-black);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mindex-all::before,
+  .reg-pill::before,
+  .detail-register[data-live="true"]::before {
+    transition: none;
   }
 }
