@@ -11,12 +11,13 @@
 import { useEffect } from "react";
 import gsap from "gsap";
 import { exitState, startGate, stepExit, seekExit, playOut, playIn, snapHero, snapIndex } from "@/lib/heroExit";
-import { prefersReducedMotion } from "@/lib/motion";
+import { prefersReducedMotion, missionIndex as MI } from "@/lib/motion";
 import { programs } from "@/data/programs";
 
 // The first mission has a poster: it shows as the hanging card only (components/Programs/
 // PosterLanyard.jsx), so the hero's dots do not fly into a dot poster; they ride the sheet away.
-const FIRST_IS_POSTER = !!programs.find((p) => p.id === exitState.firstId)?.poster;
+// Cards mode (missionIndex.cards): there is no dot shape to fly into either.
+const FIRST_IS_POSTER = MI.cards || !!programs.find((p) => p.id === exitState.firstId)?.poster;
 
 const modeNow = () => {
   if (prefersReducedMotion()) return "fade";

@@ -1029,7 +1029,7 @@ export default function ProgramField({ count, detailCount = count }) {
 
     /* ---- mission index: the active row's shape, time-driven ---- */
     const I = ix.current;
-    if (indexState.near && indexState.rect && !detailState.open) {
+    if (!MI.cards && indexState.near && indexState.rect && !detailState.open) {
       // Pre-sample the 15 shapes for the stage box, one every third frame (cached: later visits are free).
       const r = indexState.rect;
       const key = `${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.width)},${Math.round(r.height)}|${window.innerWidth}x${window.innerHeight}`;
@@ -1068,7 +1068,8 @@ export default function ProgramField({ count, detailCount = count }) {
     // included (the first mission is a poster: the hero's dots ride its sheet away instead).
     // A card shows the poster (the lanyard, or the list's decay card): the dots step aside.
     const cardOnly = (indexState.lanyard || indexState.decay) && POSTER_IDS.has(wantRaw);
-    const want = cardOnly ? null : wantRaw;
+    // Cards mode (missionIndex.cards): the stage shows a DOM card, the dots never form a shape there.
+    const want = cardOnly || MI.cards ? null : wantRaw;
     const fin = finaleAt(toVh(scrollState.smooth));
     // Into the finale, the index shape does not fade: the finale takes its dots over as they are.
     if (want || (I.alpha > 0 && !fin)) {

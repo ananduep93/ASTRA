@@ -43,6 +43,7 @@ import { catVar } from "@/lib/category";
 import ShapeArt from "./ShapeArt";
 import PosterLanyard, { LANYARD_EVENT } from "./PosterLanyard";
 import DecayPoster from "./DecayPoster";
+import ProgramPoster from "./ProgramPoster";
 import { decayAvailable } from "@/lib/decayShader";
 import StrokeText from "@/components/StrokeText";
 import { useLivePrograms } from "@/lib/livePrograms";
@@ -105,9 +106,9 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs", va
     // Only when the card hangs here (lib/motion.js detail.lanyard.place); else the dots print the poster.
     const check = () => {
       const live = html.dataset.world === "live" && !prefersReducedMotion();
-      const hang = DET.lanyard.place === "index" && live;
+      const hang = !MI.cards && DET.lanyard.place === "index" && live;
       setLanyard(hang);
-      setDecay(!hang && live && decayAvailable());
+      setDecay(!MI.cards && !hang && live && decayAvailable());
     };
     check();
     const mo = new MutationObserver(check);
@@ -180,6 +181,7 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs", va
       const win = el.querySelector(".mindex-window");
       const list = el.querySelector(".mindex-list");
       const rows = [...el.querySelectorAll(".index-row")];
+      const cards = [...el.querySelectorAll(".mindex-card")]; // cards mode: one per row, same order
       const allLink = el.querySelector(".mindex-all");
       const stops = allLink ? [...rows, allLink] : rows; // S of them
 
@@ -510,6 +512,10 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs", va
           stateOf[k] = on;
           if (on) rows[k].setAttribute("data-active", "");
           else rows[k].removeAttribute("data-active");
+          if (cards[k]) {
+            if (on) cards[k].setAttribute("data-active", "");
+            else cards[k].removeAttribute("data-active");
+          }
         }
         applyStates(shown, !styled || !ready);
 
@@ -630,9 +636,25 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs", va
               poster, then print it: the hanging lanyard card (live 3D), else the sharp image
               (ProgramField reveals either with the sweep). */}
           <div className="mindex-stage" aria-hidden="true">
+            {/* Cards mode (lib/motion.js missionIndex.cards): one card per mission, the active row's
+                shows (data-active, set by the tick). A poster program shows its poster; the rest use
+                the poster-style card built from their own facts (unknown values read TBA). */}
+            {MI.cards &&
+              list.map((p) => (
+                <div key={p.id} className="mindex-card" data-id={p.id} style={{ "--squad": catVar(p.squad) }}>
+                  {p.poster ? (
+                    <span className="pposter pposter--image">
+                      {/* eslint-disable-next-line @next/next/no-img-element -- a fixed 3:4 poster, served as WebP already */}
+                      <img className="card-poster" src={p.poster} alt="" draggable={false} decoding="async" width={810} height={1080} />
+                    </span>
+                  ) : (
+                    <ProgramPoster p={p} />
+                  )}
+                </div>
+              ))}
             {lanyard && <PosterLanyard className="mindex-lanyard" urls={list.filter((p) => p.poster).map((p) => p.poster)} />}
             {decay && <DecayPoster className="mindex-decay" />}
-            {list.filter((p) => p.poster).map((p) => (
+            {!MI.cards && list.filter((p) => p.poster).map((p) => (
               // eslint-disable-next-line @next/next/no-img-element -- a fixed-size poster, served as WebP already
               <img key={p.id} className="mindex-poster" data-id={p.id} src={p.poster} alt="" draggable={false} decoding="async" width={810} height={1080} />
             ))}

@@ -3276,84 +3276,45 @@ button.squad-row:focus-visible .squad-name {
   }
 }
 
-/* Dummy program cards on the main page (components/Programs/ProgramGrid.jsx). */
-.pgrid {
-  position: relative;
-  z-index: 3;
-  color: var(--astra-white);
-  background: var(--astra-black);
-}
-.pgrid-inner {
-  max-width: 90rem;
-  margin: 0 auto;
-  padding: clamp(3rem, 8vw, 6rem) 16px;
-}
-.pgrid-title {
-  margin: 0 0 clamp(1.5rem, 4vw, 3rem);
-  font-size: clamp(2rem, 6vw, 4rem);
-  line-height: 1;
-}
-.pgrid-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
-  gap: 16px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.pgrid-card {
-  position: relative;
-  display: flex;
-  width: 100%;
-  min-height: 220px;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
-  overflow: hidden;
-  padding: 20px;
-  border: 1px solid color-mix(in srgb, var(--squad) 60%, transparent);
-  border-radius: 12px;
-  color: inherit;
-  background: linear-gradient(160deg, color-mix(in srgb, var(--squad) 18%, transparent), transparent 60%);
-  text-align: left;
-  cursor: pointer;
-  transition: transform var(--astra-dur-fast) var(--astra-ease-out);
-}
-.pgrid-card:hover,
-.pgrid-card:focus-visible {
-  transform: translateY(-4px);
-}
-.pgrid-card:focus-visible {
-  outline: 2px solid var(--astra-accent);
-  outline-offset: 2px;
-}
-.pgrid-num {
+/* Mission cards in the list's stage (components/Programs/MissionIndex.jsx, lib/motion.js
+   missionIndex.cards): stacked in the middle of the stage, 3:4, as large as the stage allows.
+   Only the active mission's card shows; it rises and fades in, the old one sinks and fades out.
+   Transform + opacity only. */
+.mindex-card {
+  --on: 1;
   position: absolute;
-  top: 4px;
-  right: 14px;
-  font-size: 4.5rem;
-  line-height: 1;
-  color: transparent;
-  -webkit-text-stroke: 1px color-mix(in srgb, var(--astra-white) 35%, transparent);
+  top: 50%;
+  left: 50%;
+  height: calc(min(100cqh, 100cqw * 4 / 3) * 0.88);
+  aspect-ratio: 3 / 4;
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(-50%, -46%) scale(0.96);
+  transition:
+    opacity var(--astra-dur-fast) var(--astra-ease-out),
+    transform var(--astra-dur-base) var(--astra-ease-out),
+    visibility 0s linear var(--astra-dur-fast);
 }
-.pgrid-squad {
-  padding: 2px 10px;
-  border-radius: 999px;
-  font-size: 0.75rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  background: var(--squad);
-  color: var(--astra-black);
+.mindex-card[data-active] {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, -50%) scale(1);
+  transition:
+    opacity var(--astra-dur-base) var(--astra-ease-out),
+    transform var(--astra-dur-slow) var(--astra-ease-expo),
+    visibility 0s;
 }
-.pgrid-name {
-  margin-top: auto;
-  font-size: 1.5rem;
-  line-height: 1.1;
+/* On the hero (and until the star-iris has faded to black) the stage shows nothing, like the list.
+   Opacity, not visibility: the active card sets its own visibility, which would win over a parent's. */
+:root[data-world="live"] .mindex-stage {
+  transition: opacity var(--astra-dur-fast) var(--astra-ease-out);
 }
-.pgrid-meta {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  font-size: 0.85rem;
-  opacity: 0.75;
+:root[data-world="live"] .mindex[data-ready="false"] .mindex-stage {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mindex-card,
+  .mindex-card[data-active] {
+    transform: translate(-50%, -50%);
+  }
 }

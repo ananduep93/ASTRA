@@ -563,7 +563,15 @@ export default function HeroParticles({ count, detailCount = count }) {
       // Wait one ticker frame so the layout change above has been applied.
       await new Promise((resolve) => gsap.ticker.add(resolve, true));
       if (cancelled || !points.current) return;
+      // Measure the letters where they sit at rest. Loaded part-way down the page, the hero sheet is
+      // already tilted away (components/Story/HeroExit.jsx): measured like that, the letters are off
+      // screen, nothing is sampled and the headline stays blank when you scroll back up. So the
+      // sheet's transform is lifted for this synchronous read only (no paint happens in between).
+      const sheet = document.getElementById("top");
+      const tf = sheet?.style.transform ?? "";
+      if (sheet && tf) sheet.style.transform = "none";
       const sample = sampleWords(words);
+      if (sheet && tf) sheet.style.transform = tf;
       if (!sample) return;
       const geo = points.current.geometry;
       const scatter = geo.attributes.aScatter.array;
