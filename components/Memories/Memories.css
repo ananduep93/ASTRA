@@ -135,6 +135,13 @@
 .reel[data-playing="true"] .reel-play svg {
   translate: 0 0;
 }
+.reel-play .reel-icon-pause,
+.reel[data-playing="true"] .reel-play .reel-icon-play {
+  display: none;
+}
+.reel[data-playing="true"] .reel-play .reel-icon-pause {
+  display: block;
+}
 .reel-play:active {
   scale: 0.92;
 }

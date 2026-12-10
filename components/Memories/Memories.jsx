@@ -38,16 +38,18 @@ function takeSound(v) {
 /** Sound may start without a click only after the visitor has interacted with the page (browser rule). */
 const mayUnmute = () => (navigator.userActivation ? navigator.userActivation.hasBeenActive : true);
 
-function PlayIcon({ playing }) {
-  return playing ? (
-    <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
-      <rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor" />
-      <rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor" />
-    </svg>
-  ) : (
-    <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
-      <path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.6-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z" fill="currentColor" />
-    </svg>
+// Both icons are rendered; CSS shows one from .reel[data-playing] (no React re-render on play / pause).
+function PlayIcon() {
+  return (
+    <>
+      <svg className="reel-icon-pause" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
+        <rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor" />
+        <rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor" />
+      </svg>
+      <svg className="reel-icon-play" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
+        <path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.6-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z" fill="currentColor" />
+      </svg>
+    </>
   );
 }
 
@@ -63,7 +65,6 @@ function Reel({ reel, decay, mode }) {
   const root = useRef(null);
   const video = useRef(null);
   const hoverT = useRef(0);
-  const [playing, setPlaying] = useState(false);
 
   useEffect(() => {
     const v = video.current;
@@ -73,8 +74,16 @@ function Reel({ reel, decay, mode }) {
       return undefined;
     }
     let inView = false;
+    // Play / pause written straight to the DOM: a React re-render per reel stalled the scroll when
+    // several reels started at once (the memories entry).
+    const btn = root.current?.querySelector(".reel-play");
     const sync = () => {
-      setPlaying(!v.paused);
+      const on = !v.paused;
+      root.current?.setAttribute("data-playing", on ? "true" : "false");
+      if (btn) {
+        btn.setAttribute("aria-pressed", on ? "true" : "false");
+        btn.setAttribute("aria-label", on ? COPY.pause : COPY.play);
+      }
     };
     v.addEventListener("play", sync);
     v.addEventListener("pause", sync);
@@ -162,7 +171,7 @@ function Reel({ reel, decay, mode }) {
     <figure
       ref={root}
       className="reel"
-      data-playing={playing ? "true" : "false"}
+      data-playing="false"
       onPointerEnter={onEnter}
       onPointerLeave={onLeave}
     >
@@ -184,10 +193,10 @@ function Reel({ reel, decay, mode }) {
           type="button"
           className="reel-play"
           onClick={toggleTap}
-          aria-pressed={playing}
-          aria-label={playing ? COPY.pause : COPY.play}
+          aria-pressed="false"
+          aria-label={COPY.play}
         >
-          <PlayIcon playing={playing} />
+          <PlayIcon />
         </button>
       )}
     </figure>

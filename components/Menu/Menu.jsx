@@ -279,7 +279,6 @@ export default function Menu() {
     const { wrapper, dim } = parts();
     if (!el || !btn || !wrapper || !dim) return;
     const items = el.querySelectorAll(".menu-item-in");
-    const details = el.querySelectorAll(".menu-detail");
     const tilt = { rotation: 0, scale: 1, x: 0, y: 0 };
 
     const c = {
@@ -355,12 +354,10 @@ export default function Menu() {
         .timeline({ paused: true, onComplete: opened })
         .to(wrapper, { rotation: () => tilt.rotation, x: () => tilt.x, y: () => tilt.y, scale: () => tilt.scale, duration: M.page, ease: ease.sheet }, 0)
         .to(dim, { opacity: M.dim, duration: M.page, ease: ease.sheet }, 0)
-        .to(items, { yPercent: 0, duration: M.itemIn, ease: ease.expo, stagger: M.itemStagger }, M.itemsAt)
-        .to(details, { opacity: 1, y: 0, duration: M.detailsIn, ease: ease.out, stagger: 0.05 }, M.detailsAt),
+        .to(items, { yPercent: 0, duration: M.itemIn, ease: ease.expo, stagger: M.itemStagger }, M.itemsAt),
       closeTilt: gsap
         .timeline({ paused: true, onComplete: closed })
         .to(items, { yPercent: 110, duration: M.itemsOut, ease: ease.inOut, stagger: 0.02 }, 0)
-        .to(details, { opacity: 0, duration: M.itemsOut, ease: ease.out }, 0)
         .to(wrapper, { rotation: 0, x: 0, y: 0, scale: 1, duration: M.back, ease: ease.sheet }, M.backAt)
         .to(dim, { opacity: 0, duration: M.back, ease: ease.sheet }, M.backAt),
       openFade: gsap.timeline({ paused: true, onComplete: opened }).fromTo(el, { opacity: 0 }, { opacity: 1, duration: M.fade, ease: ease.out }),
@@ -378,14 +375,13 @@ export default function Menu() {
         // Prep frames: the items sit in their final place (hidden behind the held page), so their
         // big glyphs are drawn once before anything moves; they drop into their masks as it starts.
         gsap.set(items, { yPercent: 0, willChange: "transform" });
-        gsap.set(details, { opacity: 0, y: 12 });
         gsap.set(el, { opacity: 1 });
         perfStep("engage", engage);
         // Measure the held page BEFORE playing (the timeline reads these through functions).
         Object.assign(tilt, tiltFor(wrapper.clientWidth, wrapper.clientHeight));
         gsap.set(wrapper, { transformOrigin: "0% 100%", willChange: "transform" });
       } else {
-        gsap.set([...items, ...details], { clearProps: "transform,opacity" });
+        gsap.set(items, { clearProps: "transform,opacity" });
       }
       el.style.visibility = "visible";
       playSoon(
