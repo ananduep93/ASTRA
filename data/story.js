@@ -66,7 +66,7 @@ export const detailCopy = {
   ],
   prizesSoon: "Prizes announced soon",
   hostedBy: (who) => `Hosted by ${who}`,
-  register: "Register",
+  register: "Continue to register",
   registerSoon: "Opens soon",
   close: "Close mission file",
   prev: "Previous mission",

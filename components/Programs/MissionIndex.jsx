@@ -44,6 +44,7 @@ import ShapeArt from "./ShapeArt";
 import PosterLanyard, { LANYARD_EVENT } from "./PosterLanyard";
 import DecayPoster from "./DecayPoster";
 import ProgramPoster from "./ProgramPoster";
+import { cardImageNow, cardImageUrl, warmCardImages } from "@/lib/cardImage";
 import { decayAvailable } from "@/lib/decayShader";
 import StrokeText from "@/components/StrokeText";
 import { useLivePrograms } from "@/lib/livePrograms";
@@ -108,7 +109,7 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs", va
       const live = html.dataset.world === "live" && !prefersReducedMotion();
       const hang = !MI.cards && DET.lanyard.place === "index" && live;
       setLanyard(hang);
-      setDecay(!MI.cards && !hang && live && decayAvailable());
+      setDecay(!hang && live && decayAvailable());
     };
     check();
     const mo = new MutationObserver(check);
@@ -116,6 +117,10 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs", va
     return () => mo.disconnect();
   }, []);
   const root = useRef(null);
+  // Cards mode with the decay card: draw the list's card pictures in idle time, before they are needed.
+  useEffect(() => {
+    if (MI.cards && decay) warmCardImages(ids);
+  }, [decay, ids]);
   const home = variant === "home";
   const IDS = ids;
   const N = IDS.length;
@@ -421,7 +426,16 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs", va
         if (!decEl?.isConnected) decEl = el.querySelector(".mindex-decay");
         indexState.decay = !!decEl && decEl.dataset.failed !== "true";
         if (!indexState.decay) return;
-        const url = (id && programsShown.find((p) => p.id === id)?.poster) || "";
+        // Cards mode: every mission (its poster, or its drawn card: lib/cardImage.js). A card not drawn
+        // yet keeps the last one up until it is ready (asked for here, picked up on a later tick).
+        let url = "";
+        if (id) {
+          url = MI.cards ? cardImageNow(id) : programsShown.find((p) => p.id === id)?.poster || "";
+          if (MI.cards && !url) {
+            cardImageUrl(id);
+            return;
+          }
+        }
         if (decEl.dataset.url !== url) decEl.dataset.url = url;
       };
 
@@ -652,6 +666,16 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs", va
                   )}
                 </div>
               ))}
+            {/* The card itself opens the active mission's file (the row's own button does the work). */}
+            {MI.cards && (
+              <button
+                type="button"
+                className="mindex-stage-open"
+                tabIndex={-1}
+                aria-hidden="true"
+                onClick={() => root.current?.querySelector(".index-row[data-active]")?.click()}
+              />
+            )}
             {lanyard && <PosterLanyard className="mindex-lanyard" urls={list.filter((p) => p.poster).map((p) => p.poster)} />}
             {decay && <DecayPoster className="mindex-decay" />}
             {!MI.cards && list.filter((p) => p.poster).map((p) => (
@@ -673,7 +697,8 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs", va
                     onClick={(e) => {
                       // A card press goes straight to registration when that program is open (home, /programs
                       // and the rails alike); otherwise it opens the mission file.
-                      if (liveOpen(p.id)) openRegisterPage(p.id, e.currentTarget);
+                      // Cards mode: always the mission file first (its Continue goes on to registration).
+                      if (!MI.cards && liveOpen(p.id)) openRegisterPage(p.id, e.currentTarget);
                       else openDetail(p.id, IDS, e.currentTarget);
                     }}
                   >

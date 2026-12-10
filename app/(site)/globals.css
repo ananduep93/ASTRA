@@ -3318,3 +3318,44 @@ button.squad-row:focus-visible .squad-name {
     transform: translate(-50%, -50%);
   }
 }
+/* The decay card (lib/cardImage.js pictures) replaces the plain cards wherever it runs. */
+.mindex-stage:has(.mindex-decay[data-ready="true"]:not([data-failed="true"])) .mindex-card {
+  display: none;
+}
+/* Home: the list's card waits until the hero sheet has gone (it never sits over ASTRA 2027),
+   and leaves at once when the hero comes back. */
+:root[data-hero]:not([data-hero="index"]) .mindex:not(.mindex--all) .mindex-stage {
+  opacity: 0;
+  transition-duration: 0s;
+}
+/* The card is clickable: it opens the active mission's file. Same box as the card. */
+.mindex-stage-open {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  height: calc(min(100cqw, 100cqh) * 0.88);
+  aspect-ratio: 3 / 4;
+  translate: -50% -50%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  pointer-events: auto;
+  z-index: 2;
+}
+
+.detail-card {
+  --on: 1;
+}
+/* Desktop mission file: the hanging card's canvas reaches past the art box at the sides, so a
+   swinging card is never cut off at the box's edge (the card's size still comes from the box).
+   The text column stays above it, so its links and Continue button always take the click. */
+@media (min-width: 900px) {
+  .detail-lanyard {
+    right: -30%;
+    left: -30%;
+  }
+  .detail-info {
+    z-index: 2;
+  }
+}

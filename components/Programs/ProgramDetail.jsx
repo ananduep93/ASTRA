@@ -41,7 +41,9 @@ import gsap from "gsap";
 import { SplitText } from "gsap/SplitText";
 import { programs } from "@/data/programs";
 import { detailCopy as COPY } from "@/data/story";
-import { ease, duration, detail as DET, prefersReducedMotion } from "@/lib/motion";
+import { ease, duration, detail as DET, missionIndex as MI, prefersReducedMotion } from "@/lib/motion";
+import { cardImageUrl, warmCardImages } from "@/lib/cardImage";
+import ProgramPoster from "./ProgramPoster";
 import { getLenis, startTrip } from "@/lib/scrollStore";
 import {
   DETAIL_EVENT,
@@ -78,12 +80,15 @@ const liveCanvas = () => document.documentElement.dataset.world === "live" && !p
 const canvasEl = () => document.querySelector('[data-world="canvas"]');
 /** The mission file's hanging card element (mounted while open, live world only). */
 const lanyardIn = (root) => root?.querySelector(".detail-lanyard") ?? null;
-/** `prog` shows the hanging card (not the dots' poster): a poster, and the card exists and built. */
+/** `prog` shows the hanging card (not the dots' shape): cards mode (lib/motion.js missionIndex.cards:
+ *  every mission, its poster or its drawn card picture, lib/cardImage.js), else a poster program;
+ *  and the card exists and built. */
 const cardShows = (root, prog) => {
   const el = lanyardIn(root);
-  return !!prog?.poster && !!el && el.dataset.failed !== "true";
+  return !!prog && (MI.cards || !!prog.poster) && !!el && el.dataset.failed !== "true";
 };
-/** Show `prog`'s poster on the card (null: hide it). Resent until the card is listening. */
+let lanyardWant = null; // the program last asked for (a slower picture never overrides a newer ask)
+/** Show `prog`'s card picture on the hanging card (null: hide it). Resent until the card is listening. */
 const sendLanyard = (root, prog, tries = 0) => {
   const el = lanyardIn(root);
   if (!el) return;
@@ -91,7 +96,13 @@ const sendLanyard = (root, prog, tries = 0) => {
     if (tries < 30) requestAnimationFrame(() => sendLanyard(root, prog, tries + 1));
     return;
   }
-  el.dispatchEvent(new CustomEvent(LANYARD_EVENT, { detail: { url: prog?.poster ?? null, shown: !!prog } }));
+  lanyardWant = prog?.id ?? null;
+  const send = (url) => el.dispatchEvent(new CustomEvent(LANYARD_EVENT, { detail: { url, shown: !!url } }));
+  if (!prog) return send(null);
+  if (!MI.cards) return send(prog.poster ?? null);
+  cardImageUrl(prog.id).then((url) => {
+    if (lanyardWant === prog.id && el.isConnected) send(url);
+  });
 };
 /** What a program opens from / returns to: its card in the cards overlay (when open), else its mission index row. */
 const cardFor = (id) =>
@@ -256,6 +267,11 @@ export default function ProgramDetail({ basePath = null, title = null }) {
     mo.observe(html, { attributes: true, attributeFilter: ["data-world"] });
     return () => mo.disconnect();
   }, []);
+
+  // Cards mode: every mission's card picture is drawn in idle time, ready before a file opens.
+  useEffect(() => {
+    if (MI.cards && lanyardOk) warmCardImages(ALL);
+  }, [lanyardOk]);
 
   const program = programs.find((p) => p.id === view.id);
   // Path mode: the tab title follows the open program (the server sets it on a direct load too).
@@ -840,8 +856,13 @@ export default function ProgramDetail({ basePath = null, title = null }) {
             </button>
           </div>
           {/* The shape forms from dots here (canvas); the static halftone shape without a canvas. */}
-          <div className="detail-art" aria-hidden="true" data-poster={shown.poster ? "" : undefined}>
-            {shown.poster ? (
+          <div className="detail-art" aria-hidden="true" data-poster={shown.poster || MI.cards ? "" : undefined}>
+            {MI.cards && !shown.poster ? (
+              // Cards mode: the mission's own card (shown as it is where the hanging card cannot run).
+              <span key={shown.id} className="detail-poster detail-card" data-id={shown.id}>
+                <ProgramPoster p={shown} />
+              </span>
+            ) : shown.poster ? (
               // The sharp poster: the dots form it, then print it (ProgramField reveals it with the
               // print sweep, clip-path); without the live canvas it simply shows.
               // eslint-disable-next-line @next/next/no-img-element -- a fixed-size poster, served as WebP already
@@ -898,7 +919,9 @@ export default function ProgramDetail({ basePath = null, title = null }) {
                 );
               })}
             </dl>
-            {livePrograms.find((p) => p.id === shown.id)?.open ? (
+            {/* Cards mode: Continue always goes on to the registration page (it says itself when a
+                program's registration has not opened yet). */}
+            {MI.cards || livePrograms.find((p) => p.id === shown.id)?.open ? (
               <button type="button" className="detail-register" data-live="true" onClick={(e) => openRegisterPage(shown.id, e.currentTarget)}>
                 <span className="detail-register-k">{COPY.register}</span>
                 <span className="detail-register-go" aria-hidden="true">
