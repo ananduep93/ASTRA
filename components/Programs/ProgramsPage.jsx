@@ -19,7 +19,7 @@ import { PROGRAMS_TITLE } from "@/lib/programMeta";
 import { getLenis } from "@/lib/scrollStore";
 import { CAT_EVENT, routeState } from "@/lib/route";
 import { leaveTo } from "@/lib/pageTransition";
-import ComicPrograms from "./ComicPrograms";
+import MissionIndex from "./MissionIndex";
 import ProgramDetail from "./ProgramDetail";
 
 const CATS = SQUADS.filter((c) => programsBySquad(c).length > 0);
@@ -129,8 +129,8 @@ export default function ProgramsPage() {
         {COPY.back}
       </Link>
       <main className="programs-page">
-        {/* Comic pages (components/Programs/ComicPrograms.jsx), filtered by the chips above. */}
-        <ComicPrograms key={cat ?? "all"} ids={ids} bar={bar} />
+        {/* Re-keyed per filter: the index measures its rows once (lib/motion.js missionIndex). */}
+        <MissionIndex key={cat ?? "all"} ids={ids} allHref={null} variant="all" bar={bar} listLabel={COPY.listLabel(cat)} />
       </main>
       {/* Outside <main>: the detail makes <main> inert while open, never itself. */}
       <ProgramDetail basePath="/programs" title={PROGRAMS_TITLE} />
