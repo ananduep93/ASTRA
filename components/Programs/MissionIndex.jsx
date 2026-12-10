@@ -649,9 +649,9 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs", va
                     aria-label={`${p.name}, ${p.squad}, mission ${numberOf(p.id)} of ${TOTAL}. ${COPY.open}`}
                     style={{ "--squad": catVar(p.squad) }}
                     onClick={(e) => {
-                      // On /programs a card press goes straight to registration (when that program is open);
-                      // otherwise it opens the mission file. The home story keeps the mission file.
-                      if (!home && liveOpen(p.id)) openRegisterPage(p.id, e.currentTarget);
+                      // A card press goes straight to registration when that program is open (home, /programs
+                      // and the rails alike); otherwise it opens the mission file.
+                      if (liveOpen(p.id)) openRegisterPage(p.id, e.currentTarget);
                       else openDetail(p.id, IDS, e.currentTarget);
                     }}
                   >

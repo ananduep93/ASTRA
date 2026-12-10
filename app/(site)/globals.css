@@ -2330,13 +2330,18 @@ button.squad-row:focus-visible .squad-name {
 .programs {
   --gl: var(--astra-space-gutter); /* the section's left padding... */
   --gr: calc(var(--astra-space-gutter) + 18px); /* ...and right padding (room for the HUD rail) */
-  --card-w: 82vw; /* phones: the next card peeks in */
+  --card-w: 84vw; /* phones: the next card peeks in */
   --rail-gap: 14px;
 }
 @media (min-width: 640px) {
   .programs {
-    --card-w: 330px;
-    --rail-gap: 24px;
+    --card-w: 380px;
+    --rail-gap: 26px;
+  }
+}
+@media (min-width: 1024px) {
+  .programs {
+    --card-w: 420px;
   }
 }
 .rail-row {
@@ -2557,6 +2562,155 @@ button.squad-row:focus-visible .squad-name {
   font-weight: 800;
   line-height: 0.95;
   text-transform: uppercase;
+}
+/* The program card (components/Programs/ProgramPoster.jsx): the Photography poster's layout for every
+   mission. Container units (cqw) make every size follow the card's width. A picture rises out of the
+   top, then a dark panel with a neon squad-colour frame holds the text. Colours: --squad and theme vars. */
+.pposter {
+  position: absolute;
+  inset: 0;
+  container-type: inline-size;
+  overflow: hidden;
+  border-radius: 4cqw;
+  background: var(--astra-black);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--squad, var(--astra-accent)) 55%, transparent), 0 2.5cqw 8cqw -3cqw color-mix(in srgb, var(--squad, var(--astra-accent)) 40%, transparent);
+  opacity: calc(0.6 + 0.4 * var(--on, 0));
+}
+.pposter-art {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 46%;
+  background: radial-gradient(120% 90% at 50% 25%, color-mix(in srgb, var(--squad, var(--astra-accent)) 60%, #000), #0a0a0a 72%);
+}
+.pposter-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 20%;
+}
+.pposter-num {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-family: var(--astra-font-display);
+  font-size: 40cqw;
+  font-weight: 800;
+  line-height: 1;
+  color: transparent;
+  -webkit-text-stroke: 0.4cqw color-mix(in srgb, var(--squad, var(--astra-accent)) 80%, #fff);
+}
+.pposter-panel {
+  position: absolute;
+  top: 41%;
+  right: 4cqw;
+  bottom: 4cqw;
+  left: 4cqw;
+  display: flex;
+  flex-direction: column;
+  gap: 1.6cqw;
+  padding: 3.2cqw 4cqw 2.6cqw;
+  border: 0.6cqw solid var(--squad, var(--astra-accent));
+  border-radius: 3.4cqw;
+  background: color-mix(in srgb, var(--astra-black) 88%, transparent);
+  box-shadow: inset 0 0 6cqw -2cqw color-mix(in srgb, var(--squad, var(--astra-accent)) 45%, transparent);
+  color: var(--astra-white);
+  font-family: var(--astra-font-body);
+}
+.pposter-event {
+  font-size: 3cqw;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--squad, var(--astra-accent));
+  white-space: nowrap;
+}
+.pposter-event i {
+  font-style: normal;
+  opacity: 0.6;
+}
+.pposter-name {
+  font-family: var(--astra-font-display);
+  font-size: 8.4cqw;
+  font-weight: 800;
+  line-height: 0.95;
+  text-transform: uppercase;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.pposter-cat {
+  font-size: 3.6cqw;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--astra-white) 65%, transparent);
+}
+.pposter-prizes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin-top: auto;
+  border-top: 0.3cqw solid color-mix(in srgb, var(--astra-white) 18%, transparent);
+  border-bottom: 0.3cqw solid color-mix(in srgb, var(--astra-white) 18%, transparent);
+}
+.pposter-prizes > span {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6cqw;
+  padding: 1.8cqw 0;
+  font-size: 5.6cqw;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+}
+.pposter-prizes > span + span {
+  padding-left: 4cqw;
+  border-left: 0.3cqw solid color-mix(in srgb, var(--astra-white) 18%, transparent);
+}
+.pposter-prizes small,
+.pposter-fee small {
+  font-size: 2.6cqw;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--astra-white) 60%, transparent);
+}
+.pposter-fee {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3cqw;
+  padding: 1.4cqw 3cqw;
+  border: 0.3cqw solid color-mix(in srgb, var(--astra-white) 22%, transparent);
+  border-radius: 2.6cqw;
+  background: color-mix(in srgb, var(--astra-white) 6%, transparent);
+}
+.pposter-fee b {
+  font-size: 5.8cqw;
+  font-weight: 800;
+  color: var(--squad, var(--astra-accent));
+}
+.pposter-foot {
+  font-size: 2.6cqw;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-align: center;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--astra-white) 60%, transparent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* A finished organiser poster: the image is the whole card (no panel, no frame). */
+.pposter--image {
+  background: none;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--astra-white) 10%, transparent);
+}
+.pposter--image .card-poster {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 .detail-squad {
   display: flex;
