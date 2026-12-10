@@ -67,10 +67,12 @@ import { useLivePrograms } from "@/lib/livePrograms";
 import { openRegisterPage } from "@/lib/registerRoute";
 import { catVar } from "@/lib/category";
 import { prizeRows } from "@/lib/prizes";
+import { accentWipe } from "@/lib/accentWipe";
 
 if (typeof window !== "undefined") gsap.registerPlugin(SplitText);
 
 const SW = DET.swap;
+const DETAIL_WIPE_Z = 72; // just above the mission file (.detail, 70) and the lifted canvas (66)
 const ALL = programs.map((p) => p.id);
 const TOTAL = programs.length;
 const POSTER_URLS = programs.filter((p) => p.poster).map((p) => p.poster); // warmed by the hanging card
@@ -422,6 +424,9 @@ export default function ProgramDetail({ basePath = null, title = null }) {
       },
     });
     openTl.current = tl;
+    // The site's page-change signature: the accent wipe sweeps across as the file opens, and slides
+    // off onto the file already forming under it (lib/accentWipe.js; reduced motion: nothing).
+    accentWipe({ z: DETAIL_WIPE_Z, dir: "right" });
     if (swap) {
       // THE SWAP (desktop): the shape flies from the list's stage (right) into the art area (left)
       // while the text slides in from the left; phones: the shape rises, the text drops in. The
