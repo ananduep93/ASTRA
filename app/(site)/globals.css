@@ -3446,39 +3446,3 @@ button.squad-row:focus-visible .squad-name {
 .programs-page {
   overflow-x: clip;
 }
-
-/* ---------------------------------------------------------------------------
-   Comic look for the hero buttons and the footer (Avengers-style). Outlines,
-   offset print shadows, halftone dots. No transform on the hero buttons: the
-   intro animations already drive them. */
-.enter-gate {
-  border-radius: 4px;
-  box-shadow: 6px 6px 0 var(--astra-accent);
-  font-weight: 800;
-}
-.hero-cards-link {
-  border: 2px solid var(--astra-white);
-  border-radius: 4px;
-  background: var(--astra-black);
-  color: var(--astra-white);
-  box-shadow: 4px 4px 0 var(--astra-accent);
-  font-weight: 800;
-}
-/* Footer: bone paper with ben-day halftone dots in ink, a heavy ink rule above the grid. */
-.site-footer {
-  background-image: radial-gradient(color-mix(in srgb, var(--astra-bone-ink) 9%, transparent) 1.2px, transparent 1.6px);
-  background-size: 9px 9px;
-}
-.site-footer .footer-grid {
-  border-top: 3px solid var(--astra-bone-ink);
-}
-.site-footer .footer-h {
-  display: inline-flex;
-  padding: 0.3em 0.7em;
-  transform: skewX(-10deg);
-  background: var(--astra-accent-deep);
-  color: var(--astra-white);
-}
-.site-footer .footer-kicker::before {
-  display: none;
-}
