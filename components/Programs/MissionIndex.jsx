@@ -25,7 +25,7 @@ import gsap from "gsap";
 import { SplitText } from "gsap/SplitText";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
-import { programsCopy as COPY, indexCopy as ICOPY } from "@/data/story";
+import { programsCopy as COPY, indexCopy as ICOPY, detailCopy as DCOPY } from "@/data/story";
 import { ease, duration, stagger, missionIndex as MI, detail as DET, prefersReducedMotion, TOUCH_QUERY } from "@/lib/motion";
 import { setLayout, setIndexStart, transitionDone, programsRevealed, partAt, toVh, indexLeash, finaleGate } from "@/lib/journey";
 import { exitState } from "@/lib/heroExit";
@@ -301,6 +301,53 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs", va
         else window.scrollTo(0, rowY(k));
       };
       list.addEventListener("focusin", onFocus);
+
+      // SWIPE between missions: a sideways swipe on the deck (touch) or a sideways mouse drag on the
+      // card steps one mission (left = next, right = previous) by scrolling the page to that row, the
+      // same way the list moves when you scroll. Up / down swipes still scroll the page as always.
+      const stepTo = (dir) => {
+        if (!M.ok) return false;
+        const k = clamp(shown + dir, 0, S - 1);
+        if (k === shown) return false;
+        const lenis = getLenis();
+        if (lenis) lenis.scrollTo(rowY(k), { duration: coarse.matches ? MI.touch.snap : MI.snap, force: true });
+        else window.scrollTo(0, rowY(k));
+        return true;
+      };
+      const sideways = (dx, dy) => Math.abs(dx) >= MI.swipe && Math.abs(dx) > Math.abs(dy) * MI.swipeRatio;
+      let sw = null;
+      const onSwipeStart = (e) => {
+        const t = e.touches[0];
+        sw = e.touches.length === 1 && !e.target.closest(".mindex-all") ? { x: t.clientX, y: t.clientY } : null;
+      };
+      const onSwipeEnd = (e) => {
+        if (!sw) return;
+        const t = e.changedTouches[0];
+        const dx = t.clientX - sw.x;
+        const dy = t.clientY - sw.y;
+        sw = null;
+        if (sideways(dx, dy)) stepTo(dx < 0 ? 1 : -1);
+      };
+      deck.addEventListener("touchstart", onSwipeStart, { passive: true });
+      deck.addEventListener("touchend", onSwipeEnd, { passive: true });
+      // Mouse: drag the card sideways (a plain click still opens the mission file). A press that
+      // moved more than a few px is a drag, not a click: the card's onClick reads data-drag-at.
+      const opener = el.querySelector(".mindex-stage-open");
+      let drag = null;
+      const onDown = (e) => {
+        if (e.pointerType !== "mouse" || e.button !== 0) return;
+        drag = { x: e.clientX, y: e.clientY };
+      };
+      const onUp = (e) => {
+        if (!drag) return;
+        const dx = e.clientX - drag.x;
+        const dy = e.clientY - drag.y;
+        drag = null;
+        if (Math.hypot(dx, dy) > MI.dragSlop && opener) opener.dataset.dragAt = String(performance.now());
+        if (sideways(dx, dy)) stepTo(dx < 0 ? 1 : -1);
+      };
+      opener?.addEventListener("pointerdown", onDown);
+      window.addEventListener("pointerup", onUp, true);
 
       /* Row text states (missionIndex.text): past / active / next / later. State-based tweens
          (transform + opacity only), so a row never rests half-way. The active name reveals
@@ -604,6 +651,10 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs", va
         window.removeEventListener("touchmove", onInput);
         window.removeEventListener("wheel", onInput);
         list.removeEventListener("focusin", onFocus);
+        deck.removeEventListener("touchstart", onSwipeStart);
+        deck.removeEventListener("touchend", onSwipeEnd);
+        opener?.removeEventListener("pointerdown", onDown);
+        window.removeEventListener("pointerup", onUp, true);
         clearStates();
         charSplits.forEach((x) => x.revert());
         listFadeTw?.kill();
@@ -666,6 +717,8 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs", va
                   )}
                 </div>
               ))}
+            {/* Touch screens: a quiet hint that the list swipes sideways too. */}
+            {MI.cards && <p className="mindex-swipe-hint">{DCOPY.swipeHint}</p>}
             {/* The card itself opens the active mission's file (the row's own button does the work). */}
             {MI.cards && (
               <button
@@ -673,7 +726,12 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs", va
                 className="mindex-stage-open"
                 tabIndex={-1}
                 aria-hidden="true"
-                onClick={() => root.current?.querySelector(".index-row[data-active]")?.click()}
+                onClick={(e) => {
+                  // Just dragged sideways (to step missions): that press is not a click.
+                  const at = Number(e.currentTarget.dataset.dragAt || 0);
+                  if (performance.now() - at < MI.dragClickMs) return;
+                  root.current?.querySelector(".index-row[data-active]")?.click();
+                }}
               />
             )}
             {lanyard && <PosterLanyard className="mindex-lanyard" urls={list.filter((p) => p.poster).map((p) => p.poster)} />}

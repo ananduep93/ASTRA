@@ -1,51 +1,58 @@
 "use client";
 
 /**
- * The scroll cue (plan V2 phase B): once the intro scroll lock lifts (components/Story/IntroPoster.jsx
- * writes introStatus.lock), a quiet word "Scroll" over a thin line with a light running down it
- * appears above the Skip button. The first scroll fades it out for good (once per page load).
- * Never shown when the page loaded scrolled down (no lock then). No bounce: opacity in/out, and the
- * light inside the line is a transform loop (none with reduced motion, lib CSS).
- * Decorative (aria-hidden): the page is a normal scrollable document for assistive tech.
+ * The scroll cue: a quiet word "Scroll" over a thin line with a light running down it, above the
+ * browse link. It shows whenever the hero (ASTRA 2027) is on screen at rest: after the intro's
+ * scroll lock lifts, and again every time the visitor comes back to the hero (scrolling up from the
+ * missions, or back from another page). It fades out as soon as the hero starts to leave.
+ * No bounce: opacity in/out, and the light inside the line is a transform loop (none with reduced
+ * motion, lib CSS). Decorative (aria-hidden): the page is a normal scrollable document for assistive tech.
  */
 import { useEffect, useRef } from "react";
 import gsap from "gsap";
 import { scrollCueCopy } from "@/data/site";
 import { scrollCue as C, ease } from "@/lib/motion";
 import { introStatus } from "@/lib/intro";
+import { storyStatus } from "@/lib/storyStatus";
 import { overlayUi } from "@/lib/missionIndex";
+
+/** The hero is on screen at rest (lib/heroExit.js writes html[data-hero]; without it: the page top). */
+const heroAtRest = () => {
+  const hero = document.documentElement.dataset.hero;
+  return hero ? hero === "hero" : window.scrollY <= C.goneAfter;
+};
+/** The headline is there to read: the intro's lock has lifted, or the letters are formed. */
+const introOver = () => !!introStatus.lock || introStatus.state === "done" || introStatus.state === "skipped" || storyStatus.heroForm >= 1;
 
 export default function ScrollCue() {
   const root = useRef(null);
 
   useEffect(() => {
     const el = root.current;
-    let shown = false;
+    let on = false;
     let covered = false;
-    const stop = () => gsap.ticker.remove(tick);
+    const show = (v) => {
+      if (v === on) return;
+      on = v;
+      gsap.killTweensOf(el);
+      if (v) {
+        el.hidden = false;
+        gsap.to(el, { opacity: 1, duration: C.fadeIn, delay: C.delay, ease: ease.out });
+      } else {
+        gsap.to(el, { opacity: 0, duration: C.fadeOut, ease: ease.out, onComplete: () => (el.hidden = true) });
+      }
+    };
     function tick() {
       // The cards view is on top: the cue belongs to the home page, so it hides under it.
       if (covered !== overlayUi.open) {
         covered = overlayUi.open;
         el.style.visibility = covered ? "hidden" : "";
       }
-      if (!shown) {
-        if (!introStatus.lock) return; // still locked (or this load never locked)
-        if (window.scrollY > C.goneAfter) return stop(); // already moving: no cue needed
-        shown = true;
-        el.hidden = false;
-        gsap.to(el, { opacity: 1, duration: C.fadeIn, delay: C.delay, ease: ease.out });
-        return;
-      }
-      if (window.scrollY > C.goneAfter) {
-        stop();
-        gsap.killTweensOf(el);
-        gsap.to(el, { opacity: 0, duration: C.fadeOut, ease: ease.out, onComplete: () => (el.hidden = true) });
-      }
+      show(introOver() && heroAtRest());
     }
     gsap.ticker.add(tick);
     return () => {
-      stop();
+      gsap.ticker.remove(tick);
       gsap.killTweensOf(el);
     };
   }, []);

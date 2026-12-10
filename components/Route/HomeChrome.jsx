@@ -3,7 +3,7 @@
 /**
  * The home page's chrome that lives OUTSIDE #page-wrapper (fixed, never tilted by the menu):
  * the emblem intro's first paint, the Enter ASTRA button and the scroll cue.
- *  - IntroPoster / EnterGate / ScrollCue only exist when this tab FIRST loaded home (the intro only
+ *  - IntroPoster / EnterGate only exist when this tab FIRST loaded home (the intro only
  *    plays then). They stay mounted after that (their state is per page load), hidden off home by
  *    CSS (html[data-page]).
  * (The hero gate, components/Story/HeroExit.jsx, is part of the home page itself: it writes to the
@@ -24,7 +24,8 @@ export default function HomeChrome() {
     <>
       {firstHome && <EnterGate />}
       {firstHome && <IntroPoster />}
-      {firstHome && <ScrollCue />}
+      {/* Always mounted (CSS hides it off home): it shows whenever the hero is at rest. */}
+      <ScrollCue />
     </>
   );
 }
