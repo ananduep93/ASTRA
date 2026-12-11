@@ -45,6 +45,8 @@ import PosterLanyard, { LANYARD_EVENT } from "./PosterLanyard";
 import DecayPoster from "./DecayPoster";
 import MissionGallery from "@/components/Programs/MissionGallery";
 import ProgramPoster from "./ProgramPoster";
+import MotifWeb from "./MotifWeb";
+import { motifOf, MOTIF_WEB } from "@/lib/programMotif";
 import { cardImageNow, cardImageUrl, warmCardImages } from "@/lib/cardImage";
 import { decayAvailable } from "@/lib/decayShader";
 import StrokeText from "@/components/StrokeText";
@@ -752,6 +754,7 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs", va
                     <span className="pposter pposter--image">
                       {/* eslint-disable-next-line @next/next/no-img-element -- a fixed 3:4 poster, served as WebP already */}
                       <img className="card-poster" src={p.poster} alt="" draggable={false} decoding="async" width={810} height={1080} />
+                      {motifOf(p) === MOTIF_WEB && <MotifWeb />}
                     </span>
                   ) : (
                     <ProgramPoster p={p} />

@@ -44,6 +44,9 @@ import { detailCopy as COPY } from "@/data/story";
 import { ease, duration, detail as DET, missionIndex as MI, prefersReducedMotion } from "@/lib/motion";
 import { cardImageUrl, warmCardImages } from "@/lib/cardImage";
 import ProgramPoster from "./ProgramPoster";
+import MotifWeb from "./MotifWeb";
+import MotifFigure from "./MotifFigure";
+import { motifOf, MOTIF_WEB } from "@/lib/programMotif";
 import { getLenis, startTrip } from "@/lib/scrollStore";
 import {
   DETAIL_EVENT,
@@ -907,7 +910,11 @@ export default function ProgramDetail({ basePath = null, title = null }) {
               // The sharp poster: the dots form it, then print it (ProgramField reveals it with the
               // print sweep, clip-path); without the live canvas it simply shows.
               // eslint-disable-next-line @next/next/no-img-element -- a fixed-size poster, served as WebP already
-              <img key={shown.id} className="detail-poster" data-id={shown.id} src={shown.poster} alt="" draggable={false} decoding="async" width={810} height={1080} />
+              <>
+                <img key={shown.id} className="detail-poster" data-id={shown.id} src={shown.poster} alt="" draggable={false} decoding="async" width={810} height={1080} />
+                {motifOf(shown) === MOTIF_WEB && <MotifWeb />}
+                {motifOf(shown) === MOTIF_WEB && <MotifFigure />}
+              </>
             ) : (
               <ShapeArt programId={shown.id} className="detail-static-art" />
             )}

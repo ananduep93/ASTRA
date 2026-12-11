@@ -42,12 +42,14 @@ const program = (id, name, squad, d = {}) => ({
   image: `/programs/${id}.webp`,
   // A finished poster (3:4) from the organisers: shown instead of the dot shape where it exists.
   poster: d.poster ? `/programs/posters/${id}.webp` : null,
+  // Optional web motif drawn over the poster (components/Programs/MotifWeb.jsx). null = none.
+  motif: d.motif ?? null,
 });
 
 export const programs = [
   program("photography", "Photography", "Arts", {
     time: "11:00 AM", venue: "College premises", contact: "73061 15610", team: "Individual",
-    fee: "₹100", prizeFirst: "₹2,000", prizeSecond: "₹1,000", poster: true,
+    fee: "₹100", prizeFirst: "₹2,000", prizeSecond: "₹1,000", poster: true, motif: "web",
     rules: [
       "Open to all registered students.",
       "Only one photograph per participant.",

@@ -52,7 +52,14 @@ const isSvg = source.endsWith(".svg");
 
 /* ---------------------------------------------------------------- raster */
 // SVG: rasterise big enough that the crop's long side is >= RASTER. PNG: read as is.
-const input = sharp(join(ROOT, source), isSvg ? { density: 1200 } : {}).ensureAlpha();
+// The density follows the SVG's own size (a big viewBox at a fixed 1200 dpi blows sharp's pixel limit):
+// aim for ~1.25 x RASTER on the long side, so the cropped emblem is still >= RASTER.
+let density;
+if (isSvg) {
+  const probe = await sharp(join(ROOT, source)).metadata();
+  density = Math.max(72, Math.round((72 * RASTER * 1.25) / Math.max(probe.width, probe.height)));
+}
+const input = sharp(join(ROOT, source), isSvg ? { density } : {}).ensureAlpha();
 const full = await input.raw().toBuffer({ resolveWithObject: true });
 const { width: FW, height: FH } = full.info;
 
@@ -73,7 +80,23 @@ const crop = { left: x0, top: y0, width: x1 - x0 + 1, height: y1 - y0 + 1 };
 const aspect = crop.width / crop.height;
 const longSide = Math.max(crop.width, crop.height);
 
-const cropped = () => sharp(join(ROOT, source), isSvg ? { density: 1200 } : {}).ensureAlpha().extract(crop);
+// SVG with lots of empty canvas: the crop found above can be much smaller than RASTER. Render the SAME
+// region again at a higher density (scale2) so the emblem is sharp, not upscaled.
+const scale2 = isSvg ? Math.max(1, (RASTER * 1.02) / longSide) : 1;
+const densityHi = isSvg ? Math.round(density * scale2) : undefined;
+const cropHi = isSvg
+  ? (() => {
+      const left = Math.floor(crop.left * scale2);
+      const top = Math.floor(crop.top * scale2);
+      return {
+        left,
+        top,
+        width: Math.min(Math.ceil(crop.width * scale2) + 2, Math.floor(FW * scale2) - left),
+        height: Math.min(Math.ceil(crop.height * scale2) + 2, Math.floor(FH * scale2) - top),
+      };
+    })()
+  : crop;
+const cropped = () => sharp(join(ROOT, source), isSvg ? { density: densityHi } : {}).ensureAlpha().extract(cropHi);
 const fitTo = (n) => (aspect >= 1 ? { width: n } : { height: n });
 
 const ras = await cropped().resize({ ...fitTo(RASTER), kernel: "lanczos3" }).raw().toBuffer({ resolveWithObject: true });
@@ -240,4 +263,4 @@ console.log(`raster       ${W} x ${H} (long side ${RASTER}; source long side ${l
 console.log(`points       ${COUNT} -> public/intro/emblem-points.bin (${kb(out.length)})`);
 console.log(`texture      ${tex.info.width} x ${tex.info.height} -> public/intro/emblem.webp (${kb(tex.data.length)})`);
 console.log(`previews     ${PREVIEWS.join(", ")} dots -> ${relative(ROOT, join(ROOT, "test-results/intro"))}/`);
-if (longSide < RASTER) console.warn(`WARNING: the source crop (${longSide}px) is smaller than the ${RASTER}px raster: it is upscaled.`);
+if (!isSvg && longSide < RASTER) console.warn(`WARNING: the source crop (${longSide}px) is smaller than the ${RASTER}px raster: it is upscaled.`);
