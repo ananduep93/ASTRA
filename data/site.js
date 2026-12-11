@@ -80,6 +80,16 @@ export const menuCopy = {
   closeLabel: "Close",
   squads: "The roster",
   squadJump: (squad) => `${squad} missions, on the all missions page`,
+  // The briefing panel beside the menu items (dates, place, people): facts from `site` above only.
+  briefing: "Briefing",
+  when: "When",
+  where: "Where",
+  maps: "Open in Google Maps",
+  coordinators: "Coordinators",
+  contact: "Contact",
+  follow: "Follow",
+  status: "Check your registration",
+  statusHint: "Reference code + mobile number",
   count: (n) => `${n} ${n === 1 ? "program" : "programs"}`,
 };
 

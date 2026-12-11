@@ -886,6 +886,104 @@ html.route-held .page-spacer {
   }
 }
 
+/* The briefing panel (Menu.jsx): when, where, who to ask. Right column on wider screens, under
+   the items on phones. Typographic rows with 1px rules, like the squad index. */
+.menu-brief {
+  display: grid;
+  align-content: start;
+  gap: var(--astra-space-sm);
+  padding-top: var(--astra-space-sm);
+  border-top: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+}
+@media (min-width: 640px) {
+  .menu-brief {
+    grid-column: 2;
+    grid-row: 1;
+    padding-top: 0;
+    border-top: 0;
+  }
+}
+.menu-brief-facts div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.45rem 0;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+}
+.menu-brief-facts dt,
+.menu-brief-h {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.menu-brief-facts dd {
+  font-family: var(--astra-font-display);
+  font-size: 1.25rem;
+  font-weight: 800;
+  line-height: 1.05;
+  text-align: right;
+}
+.menu-brief-h {
+  margin-bottom: 0.35rem;
+}
+.menu-brief-people {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.2rem 1rem;
+  font-size: 0.9375rem;
+  list-style: none;
+}
+.menu-brief-people a {
+  color: inherit;
+}
+.menu-brief-k {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  opacity: 0.7;
+  text-transform: uppercase;
+}
+.menu-brief-link,
+.menu-brief-status {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 0.45rem;
+  justify-self: start;
+  padding: 0 1rem;
+  border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+  border-radius: 999px;
+  color: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.menu-brief-link svg {
+  color: var(--astra-accent);
+}
+.menu-brief-status {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0.1rem;
+  justify-self: stretch;
+  padding: 0.6rem 1rem;
+  border-radius: 12px;
+}
+.menu-brief-link:focus-visible,
+.menu-brief-status:focus-visible,
+.menu-brief-people a:focus-visible {
+  outline: 2px solid var(--astra-accent);
+  outline-offset: 2px;
+}
+@media (hover: hover) {
+  .menu-brief-link:hover,
+  .menu-brief-status:hover {
+    border-color: currentColor;
+  }
+}
 .menu-kicker {
   margin-bottom: 0.5rem;
   font-size: 0.875rem;

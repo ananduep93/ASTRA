@@ -49,7 +49,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { menu as copy } from "@/data/story";
-import { menuCopy } from "@/data/site";
+import { menuCopy, site, orTBA, filled } from "@/data/site";
 import { catSlug } from "@/lib/category";
 import { ease, menuMotion as M, tripDuration } from "@/lib/motion";
 import { scrollState, getLenis, startTrip } from "@/lib/scrollStore";
@@ -279,6 +279,7 @@ export default function Menu() {
     const { wrapper, dim } = parts();
     if (!el || !btn || !wrapper || !dim) return;
     const items = el.querySelectorAll(".menu-item-in");
+    const brief = el.querySelectorAll(".menu-brief-in"); // the briefing panel: rises in after the items
     const tilt = { rotation: 0, scale: 1, x: 0, y: 0 };
 
     const c = {
@@ -354,10 +355,12 @@ export default function Menu() {
         .timeline({ paused: true, onComplete: opened })
         .to(wrapper, { rotation: () => tilt.rotation, x: () => tilt.x, y: () => tilt.y, scale: () => tilt.scale, duration: M.page, ease: ease.sheet }, 0)
         .to(dim, { opacity: M.dim, duration: M.page, ease: ease.sheet }, 0)
-        .to(items, { yPercent: 0, duration: M.itemIn, ease: ease.expo, stagger: M.itemStagger }, M.itemsAt),
+        .to(items, { yPercent: 0, duration: M.itemIn, ease: ease.expo, stagger: M.itemStagger }, M.itemsAt)
+        .fromTo(brief, { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: M.itemIn, ease: ease.expo, stagger: M.itemStagger, clearProps: "transform" }, M.itemsAt + M.itemStagger * 2),
       closeTilt: gsap
         .timeline({ paused: true, onComplete: closed })
         .to(items, { yPercent: 110, duration: M.itemsOut, ease: ease.inOut, stagger: 0.02 }, 0)
+        .to(brief, { opacity: 0, duration: M.itemsOut, ease: ease.out }, 0)
         .to(wrapper, { rotation: 0, x: 0, y: 0, scale: 1, duration: M.back, ease: ease.sheet }, M.backAt)
         .to(dim, { opacity: 0, duration: M.back, ease: ease.sheet }, M.backAt),
       openFade: gsap.timeline({ paused: true, onComplete: opened }).fromTo(el, { opacity: 0 }, { opacity: 1, duration: M.fade, ease: ease.out }),
@@ -534,6 +537,70 @@ export default function Menu() {
               ))}
             </ol>
           </nav>
+          {/* The briefing: when, where, who to ask. Only facts from data/site.js (TBA while unconfirmed). */}
+          <aside className="menu-brief" aria-label={menuCopy.briefing}>
+            <p className="menu-kicker menu-brief-in">{menuCopy.briefing}</p>
+            <dl className="menu-brief-facts menu-brief-in">
+              <div>
+                <dt>{menuCopy.when}</dt>
+                <dd>{orTBA(site.facts.find((f) => f.label === "Date")?.value)}</dd>
+              </div>
+              <div>
+                <dt>{menuCopy.where}</dt>
+                <dd>{orTBA(site.facts.find((f) => f.label === "Venue")?.value)}</dd>
+              </div>
+            </dl>
+            <a className="menu-brief-link menu-brief-in" href={site.location.mapsHref} target="_blank" rel="noopener noreferrer" tabIndex={open ? 0 : -1}>
+              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+                <path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7Zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5Z" fill="currentColor" />
+              </svg>
+              {menuCopy.maps}
+              <span aria-hidden="true">↗</span>
+            </a>
+            <div className="menu-brief-in">
+              <p className="menu-brief-h">{menuCopy.coordinators}</p>
+              <ul className="menu-brief-people">
+                {site.coordinators.map((name) => (
+                  <li key={name}>{name}</li>
+                ))}
+              </ul>
+            </div>
+            <div className="menu-brief-in">
+              <p className="menu-brief-h">{menuCopy.contact}</p>
+              <ul className="menu-brief-people">
+                {site.contacts.map((c) => (
+                  <li key={c.label}>
+                    <span className="menu-brief-k">{c.label}</span>{" "}
+                    {c.href && c.value ? (
+                      <a href={c.href} tabIndex={open ? 0 : -1}>
+                        {c.value}
+                      </a>
+                    ) : (
+                      orTBA(c.value)
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            {filled(site.socials).length > 0 && (
+              <div className="menu-brief-in">
+                <p className="menu-brief-h">{menuCopy.follow}</p>
+                <ul className="menu-brief-people">
+                  {filled(site.socials).map((x) => (
+                    <li key={x.label}>
+                      <a href={x.href} target="_blank" rel="noopener noreferrer" tabIndex={open ? 0 : -1}>
+                        {x.label}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            <a className="menu-brief-status menu-brief-in" href="/status" tabIndex={open ? 0 : -1}>
+              <span>{menuCopy.status}</span>
+              <span className="menu-brief-k">{menuCopy.statusHint}</span>
+            </a>
+          </aside>
         </div>
       </div>
     </>
