@@ -45,7 +45,6 @@ export const registerCopy = {
   teamName: "Team name (optional)",
   memberName: (n) => `Member ${n}: name`,
   memberPhone: (n) => `Member ${n}: mobile (optional)`,
-  memberId: (n) => `Member ${n}: college ID / roll number (optional)`,
   addMember: "+ Add a member",
   removeMember: (n) => `Remove member ${n}`,
   choose: "Choose…",

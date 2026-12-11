@@ -31,7 +31,7 @@ export const PHONE_PATTERN = String.raw`(\+?91|0)?[\s\-]*[6-9]([\s\-]*[0-9]){9}\
 const DRAFT = (slug) => `astra27-draft:${slug}`;
 const PENDING = "astra27-pending";
 const FIELD_OF = { invalid_phone: "phone", invalid_email: "email", invalid_name: "student_name", invalid_college: "college_name", invalid_student_id: "student_id", invalid_course: "course", invalid_team_name: "team_name" };
-const DRAFT_KEYS = ["student_name", "college_name", "student_id", "course", "year", "team_name"]; // never phone / email
+const DRAFT_KEYS = ["student_name", "college_name", "course", "year", "team_name"]; // never phone / email
 
 const read = (k) => {
   try {
@@ -317,7 +317,6 @@ function DetailsForm({ program, onBack, onDone, onError }) {
       phone: form.phone,
       email: form.email,
       college_name: form.college_name,
-      student_id: form.student_id,
       course: form.course,
       year: form.year,
       team_name: form.team_name,
@@ -407,7 +406,6 @@ function DetailsForm({ program, onBack, onDone, onError }) {
             <div className="reg-member" key={i}>
               <Field label={COPY.memberName(i + 2)} value={m.name} onChange={setMember(i, "name")} required minLength={2} maxLength={80} />
               <Field label={COPY.memberPhone(i + 2)} value={m.phone} onChange={setMember(i, "phone")} type="tel" inputMode="tel" pattern={PHONE_PATTERN} maxLength={20} />
-              <Field label={COPY.memberId(i + 2)} value={m.student_id} onChange={setMember(i, "student_id")} maxLength={40} autoComplete="off" />
               {form.members.length > minExtra && (
                 <button type="button" className="reg-link" onClick={() => setForm((f) => ({ ...f, members: f.members.filter((_, j) => j !== i) }))}>
                   {COPY.removeMember(i + 2)}

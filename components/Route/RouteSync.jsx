@@ -16,6 +16,7 @@ import { routeState, pageOf, ROUTE_EVENT } from "@/lib/route";
 import { getLenis, snapSmooth } from "@/lib/scrollStore";
 import { arrive } from "@/lib/pageTransition";
 import { coverArrive } from "@/lib/registerRoute";
+import { preloadLivePrograms } from "@/lib/livePrograms";
 
 export default function RouteSync() {
   const pathname = usePathname();
@@ -28,7 +29,16 @@ export default function RouteSync() {
       if (replace) router.replace(href, { scroll: false });
       else router.push(href, { scroll: false });
     };
+    // Once the page is idle: the register page's code and the live program data (fee, seats, open)
+    // are fetched ahead, so pressing Register never waits on the network.
+    const idle = window.requestIdleCallback ?? ((fn) => setTimeout(fn, 1500));
+    const cancel = window.cancelIdleCallback ?? clearTimeout;
+    const id = idle(() => {
+      router.prefetch("/register");
+      preloadLivePrograms();
+    }, { timeout: 4000 });
     return () => {
+      cancel(id);
       routeState.navigate = null;
     };
   }, [router]);

@@ -41,7 +41,8 @@ export async function POST(request) {
       phone: v.phone,
       email: v.email,
       college_name: v.college_name,
-      student_id: v.student_id,
+      // The form no longer asks for a college ID; the database column still needs a value.
+      student_id: v.student_id || "Not asked",
       course: v.course,
       year: v.year,
       team_name: v.team_name || "",

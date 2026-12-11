@@ -26,7 +26,6 @@ export const BASE_FIELDS = [
   { key: "phone", label: "Mobile number", type: "tel", required: true, autoComplete: "tel-national", hint: "10-digit Indian mobile. You need it to check your status." },
   { key: "email", label: "Email", type: "email", required: true, max: 254, autoComplete: "email" },
   { key: "college_name", label: "College", type: "text", required: true, min: 2, max: 160, autoComplete: "organization" },
-  { key: "student_id", label: "College ID / roll number", type: "text", required: true, min: 1, max: 40, autoComplete: "off" },
   { key: "course", label: "Course", type: "text", required: true, min: 1, max: 60, placeholder: "e.g. BCom" },
   { key: "year", label: "Year", type: "text", required: true, min: 1, max: 20, placeholder: "e.g. 2nd year" },
 ];
