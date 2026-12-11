@@ -36,11 +36,10 @@ import { programsCopy as COPY } from "@/data/story";
 import { ease, duration, stagger, programs as PGM, prefersReducedMotion } from "@/lib/motion";
 import { overlayUi } from "@/lib/missionIndex";
 import { stateReveal } from "@/lib/reveal";
-import { openDetail, detailUi } from "@/lib/detail";
+import { detailUi } from "@/lib/detail";
 import { numberOf, TOTAL } from "@/lib/programOrder";
 import Emblem from "@/components/Story/Emblem";
 import ProgramPoster from "./ProgramPoster";
-import { useLivePrograms } from "@/lib/livePrograms";
 import { openRegisterPage } from "@/lib/registerRoute";
 
 const pad = (n) => String(n).padStart(2, "0");
@@ -247,8 +246,6 @@ function wireRail(row) {
 /* ---------------------------------------------------------------- section */
 
 export default function Programs() {
-  const live = useLivePrograms();
-  const liveOpen = (id) => !!live.programs.find((x) => x.id === id)?.open;
   const root = useRef(null);
 
   /* Rails: centre scale, parallax, arrows, drag, keys. */
@@ -395,10 +392,9 @@ export default function Programs() {
                     type="button"
                     className={p.poster ? "card card--poster" : "card"}
                     data-id={p.id}
-                    aria-haspopup="dialog"
                     aria-label={`${p.name}, ${p.squad}, mission ${numberOf(p.id)} of ${TOTAL}. ${COPY.open}`}
                     style={squadVars(p.squad)}
-                    onClick={(e) => (liveOpen(p.id) ? openRegisterPage(p.id, e.currentTarget) : openDetail(p.id, ids, e.currentTarget))}
+                    onClick={(e) => openRegisterPage(p.id, e.currentTarget)}
                   >
                     {/* A finished poster (3:4, from the organisers) IS the card. Every other mission
                         uses the same poster-style card (ProgramPoster), built from its own facts. */}

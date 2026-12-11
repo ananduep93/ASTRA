@@ -54,6 +54,11 @@ const nextConfig = {
       },
     },
   },
+  // The mission file screen was removed (2026-12-11): an old /programs/<slug> link opens that
+  // program's registration instead (temporary, so it can come back later).
+  async redirects() {
+    return [{ source: "/programs/:slug", destination: "/register?program=:slug", permanent: false }];
+  },
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },

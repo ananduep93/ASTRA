@@ -15,12 +15,10 @@ import { SQUADS, programsBySquad } from "@/data/programs";
 import { ORDERED } from "@/lib/programOrder";
 import { catSlug, catVar } from "@/lib/category";
 import { programsPageCopy as COPY } from "@/data/story";
-import { PROGRAMS_TITLE } from "@/lib/programMeta";
 import { getLenis } from "@/lib/scrollStore";
 import { CAT_EVENT, routeState } from "@/lib/route";
 import { leaveTo } from "@/lib/pageTransition";
 import MissionIndex from "./MissionIndex";
-import ProgramDetail from "./ProgramDetail";
 
 const CATS = SQUADS.filter((c) => programsBySquad(c).length > 0);
 const slugCat = catSlug; // "Social Work" -> social-work
@@ -132,8 +130,6 @@ export default function ProgramsPage() {
         {/* Re-keyed per filter: the index measures its rows once (lib/motion.js missionIndex). */}
         <MissionIndex key={cat ?? "all"} ids={ids} allHref={null} variant="all" bar={bar} listLabel={COPY.listLabel(cat)} />
       </main>
-      {/* Outside <main>: the detail makes <main> inert while open, never itself. */}
-      <ProgramDetail basePath="/programs" title={PROGRAMS_TITLE} />
     </>
   );
 }

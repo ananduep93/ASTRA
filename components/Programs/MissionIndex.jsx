@@ -31,7 +31,7 @@ import { setLayout, setIndexStart, transitionDone, programsRevealed, partAt, toV
 import { exitState } from "@/lib/heroExit";
 import { scrollState, getLenis } from "@/lib/scrollStore";
 import { stateReveal } from "@/lib/reveal";
-import { openDetail, detailUi } from "@/lib/detail";
+import { detailUi } from "@/lib/detail";
 import { indexState, setIndexActive, overlayUi } from "@/lib/missionIndex";
 import { menuUi } from "@/lib/siteUi";
 import { routeState, routeHeld, SETTLED_EVENT } from "@/lib/route";
@@ -48,7 +48,6 @@ import ProgramPoster from "./ProgramPoster";
 import { cardImageNow, cardImageUrl, warmCardImages } from "@/lib/cardImage";
 import { decayAvailable } from "@/lib/decayShader";
 import StrokeText from "@/components/StrokeText";
-import { useLivePrograms } from "@/lib/livePrograms";
 import { openRegisterPage } from "@/lib/registerRoute";
 
 /** StrokeText gate: the name has risen out of its mask (the list's own reveal is done), so the
@@ -96,8 +95,6 @@ function useStaticWorld() {
  * the deck, which is stuck from the top of the page). Re-key the component when `ids` changes.
  */
 export default function MissionIndex({ ids = FEATURED, allHref = "/programs", variant = "home", bar = null, listLabel = ICOPY.listLabel }) {
-  const live = useLivePrograms();
-  const liveOpen = (id) => !!live.programs.find((p) => p.id === id)?.open;
   // The lanyard card (poster programs): only where the live 3D world runs (it is revealed by the
   // dots' print). Decided after hydration; static pages keep the flat posters.
   const [lanyard, setLanyard] = useState(false);
@@ -802,16 +799,12 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs", va
                     type="button"
                     className="index-row"
                     data-id={p.id}
-                    aria-haspopup="dialog"
                     aria-label={`${p.name}, ${p.squad}, mission ${numberOf(p.id)} of ${TOTAL}. ${COPY.open}`}
                     style={{ "--squad": catVar(p.squad) }}
-                    onClick={(e) => {
-                      // A card press goes straight to registration when that program is open (home, /programs
-                      // and the rails alike); otherwise it opens the mission file.
-                      // Cards mode: always the mission file first (its Continue goes on to registration).
-                      if (!MI.cards && liveOpen(p.id)) openRegisterPage(p.id, e.currentTarget);
-                      else openDetail(p.id, IDS, e.currentTarget);
-                    }}
+                    // A card press always goes to the registration panel for that program (the
+                    // mission file screen was removed 2026-12-11). A closed program shows its
+                    // "registration closed" note there.
+                    onClick={(e) => openRegisterPage(p.id, e.currentTarget)}
                   >
                     <span className="index-meta" aria-hidden="true">
                       <span className="index-num">

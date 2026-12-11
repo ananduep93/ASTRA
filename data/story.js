@@ -23,13 +23,13 @@ export const programsCopy = {
   railLabel: (squad) => `${squad} programs, swipe or use the arrow keys`, // screen readers
   prev: (squad) => `Previous ${squad} program`,
   next: (squad) => `Next ${squad} program`,
-  open: "Open mission file", // screen-reader hint on each card
+  open: "Register", // screen-reader hint on each card (a press opens the registration panel)
 };
 
 /* The mission index (home flow): the featured programs, then a button to all of them. */
 export const indexCopy = {
   label: "Mission index", // EDITABLE
-  subline: "Scroll the roster. Tap a mission for its file.", // EDITABLE
+  subline: "Scroll the roster. Tap a mission to register.", // EDITABLE
   listLabel: "Featured missions",
   all: (n) => `All ${n} missions`, // the button after the last row (to /programs)
   browse: "Browse as cards", // opens the cards overlay

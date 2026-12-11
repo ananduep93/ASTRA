@@ -9,7 +9,6 @@ import HeroCardsLink from "@/components/Hero/HeroCardsLink";
 import Transmission from "@/components/Story/Transmission";
 import MissionIndex from "@/components/Programs/MissionIndex";
 import CardsOverlay from "@/components/Programs/CardsOverlay";
-import ProgramDetail from "@/components/Programs/ProgramDetail";
 import Hud from "@/components/HUD/Hud";
 import ScrollReadout from "@/components/Debug/ScrollReadout";
 import Footer from "@/components/Footer/Footer";
@@ -38,9 +37,8 @@ export default function Home() {
         <Hud />
         <ScrollReadout />
       </main>
-      {/* Outside <main>: the cards overlay and the detail make <main> inert while open, never themselves. */}
+      {/* Outside <main>: the cards overlay makes <main> inert while open, never itself. */}
       <CardsOverlay />
-      <ProgramDetail />
     </>
   );
 }
