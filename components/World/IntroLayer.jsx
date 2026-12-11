@@ -301,7 +301,8 @@ export default function IntroLayer() {
     // warm-up gate: it is needed ~2.5 s in AND after the visitor presses Enter, long after it has
     // arrived. If it never loads the flat image simply stays and the ring and streaks still play.
     let geo = null;
-    if (readVariant() === "full") {
+    // Off while the iris portal is removed (E.full.portal is null): nothing to load then.
+    if (readVariant() === "full" && E.full.portal) {
       new GLTFLoader().load(
         "/intro/emblem3d.glb",
         (gltf) => {
