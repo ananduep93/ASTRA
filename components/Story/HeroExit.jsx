@@ -36,6 +36,10 @@ export default function HeroExit() {
     const html = document.documentElement;
     let last = "";
     let playing = false;
+    // The Mission Files deck rises over the hero (exitState.rise). Written to the CSS `translate`
+    // property, not `transform`: the memories handover (Memories.jsx) owns the deck's transform.
+    let deck = null;
+    const deckEl = () => (deck?.isConnected ? deck : (deck = document.querySelector(".mindex:not(.mindex--all) .mindex-deck")));
 
     const tick = (time, deltaMs) => {
       // The canvas decides late (it loads lazily): pick the mode while nothing plays.
@@ -50,6 +54,8 @@ export default function HeroExit() {
       if (key === last) return;
       last = key;
       if (html.dataset.hero !== state) html.dataset.hero = state; // CSS + tests
+      const riseMode = exitState.mode === "fade" ? "false" : "true"; // CSS: the rising deck (not with reduced motion)
+      if (html.dataset.heroRise !== riseMode) html.dataset.heroRise = riseMode;
       const moving = state === "out" || state === "in";
       if (moving !== playing) {
         playing = moving;
@@ -67,6 +73,13 @@ export default function HeroExit() {
         if (!exitState.live) line.style.opacity = p <= 0 ? "" : String(S.opacity);
       }
       if (frame) frame.style.opacity = String(S.frame);
+      const d = deckEl();
+      if (d) {
+        const r = exitState.rise;
+        // At rest (index: in place; hero: out of sight below) the inline value goes, CSS decides.
+        d.style.translate = r >= 1 ? "" : `0 ${((1 - r) * 100).toFixed(3)}svh`;
+        d.style.willChange = moving ? "translate" : "";
+      }
     };
     gsap.ticker.add(tick, false, true); // prioritized: before Lenis and the canvas this frame
 
@@ -85,8 +98,10 @@ export default function HeroExit() {
       gsap.ticker.remove(tick);
       stop();
       delete html.dataset.hero;
+      delete html.dataset.heroRise;
       delete window.__astraExit;
       for (const el of [sheet, line]) if (el) Object.assign(el.style, { transform: "", opacity: "", willChange: "" });
+      if (deck) Object.assign(deck.style, { translate: "", willChange: "" });
     };
   }, []);
 

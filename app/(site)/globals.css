@@ -161,6 +161,24 @@ html[data-world="live"] .hero-title-wrap {
 :root:root:root[data-intro]:not([data-world="live"]) .hero-stage {
   background: var(--astra-black);
 }
+/* The rise (lib/heroExit.js, 2026-12-11): while the transition plays, the Mission Files deck is a
+   black sheet over the receding hero, with a thin accent line on its top edge (as the memories
+   section rising over the deck). Square edge: animated rounded corners cost a raster stall. At
+   rest neither applies: the hero is gone, and the memories section must still slide over the deck. */
+:root[data-hero="out"][data-hero-rise="true"] .mindex:not(.mindex--all),
+:root[data-hero="in"][data-hero-rise="true"] .mindex:not(.mindex--all) {
+  position: relative;
+  z-index: 5; /* over the hero sheet (4) */
+}
+:root[data-hero="out"][data-hero-rise="true"] .mindex:not(.mindex--all) .mindex-deck,
+:root[data-hero="in"][data-hero-rise="true"] .mindex:not(.mindex--all) .mindex-deck {
+  background: var(--astra-pitch);
+  box-shadow: 0 -1px 0 color-mix(in srgb, var(--astra-accent) 70%, transparent), 0 -24px 48px rgb(0 0 0 / 0.45);
+}
+/* On the hero (before the first scroll) the deck waits below the screen. */
+:root[data-hero="hero"][data-hero-rise="true"] .mindex:not(.mindex--all) .mindex-deck {
+  translate: 0 100svh;
+}
 .hero-sheet-frame {
   position: absolute;
   inset: 0;
