@@ -3040,9 +3040,14 @@ button.squad-row:focus-visible .squad-name {
   .detail-top .detail-label {
     margin-right: auto;
   }
-  .reg-screen-bar .reg-screen-mark {
-    display: none;
-  }
+}
+/* The register screen's Back sits top left on every screen; it replaces the ASTRA 2027 mark there. */
+.reg-screen-bar .back-btn {
+  display: inline-flex;
+  margin-right: auto;
+}
+.reg-screen-bar .reg-screen-mark {
+  display: none;
 }
 .detail-label {
   font-size: 0.875rem;

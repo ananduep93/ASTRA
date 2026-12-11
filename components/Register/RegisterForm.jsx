@@ -15,6 +15,7 @@
  */
 import "./register.css";
 import { useEffect, useId, useRef, useState } from "react";
+import { registerBack } from "@/lib/registerRoute";
 import { useLivePrograms, reloadLivePrograms, rupees } from "@/lib/livePrograms";
 import { BASE_FIELDS, formFor } from "@/data/registration-forms";
 import { prizeRows } from "@/lib/prizes";
@@ -65,6 +66,17 @@ export default function RegisterForm({ slug, onPick, headingId }) {
     setStep(next);
     requestAnimationFrame(() => heading.current?.focus({ preventScroll: false }));
   };
+
+  // The top Back button (RegisterScreen) steps back here: details -> brief -> program list. Elsewhere it closes the page.
+  useEffect(() => {
+    registerBack.handler =
+      step === "form" ? () => go("info") : step === "info" && onPick ? () => { onPick(null); go("pick"); } : null;
+    return () => {
+      registerBack.handler = null;
+    };
+    // go only sets state and focuses the heading: it never needs to re-register
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step, onPick]);
 
   function finishPending(p) {
     const stored = { ...p };
@@ -119,11 +131,10 @@ export default function RegisterForm({ slug, onPick, headingId }) {
         )}
 
         {step === "pick" && <Picker live={live} onPick={(s) => { onPick?.(s); go("info"); }} />}
-        {step === "info" && <Brief live={live} program={program} onNext={() => go("form")} onBack={onPick ? () => { onPick(null); go("pick"); } : null} />}
+        {step === "info" && <Brief live={live} program={program} onNext={() => go("form")} />}
         {step === "form" && program && (
           <DetailsForm
             program={program}
-            onBack={() => go("info")}
             onDone={(p) => finishPending(p)}
             onError={(code) => {
               if (code === "sold_out" || code === "closed") {
@@ -222,7 +233,7 @@ function teamText(p) {
 /** "1st ₹2,000 · 2nd ₹1,000", "1st ₹2,000" (no 2nd prize) or "Prizes announced soon" (display only). */
 const prizeLine = (p) => prizeRows(p).map((r) => `${r.place} ${r.amount}`).join(" · ") || COPY.prizesSoon;
 
-function Brief({ live, program, onNext, onBack }) {
+function Brief({ live, program, onNext }) {
   if (live.status === "loading") return <p className="reg-note" aria-live="polite">{COPY.loading}</p>;
   if (!program) return <p className="reg-note">{COPY.offline}</p>;
   const full = program.seatsLeft === 0;
@@ -258,7 +269,6 @@ function Brief({ live, program, onNext, onBack }) {
       {!program.open && <p className="reg-note">{COPY.closedTitle}.</p>}
       {program.open && full && <p className="reg-error">{messageFor("sold_out")}</p>}
       <div className="reg-actions">
-        {onBack && <button type="button" className="reg-btn reg-btn--ghost" onClick={onBack}><span className="reg-btn-back" aria-hidden="true">←</span>{COPY.back}</button>}
         <button type="button" className="reg-btn" disabled={!program.open || full} onClick={onNext}>
           {program.open ? COPY.next : COPY.opensSoon}
           {program.open && <span className="reg-btn-arrow" aria-hidden="true">→</span>}
@@ -269,7 +279,7 @@ function Brief({ live, program, onNext, onBack }) {
 }
 
 /* ------------------------------------------------------------ form */
-function DetailsForm({ program, onBack, onDone, onError }) {
+function DetailsForm({ program, onDone, onError }) {
   const config = formFor(program.id); // this program's own form (data/registration-forms.js)
   const extra = config.fields ?? [];
   const extraKeys = extra.map((f) => f.key);
@@ -429,7 +439,6 @@ function DetailsForm({ program, onBack, onDone, onError }) {
       </div>
       <p className="reg-note">{COPY.holdNote}</p>
       <div className="reg-actions">
-        <button type="button" className="reg-btn reg-btn--ghost" onClick={onBack} disabled={busy}><span className="reg-btn-back" aria-hidden="true">←</span>{COPY.back}</button>
         {/* Hold to confirm: a full hold submits the form (requestSubmit runs the browser's own field checks first). */}
         <HoldButton
           className="reg-hold"

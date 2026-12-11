@@ -11,7 +11,7 @@ import { useEffect, useRef, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import "./register.css";
-import { closeRegisterPage, coverBusy } from "@/lib/registerRoute";
+import { closeRegisterPage, backFromRegister, coverBusy } from "@/lib/registerRoute";
 import { registerCopy as COPY } from "@/data/register";
 
 const noSubscribe = () => () => {};
@@ -53,8 +53,8 @@ export default function RegisterScreen({ children }) {
     <div ref={screen} className="reg-screen" data-lenis-prevent>
       <div className="reg-screen-bar">
         <p className="reg-screen-mark">ASTRA 2027</p>
-        {/* Touch screens: Back on the left (iPhones have no Back gesture in a home-screen app). Same as Close. */}
-        <button type="button" className="back-btn" onClick={() => closeRegisterPage()}>
+        {/* Back on the left, on every screen (iPhones have no Back gesture): one step back in the form, or close from the first step. */}
+        <button type="button" className="back-btn" onClick={() => backFromRegister()}>
           <span className="back-btn-arrow" aria-hidden="true">←</span>
           {COPY.back}
         </button>
