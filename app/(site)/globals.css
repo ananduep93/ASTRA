@@ -3094,6 +3094,65 @@ button.squad-row:focus-visible .squad-name {
   position: relative;
   min-height: 30svh;
 }
+/* Program web motif (components/Programs/MotifWeb.jsx): an overlay over a poster. Opacity fade only. */
+.motif-web {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  color: var(--astra-white);
+  opacity: 0.22;
+  pointer-events: none;
+  z-index: 1;
+  animation: motif-web-in var(--astra-dur-base) var(--astra-ease-out) both;
+}
+@keyframes motif-web-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 0.22;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .motif-web {
+    animation: none;
+  }
+}
+/* The particle figure (components/Programs/MotifFigure.jsx): its own layer over the poster's corner. */
+.motif-figure {
+  position: absolute;
+  right: 4%;
+  bottom: 4%;
+  width: 40%;
+  height: auto;
+  aspect-ratio: 1;
+  color: var(--astra-accent);
+  overflow: visible;
+  pointer-events: none;
+  z-index: 2;
+}
+.motif-figure circle {
+  fill: currentColor;
+  opacity: 0;
+  animation: motif-dot-in var(--astra-dur-base) var(--astra-ease-out) forwards;
+}
+@keyframes motif-dot-in {
+  from {
+    opacity: 0;
+    transform: translateY(2px);
+  }
+  to {
+    opacity: 0.9;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .motif-figure circle {
+    animation: none;
+    opacity: 0.9;
+  }
+}
 /*
  * Phones and tablets (one column): HERO CARD + BRIEFING PANEL.
  * The art gets a fixed, large row (the poster / dots are sized from this box, so the card

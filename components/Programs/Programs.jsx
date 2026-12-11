@@ -40,6 +40,8 @@ import { detailUi } from "@/lib/detail";
 import { numberOf, TOTAL } from "@/lib/programOrder";
 import Emblem from "@/components/Story/Emblem";
 import ProgramPoster from "./ProgramPoster";
+import MotifWeb from "./MotifWeb";
+import { motifOf, MOTIF_WEB } from "@/lib/programMotif";
 import { openRegisterPage } from "@/lib/registerRoute";
 
 const pad = (n) => String(n).padStart(2, "0");
@@ -402,6 +404,7 @@ export default function Programs() {
                       <span className="pposter pposter--image" aria-hidden="true">
                         {/* eslint-disable-next-line @next/next/no-img-element -- a fixed 3:4 poster, sized by the card */}
                         <img className="card-poster" src={p.poster} alt="" draggable={false} loading="lazy" decoding="async" />
+                        {motifOf(p) === MOTIF_WEB && <MotifWeb />}
                       </span>
                     ) : (
                       <ProgramPoster p={p} />
