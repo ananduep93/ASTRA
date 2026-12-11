@@ -458,7 +458,9 @@ export default function MissionGallery({ ids, onPick, onStep, onFail, className 
       if (!visible || document.hidden) return;
       // The list's position (rows, float) -> the gallery's target; it glides after it.
       const pos = clamp(indexState.pos || 0, 0, count - 1);
-      const target = pos * st.spacing;
+      // A finger pulling sideways (MissionIndex, touch) drags the cards with it, at most one card.
+      const drag = clamp(indexState.drag || 0, -st.spacing, st.spacing);
+      const target = pos * st.spacing - drag;
       if (indexState.on && !st.introOn) {
         st.introOn = true; // the first time the list shows: the cards glide in
         if (!reduce && st.intro >= 1) st.intro = 0;

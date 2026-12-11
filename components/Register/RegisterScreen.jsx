@@ -53,6 +53,11 @@ export default function RegisterScreen({ children }) {
     <div ref={screen} className="reg-screen" data-lenis-prevent>
       <div className="reg-screen-bar">
         <p className="reg-screen-mark">ASTRA 2027</p>
+        {/* Touch screens: Back on the left (iPhones have no Back gesture in a home-screen app). Same as Close. */}
+        <button type="button" className="back-btn" onClick={() => closeRegisterPage()}>
+          <span className="back-btn-arrow" aria-hidden="true">←</span>
+          {COPY.back}
+        </button>
         {/* A link, so it still goes home without JavaScript. */}
         <Link
           href="/"

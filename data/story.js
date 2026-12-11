@@ -70,6 +70,7 @@ export const detailCopy = {
   caseFile: "Case file", // EDITABLE: the dossier head on phones ("Case file 03 · Arts")
   registerSoon: "Opens soon",
   close: "Close mission file",
+  back: "Back", // touch screens: the Back button left of the mission number
   prev: "Previous mission",
   next: "Next mission",
   swipeHint: "Swipe for the next mission", // EDITABLE

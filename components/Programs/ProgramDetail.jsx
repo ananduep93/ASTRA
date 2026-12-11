@@ -823,14 +823,34 @@ export default function ProgramDetail({ basePath = null, title = null }) {
 
   // Swipe: a mostly horizontal drag of DET.swipe px moves to the next / previous program.
   // A drag that grabbed the hanging card moves the card only (PosterLanyard marks it).
-  const onPointerDown = (e) => (swipe.current = e.nativeEvent.astraLanyardGrab ? null : { x: e.clientX, y: e.clientY });
-  const onPointerUp = (e) => {
+  // Fingers use touch events: a pointer gesture the browser starts panning (a slightly diagonal
+  // swipe over the scrolling rules) is cancelled with no pointerup, so phones lost those swipes.
+  const swipeEnd = (x, y) => {
     const s = swipe.current;
     swipe.current = null;
     if (!s) return;
-    const dx = e.clientX - s.x;
-    const dy = e.clientY - s.y;
+    const dx = x - s.x;
+    const dy = y - s.y;
     if (Math.abs(dx) > DET.swipe && Math.abs(dx) > Math.abs(dy) * 1.5) step(dx < 0 ? 1 : -1);
+  };
+  const onPointerDown = (e) => {
+    if (e.pointerType === "touch") {
+      swipe.grab = !!e.nativeEvent.astraLanyardGrab; // pointerdown comes before touchstart
+      return;
+    }
+    swipe.current = e.nativeEvent.astraLanyardGrab ? null : { x: e.clientX, y: e.clientY };
+  };
+  const onPointerUp = (e) => {
+    if (e.pointerType !== "touch") swipeEnd(e.clientX, e.clientY);
+  };
+  const onTouchStart = (e) => {
+    const t = e.touches[0];
+    swipe.current = e.touches.length === 1 && !swipe.grab ? { x: t.clientX, y: t.clientY } : null;
+    swipe.grab = false;
+  };
+  const onTouchEnd = (e) => {
+    const t = e.changedTouches[0];
+    if (t) swipeEnd(t.clientX, t.clientY);
   };
 
   const n = shown ? numberOf(shown.id) : 0;
@@ -855,11 +875,19 @@ export default function ProgramDetail({ basePath = null, title = null }) {
       hidden
       onPointerDown={onPointerDown}
       onPointerUp={onPointerUp}
+      onTouchStart={onTouchStart}
+      onTouchEnd={onTouchEnd}
       style={shown ? { "--squad": catVar(shown.squad) } : undefined}
     >
       {shown && (
         <div className="detail-inner">
           <div className="detail-top">
+            {/* Touch screens: a Back button where iPhone users expect it (iOS has no Back gesture
+                in a home-screen app, and the edge swipe is easy to miss). Same as Close. */}
+            <button type="button" className="back-btn" onClick={requestClose}>
+              <span className="back-btn-arrow" aria-hidden="true">←</span>
+              {COPY.back}
+            </button>
             <p className="detail-label">
               {COPY.label} {pad(n)} / {pad(TOTAL)}
             </p>

@@ -28,6 +28,8 @@ const FINE_POINTER = "(hover: hover) and (pointer: fine)";
 const SOUND_EVENT = "astra:reel-sound";
 // Nobody has the sound any more (the mouse left a reel): reels on screen play on, muted.
 const IDLE_EVENT = "astra:reel-idle";
+// Touch: the reel that just came into view takes the screen; the one before it pauses (detail = the video).
+const FOCUS_EVENT = "astra:reel-focus";
 let soundOwner = null;
 
 function takeSound(v) {
@@ -57,8 +59,8 @@ function PlayIcon() {
  * One reel. mode (decided after hydration; null on the server):
  *  - "hover" (mouse): reels on screen play muted; the one under the mouse plays with sound and
  *    pauses the others; leaving it mutes it and the others play on.
- *  - "tap" (touch): nothing plays by itself; the centre button (or a tap on the video) plays it
- *    with sound and pauses the others; tap again to pause.
+ *  - "tap" (touch): the reel swiped into view plays by itself, muted, and the one before it
+ *    pauses (2026-12-11); the centre button (or a tap on the video) turns its sound on, or pauses it.
  *  - "still" (reduced motion): the video's own controls.
  */
 function Reel({ reel, decay, mode }) {
@@ -78,8 +80,10 @@ function Reel({ reel, decay, mode }) {
     // several reels started at once (the memories entry).
     const btn = root.current?.querySelector(".reel-play");
     const sync = () => {
-      const on = !v.paused;
+      // Touch: a reel playing muted on its own still offers "Play with sound" (the play icon).
+      const on = !v.paused && !(mode === "tap" && v.muted);
       root.current?.setAttribute("data-playing", on ? "true" : "false");
+      root.current?.setAttribute("data-autoplay", mode === "tap" && !v.paused && v.muted ? "true" : "false");
       if (btn) {
         btn.setAttribute("aria-pressed", on ? "true" : "false");
         btn.setAttribute("aria-label", on ? COPY.pause : COPY.play);
@@ -87,6 +91,7 @@ function Reel({ reel, decay, mode }) {
     };
     v.addEventListener("play", sync);
     v.addEventListener("pause", sync);
+    v.addEventListener("volumechange", sync);
     const io = new IntersectionObserver(
       ([e]) => {
         inView = e.intersectionRatio >= MEM.reelPlayAt;
@@ -95,6 +100,10 @@ function Reel({ reel, decay, mode }) {
           if (soundOwner === v) soundOwner = null;
           v.muted = true;
         } else if (mode === "hover" && (!soundOwner || soundOwner === v)) {
+          v.play().catch(() => {});
+        } else if (mode === "tap" && v.paused) {
+          // Swiped into view: play muted (phones allow muted autoplay), the others pause.
+          window.dispatchEvent(new CustomEvent(FOCUS_EVENT, { detail: v }));
           v.play().catch(() => {});
         }
       },
@@ -106,15 +115,24 @@ function Reel({ reel, decay, mode }) {
       v.muted = true;
       v.pause();
     };
+    const onFocus = (e) => {
+      if (e.detail === v || v.paused) return;
+      v.pause();
+      v.muted = true;
+      if (soundOwner === v) soundOwner = null;
+    };
     const onIdle = () => {
       if (mode === "hover" && inView && v.paused) v.play().catch(() => {});
     };
     window.addEventListener(SOUND_EVENT, onSound);
     window.addEventListener(IDLE_EVENT, onIdle);
+    window.addEventListener(FOCUS_EVENT, onFocus);
     return () => {
+      window.removeEventListener(FOCUS_EVENT, onFocus);
       io.disconnect();
       v.removeEventListener("play", sync);
       v.removeEventListener("pause", sync);
+      v.removeEventListener("volumechange", sync);
       window.removeEventListener(SOUND_EVENT, onSound);
       window.removeEventListener(IDLE_EVENT, onIdle);
       if (soundOwner === v) soundOwner = null;
@@ -154,7 +172,7 @@ function Reel({ reel, decay, mode }) {
   const toggleTap = () => {
     const v = video.current;
     if (!v) return;
-    if (v.paused) playLoud();
+    if (v.paused || v.muted) playLoud(); // paused, or playing muted on its own: sound on
     else v.pause();
   };
   const toggleSound = () => {
@@ -183,7 +201,7 @@ function Reel({ reel, decay, mode }) {
         muted
         loop
         playsInline
-        preload={mode === "hover" ? "metadata" : "none"}
+        preload={mode === "hover" || mode === "tap" ? "metadata" : "none"}
         aria-label={reel.label}
         onClick={mode === "tap" ? toggleTap : mode === "hover" ? toggleSound : undefined}
       />

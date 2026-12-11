@@ -118,8 +118,8 @@
   border: 1px solid color-mix(in srgb, var(--astra-white) 35%, transparent);
   border-radius: 50%;
   color: var(--astra-white);
-  background: color-mix(in srgb, var(--astra-black) 55%, transparent);
-  backdrop-filter: blur(6px);
+  /* no backdrop blur: a blur over a playing video costs phones a full-screen pass every frame */
+  background: color-mix(in srgb, var(--astra-black) 70%, transparent);
   cursor: pointer;
   translate: -50% -50%;
   transition:
@@ -144,6 +144,16 @@
 }
 .reel-play:active {
   scale: 0.92;
+}
+/* Playing muted on its own (touch): the button steps aside to a corner, "tap for sound". */
+.reel[data-autoplay="true"] .reel-play {
+  top: auto;
+  right: 0.75rem;
+  bottom: 0.75rem;
+  left: auto;
+  width: 2.75rem;
+  height: 2.75rem;
+  translate: 0 0;
 }
 .reel-play:focus-visible {
   outline: 2px solid var(--astra-white);

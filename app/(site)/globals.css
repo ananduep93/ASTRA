@@ -2886,6 +2886,48 @@ button.squad-row:focus-visible .squad-name {
   justify-content: space-between;
   gap: var(--astra-space-sm);
 }
+/* Back (mission file, registration): touch screens only, where there may be no Back gesture
+   (iPhone home-screen apps). Pointer screens keep the Close button alone. */
+.back-btn {
+  display: none;
+  min-height: 44px;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0 0.9rem 0 0.7rem;
+  border: 1px solid color-mix(in srgb, var(--astra-white) 28%, transparent);
+  border-radius: 999px;
+  background: none;
+  color: var(--astra-white);
+  font-family: var(--astra-font-body);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.back-btn-arrow {
+  font-size: 1rem;
+  line-height: 1;
+}
+.back-btn:active {
+  transform: scale(0.96);
+}
+.back-btn:focus-visible {
+  outline: 2px solid var(--astra-accent);
+  outline-offset: 3px;
+}
+@media (hover: none) and (pointer: coarse) {
+  .back-btn {
+    display: inline-flex;
+  }
+  .detail-top .detail-label {
+    margin-right: auto;
+  }
+  .reg-screen-bar .reg-screen-mark {
+    display: none;
+  }
+}
 .detail-label {
   font-size: 0.875rem;
   font-variant-numeric: tabular-nums;

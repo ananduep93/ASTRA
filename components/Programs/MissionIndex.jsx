@@ -327,21 +327,49 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs", va
       };
       stepRef.current = stepTo;
       const sideways = (dx, dy) => Math.abs(dx) >= MI.swipe && Math.abs(dx) > Math.abs(dy) * MI.swipeRatio;
+      // Touch: the cards follow the finger while it pulls sideways (indexState.drag, read by
+      // MissionGallery), then the release steps one mission. The step starts a frame later: Lenis
+      // handles the same touchend after us and stops any scroll animation running at that moment
+      // (that is why swipes did nothing on phones).
       let sw = null;
       const onSwipeStart = (e) => {
         const t = e.touches[0];
-        sw = e.touches.length === 1 && !e.target.closest(".mindex-all") ? { x: t.clientX, y: t.clientY } : null;
+        sw = e.touches.length === 1 && !e.target.closest(".mindex-all") ? { x: t.clientX, y: t.clientY, side: false } : null;
+      };
+      const onSwipeMove = (e) => {
+        if (!sw) return;
+        const t = e.touches[0];
+        const dx = t.clientX - sw.x;
+        const dy = t.clientY - sw.y;
+        if (!sw.side) {
+          if (Math.abs(dx) < MI.dragSlop) return;
+          if (Math.abs(dx) <= Math.abs(dy) * MI.swipeRatio) {
+            sw = null; // an up / down scroll: leave it to the page
+            return;
+          }
+          sw.side = true;
+        }
+        // Resistance past the first and last mission.
+        const edge = (dx > 0 && shown === 0) || (dx < 0 && shown === S - 1);
+        indexState.drag = edge ? dx * 0.25 : dx;
       };
       const onSwipeEnd = (e) => {
+        indexState.drag = 0;
         if (!sw) return;
         const t = e.changedTouches[0];
         const dx = t.clientX - sw.x;
         const dy = t.clientY - sw.y;
         sw = null;
-        if (sideways(dx, dy)) stepTo(dx < 0 ? 1 : -1);
+        if (sideways(dx, dy)) requestAnimationFrame(() => stepTo(dx < 0 ? 1 : -1));
+      };
+      const onSwipeCancel = () => {
+        sw = null;
+        indexState.drag = 0;
       };
       deck.addEventListener("touchstart", onSwipeStart, { passive: true });
+      deck.addEventListener("touchmove", onSwipeMove, { passive: true });
       deck.addEventListener("touchend", onSwipeEnd, { passive: true });
+      deck.addEventListener("touchcancel", onSwipeCancel, { passive: true });
       // Mouse: drag the card sideways (a plain click still opens the mission file). A press that
       // moved more than a few px is a drag, not a click: the card's onClick reads data-drag-at.
       const opener = el.querySelector(".mindex-stage-open");
@@ -356,7 +384,7 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs", va
         const dy = e.clientY - drag.y;
         drag = null;
         if (Math.hypot(dx, dy) > MI.dragSlop && opener) opener.dataset.dragAt = String(performance.now());
-        if (sideways(dx, dy)) stepTo(dx < 0 ? 1 : -1);
+        if (sideways(dx, dy)) requestAnimationFrame(() => stepTo(dx < 0 ? 1 : -1));
       };
       opener?.addEventListener("pointerdown", onDown);
       window.addEventListener("pointerup", onUp, true);
@@ -666,6 +694,9 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs", va
         list.removeEventListener("focusin", onFocus);
         deck.removeEventListener("touchstart", onSwipeStart);
         deck.removeEventListener("touchend", onSwipeEnd);
+        deck.removeEventListener("touchmove", onSwipeMove);
+        deck.removeEventListener("touchcancel", onSwipeCancel);
+        indexState.drag = 0;
         opener?.removeEventListener("pointerdown", onDown);
         window.removeEventListener("pointerup", onUp, true);
         clearStates();
