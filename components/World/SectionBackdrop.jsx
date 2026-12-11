@@ -78,6 +78,7 @@ export default function SectionBackdrop() {
       }}
     >
       <div className="section-bg-hero" />
+      <div className="section-bg-pitch" />
       <div className="section-bg-list">
         <i className="section-bg-grid" />
         <i className="section-bg-scan" />

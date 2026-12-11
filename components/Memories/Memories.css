@@ -5,7 +5,7 @@
   z-index: 3; /* over the canvas and the mission deck (it slides over it), under the footer (later in the page) */
   overflow: hidden;
   color: var(--astra-white);
-  background: var(--astra-black);
+  background: var(--astra-pitch);
 }
 /* The rising card's top edge: a thin accent line, so the handover reads against the dark deck. */
 .memories::before {
