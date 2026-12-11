@@ -293,7 +293,6 @@ export default function Footer() {
           <div className="footer-emblem">
             <Image src={brand.mark} width={brand.markSize[0]} height={brand.markSize[1]} alt="" unoptimized />
           </div>
-          <p className="footer-kicker footer-reveal">{COPY.label}</p>
           {/* The letters thin out under the mouse (FooterWordmark: pressure, adapted from React Bits). */}
           <FooterWordmark id="footer-title" />
           <p className="footer-tagline footer-reveal">{site.tagline}</p>

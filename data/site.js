@@ -95,7 +95,6 @@ export const menuCopy = {
 
 /** Footer text. */
 export const footerCopy = {
-  label: "End of briefing", // EDITABLE
   squads: "The roster",
   details: "Mission details",
   coordinators: "Coordinators",
