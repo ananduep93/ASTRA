@@ -10,13 +10,21 @@
  * Every value comes from lib/intro.js introFrame (the one timeline). The emblem box is the
  * SAME box the dots are placed in (HeroParticles: lib/intro.js emblemHeightPx), so the
  * image -> dots swap lands on the same pixels. Hidden (zero cost) outside the intro.
+ *
+ * THE IRIS PORTAL (after ENTER, timeline `portal`): the same quad also draws a ring of emerald
+ * light that opens around the emblem and rushes past the screen edges, curved iris blades inside
+ * it, and light streaks flying out of it. A second mesh, the emblem baked in Blender
+ * (public/intro/emblem3d.glb, scripts/blender/build-emblem-3d.py), takes over from the flat image on
+ * the same pixels, swings in 3D and returns to the flat pose before the dots appear. Its vertex
+ * shader places it in the SAME box (no camera maths), so the hand-over has no jump.
  */
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { colors } from "@/lib/theme";
 import { emblemIntro as E } from "@/lib/motion";
-import { introStatus, introFrame, emblemMeta, emblemHeightPx } from "@/lib/intro";
+import { introStatus, introFrame, emblemMeta, emblemHeightPx, readVariant } from "@/lib/intro";
 import { detailUi } from "@/lib/detail";
 import { worldUniforms } from "./worldUniforms";
 
@@ -30,6 +38,7 @@ const fragmentShader = /* glsl */ `
   uniform float uAspect, uEmblemH, uScale;
   uniform float uImage, uEmerge, uFaint, uSweep, uSweepW, uSweepK, uSweepHalo, uLevel, uGlow, uGlowK;
   uniform float uFog, uFogK, uEmbers, uEmberRows, uEmberShare, uDpr, uTime;
+  uniform float uRingA, uRingR, uRingW, uRingK, uBlades, uBladeK, uSpin, uWarp, uWarpT, uStreaks, uStreakK, uFlash, uFlashK;
   uniform vec3 uTint, uAccent, uAccentHi, uDeep;
 
   float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -90,13 +99,110 @@ const fragmentShader = /* glsl */ `
     float r = length(sp / (vec2(uAspect, 1.0) * uEmblemH * 0.5 * uScale));
     col += uAccent * uGlow * uGlowK * exp(-r * r * 1.1);
 
+    // The iris portal: a ring of light, curved blades inside it, streaks flying out of it.
+    if (uRingA > 0.001 || uWarp > 0.001) {
+      float pr = length(sp);
+      float ang = atan(sp.y, sp.x);
+      float spiral = sin(uBlades * (ang + 1.4 * pr) - uSpin);
+      if (uRingA > 0.001) {
+        float d = (pr - uRingR) / uRingW;
+        float ring = exp(-d * d);
+        float wide = exp(-abs(pr - uRingR) / (uRingW * 7.0));
+        float blade = 0.6 + 0.4 * smoothstep(-0.3, 0.9, spiral);
+        float inside = 1.0 - smoothstep(uRingR - 0.03, uRingR + 0.004, pr);
+        float lines = pow(max(spiral, 0.0), 5.0) * inside * smoothstep(0.12, 0.6, pr / uRingR);
+        col += (uAccentHi * ring * blade + vec3(0.9) * ring * ring * 0.3 + uAccent * wide * 0.12) * uRingK * uRingA;
+        col += uAccent * lines * uBladeK * uRingA;
+      }
+      if (uWarp > 0.001) {
+        float lanes = ang * uStreaks / 6.2831853;
+        float id = floor(lanes);
+        float h = hash(vec2(id, 3.1));
+        float h2 = hash(vec2(id, 7.7));
+        float across = abs(fract(lanes) - 0.5) * 2.0; // 0 = middle of the lane, 1 = its edge
+        float lane = 1.0 - smoothstep(0.0, 0.2, across);
+        float head = 0.25 + fract(uWarpT * (1.1 + h) + h2) * 1.5;
+        float tail = 0.18 + 0.35 * h;
+        float v = smoothstep(head - tail, head, pr) * (1.0 - smoothstep(head, head + 0.015, pr));
+        float lit = step(0.35, h) * (0.35 + 0.65 * h) * smoothstep(0.22, 0.4, pr);
+        col += mix(uAccentHi, vec3(1.0), 0.5) * v * lane * lit * uWarp * uStreakK;
+      }
+      col += uAccentHi * uFlash * uFlashK * (0.4 + 0.6 * smoothstep(0.1, 0.9, pr));
+    }
+
     gl_FragColor = vec4(col, 1.0);
+    #include <colorspace_fragment>
+  }
+`;
+
+// The 3D emblem. No camera: the vertex shader maps the model straight into the SAME screen box the flat
+// image and the dots use (uK), then adds a mild perspective of its own, so at rest it IS the image.
+const emblemVertex = /* glsl */ `
+  uniform mat3 uRot;
+  uniform vec3 uCenter;
+  uniform vec2 uK;       // clip units per model unit, x and y
+  uniform float uPop, uPersp;
+  varying vec3 vN;
+  void main() {
+    vec3 p = uRot * ((position - uCenter) * (1.0 + uPop));
+    vN = normalize(uRot * normal);
+    float w = max(0.25, 1.0 - uPersp * p.z);
+    gl_Position = vec4(p.x * uK.x, p.y * uK.y, -p.z * 0.3, w);
+  }
+`;
+const emblemFragment = /* glsl */ `
+  uniform vec3 uTint, uAccent, uAccentHi;
+  uniform float uLevel, uMesh, uSpec, uSpecK, uRimK, uLx;
+  varying vec3 vN;
+  void main() {
+    vec3 n = normalize(vN);
+    float f = clamp(n.z, 0.0, 1.0);
+    vec3 col = uTint * uLevel * (0.5 + 0.5 * f); // facing the screen = the flat image's brightness
+    vec3 L = normalize(vec3(uLx * 0.9, 0.45, 0.8));
+    vec3 H = normalize(L + vec3(0.0, 0.0, 1.0));
+    float spec = pow(max(dot(n, H), 0.0), 36.0);
+    float rim = pow(1.0 - f, 1.5);
+    col += uAccentHi * spec * uSpecK * uSpec + uAccent * rim * uRimK * uSpec;
+    gl_FragColor = vec4(col * uMesh, 1.0);
     #include <colorspace_fragment>
   }
 `;
 
 export default function IntroLayer() {
   const mesh = useRef(null);
+  const emblem = useRef(null);
+  const meshReady = useRef(false); // the 3D emblem has loaded (until then the flat image just stays)
+  const rot = useMemo(() => new THREE.Euler(), []);
+  const rotM4 = useMemo(() => new THREE.Matrix4(), []);
+  const emblemMaterial = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        vertexShader: emblemVertex,
+        fragmentShader: emblemFragment,
+        uniforms: {
+          uRot: { value: new THREE.Matrix3() },
+          uCenter: { value: new THREE.Vector3() },
+          uK: { value: new THREE.Vector2(1, 1) },
+          uPop: { value: 0 },
+          uPersp: { value: E.portal.persp },
+          uTint: { value: new THREE.Color(colors.white) },
+          uAccent: { value: new THREE.Color(colors.accent) },
+          uAccentHi: { value: new THREE.Color(colors.accentHover) },
+          uLevel: { value: E.imageLevel },
+          uMesh: { value: 0 },
+          uSpec: { value: 0 },
+          uSpecK: { value: E.portal.specStrength },
+          uRimK: { value: E.portal.rimStrength },
+          uLx: { value: 0 },
+        },
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        depthTest: true, // the extruded emblem hides its own back and sides correctly
+        depthWrite: true,
+      }),
+    []
+  );
+  const emblemHalf = useRef({ x: 1, y: 0.82 }); // half width / height of the model (set when it loads)
   const material = useMemo(
     () =>
       new THREE.ShaderMaterial({
@@ -128,6 +234,19 @@ export default function IntroLayer() {
           uEmberShare: { value: E.embers.share },
           uDpr: { value: 1 },
           uTime: { value: 0 },
+          uRingA: { value: 0 },
+          uRingR: { value: E.portal.ringFrom },
+          uRingW: { value: E.portal.ringWidth },
+          uRingK: { value: E.portal.ringStrength },
+          uBlades: { value: E.portal.blades },
+          uBladeK: { value: E.portal.bladeStrength },
+          uSpin: { value: 0 },
+          uWarp: { value: 0 },
+          uWarpT: { value: 0 },
+          uStreaks: { value: E.portal.streaks.desktop },
+          uStreakK: { value: E.portal.streakStrength },
+          uFlash: { value: 0 },
+          uFlashK: { value: E.portal.flash },
           uTint: { value: new THREE.Color(colors.white) },
           uAccent: { value: new THREE.Color(colors.accent) },
           uAccentHi: { value: new THREE.Color(colors.accentHover) },
@@ -178,13 +297,41 @@ export default function IntroLayer() {
         introStatus.texFailed = true;
       }
     );
+    // The 3D emblem, only for the full intro (the short repeat has no portal). It is not part of the
+    // warm-up gate: it is needed ~2.5 s in AND after the visitor presses Enter, long after it has
+    // arrived. If it never loads the flat image simply stays and the ring and streaks still play.
+    let geo = null;
+    if (readVariant() === "full") {
+      new GLTFLoader().load(
+        "/intro/emblem3d.glb",
+        (gltf) => {
+          if (!alive) return;
+          let g = null;
+          gltf.scene.traverse((o) => {
+            if (o.isMesh && !g) g = o.geometry;
+          });
+          if (!g || !emblem.current) return;
+          g.computeBoundingBox();
+          const c = g.boundingBox.getCenter(new THREE.Vector3());
+          emblemMaterial.uniforms.uCenter.value.copy(c);
+          emblemHalf.current = { x: (g.boundingBox.max.x - g.boundingBox.min.x) / 2, y: (g.boundingBox.max.y - g.boundingBox.min.y) / 2 };
+          geo = g;
+          emblem.current.geometry = g;
+          meshReady.current = true;
+        },
+        undefined,
+        () => {} // no 3D emblem: the flat image stays
+      );
+    }
     return () => {
       alive = false;
       tex?.image?.close?.();
       tex?.dispose();
       material.dispose();
+      emblemMaterial.dispose();
+      geo?.dispose();
     };
-  }, [material, gl, scene, camera]);
+  }, [material, emblemMaterial, gl, scene, camera]);
 
   // Runs AFTER HeroParticles (mounted after it in Scene.jsx), which advances the intro clock.
   useFrame((state) => {
@@ -193,15 +340,29 @@ export default function IntroLayer() {
     const playing = introStatus.state === "running" && (introStatus.variant === "full" || introStatus.variant === "short");
     if (!playing || detailUi.lifted) {
       m.visible = false;
+      if (emblem.current) emblem.current.visible = false;
       return;
     }
     const fr = introFrame(introStatus.t, introStatus.variant);
     const u = m.material.uniforms; // through the ref, like HeroParticles (the hook value stays untouched)
     const W = state.size.width;
     const H = state.size.height;
-    m.visible = fr.fog > 0.001 || fr.image > 0.001 || fr.glow > 0.001 || fr.embers > 0.001;
+    m.visible = fr.fog > 0.001 || fr.image > 0.001 || fr.glow > 0.001 || fr.embers > 0.001 || fr.ring > 0.001 || fr.warp > 0.001;
+    // The 3D emblem takes over from the flat image (same pixels) only once it has loaded.
+    const meshVis = meshReady.current ? fr.mesh : 0;
     // The reveal itself is uEmerge (noise threshold); uImage only hands the emblem over to the dots.
-    u.uImage.value = u.uTex.value ? fr.keep : 0; // fades out under the dots (imageOut), after they are in
+    u.uImage.value = u.uTex.value ? fr.keep * (1 - meshVis) : 0; // fades out under the dots (imageOut), after they are in
+    u.uRingA.value = fr.ring;
+    // Ring radius (screen heights): from just outside the emblem to past the screen corners, on any screen.
+    const eh = emblemHeightPx(W, H) / H;
+    const from = E.portal.ringFrom * 0.5 * Math.hypot(eh * emblemMeta.aspect, eh) * fr.scale;
+    const to = E.portal.ringTo * 0.5 * Math.hypot(W / H, 1);
+    u.uRingR.value = from + (to - from) * fr.ringE;
+    u.uSpin.value = fr.spin;
+    u.uWarp.value = fr.warp;
+    u.uWarpT.value = fr.warpT;
+    u.uFlash.value = fr.flash;
+    u.uStreaks.value = W < 768 ? E.portal.streaks.phone : E.portal.streaks.desktop;
     u.uEmerge.value = fr.emerge;
     u.uScale.value = fr.scale;
     u.uSweep.value = fr.sweep;
@@ -212,11 +373,36 @@ export default function IntroLayer() {
     u.uDpr.value = state.viewport.dpr;
     u.uEmberRows.value = W < 768 ? E.embers.rowsPhone : E.embers.rowsDesktop;
     u.uEmblemH.value = emblemHeightPx(W, H) / H; // the same box as the dots
+
+    // The 3D emblem, in that same box (screen heights from the centre): half width / height of the box.
+    const e = emblem.current;
+    if (e) {
+      e.visible = meshVis > 0.001;
+      if (e.visible) {
+        const eu = e.material.uniforms;
+        const hx = u.uEmblemH.value * emblemMeta.aspect * 0.5 * fr.scale;
+        const hy = u.uEmblemH.value * 0.5 * fr.scale;
+        eu.uK.value.set(2 * hx / emblemHalf.current.x / (W / H), 2 * hy / emblemHalf.current.y);
+        rot.set(fr.pitch, fr.yaw, fr.roll, "YXZ");
+        rotM4.makeRotationFromEuler(rot);
+        eu.uRot.value.setFromMatrix4(rotM4);
+        eu.uPop.value = fr.pop;
+        eu.uMesh.value = meshVis;
+        eu.uSpec.value = fr.spec;
+        eu.uLx.value = fr.lightX;
+      }
+    }
   });
 
   return (
-    <mesh ref={mesh} material={material} renderOrder={-0.5} frustumCulled={false} visible={false}>
-      <planeGeometry args={[2, 2]} />
-    </mesh>
+    <>
+      <mesh ref={mesh} material={material} renderOrder={-0.5} frustumCulled={false} visible={false}>
+        <planeGeometry args={[2, 2]} />
+      </mesh>
+      {/* The Blender emblem: an empty geometry until the .glb has loaded (the shader is compiled with the rest). */}
+      <mesh ref={emblem} material={emblemMaterial} renderOrder={-0.4} frustumCulled={false} visible={false}>
+        <bufferGeometry />
+      </mesh>
+    </>
   );
 }

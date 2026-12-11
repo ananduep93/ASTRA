@@ -1,9 +1,11 @@
 # The emblem intro (plan V2, phase A)
 
-About 6.5 seconds when the home page first opens: dark green fog, the ASTRA emblem
-rises out of it with a light sweep and a glow, breaks into dots, and the dots fly into
-"ASTRA 2027". It runs in the same three.js canvas and with the same dots as the hero,
-so the dots that form the title are the dots that were the emblem.
+About 7.7 seconds (plus the wait at "Enter ASTRA") when the home page first opens: dark green
+fog, the ASTRA logo rises out of it with a light sweep and a glow and holds for ENTER. On ENTER an
+**iris portal** opens: a ring of emerald light rushes out past the screen edges, iris blades turn,
+light streaks fly out of it, and the logo becomes a real 3D object that swings and catches the light.
+It then breaks into dots, and the dots fly into "ASTRA 2027". It runs in the same three.js canvas and
+with the same dots as the hero, so the dots that form the title are the dots that were the logo.
 
 ## Timeline (seconds, `lib/motion.js` → `emblemIntro.full`)
 
@@ -12,12 +14,16 @@ so the dots that form the title are the dots that were the emblem.
 | Fog | 0 – 0.9 | Dark green fog and a few ember specks fade in |
 | Emerge | 1.0 – 2.4 | Emblem appears out of the fog, slow push-in (5%), glow behind it |
 | Sweep | 1.4 – 2.45 | A band of light crosses the emblem |
-| Swap | 2.5 – 2.88 | Cross-fade on the same pixels: dots fade in over the image (2.5 – 2.72), then the image fades out under them (2.62 – 2.88) |
-| Hold | 2.88 – ~3.1 | The full emblem, now made of dots, holds still |
-| Dissolve | 2.98 – 4.15 | Dots break away, outline first, with a drift and a soft brightness pulse |
-| Form | 3.7 – 5.7 | Dots travel into "ASTRA 2027" (staggered, left side of the emblem goes left) |
-| Settle | 5.7 – 6.5 | Title holds; fog is gone |
-| Arrival | 5.7 – ~8.8 | The line types under the title, the logo crosses as a comet and lands on the HUD mark (`components/Story/Transmission.jsx`); then scrolling unlocks and the scroll cue shows |
+| Gate | 2.48 | The clock holds on the finished emblem until "Enter ASTRA" is pressed |
+| **Portal** | 2.5 – 3.7 | The ring opens (`ring`, `ringE`), blades turn (`spin`), streaks fly out (`warp`); the flat image cross-fades to the 3D emblem (`mesh`, 0.12 s), which swings (`yaw`, `pitch`, `roll`, `pop`), catches the light (`spec`), and cross-fades back to the flat image (0.16 s) before the dots appear |
+| Swap | 3.72 – 4.1 | Cross-fade on the same pixels: dots fade in over the image (3.72 – 3.94), then the image fades out under them (3.84 – 4.1) |
+| Hold | 4.1 – ~4.2 | The full emblem, now made of dots, holds still |
+| Dissolve | 4.2 – 5.37 | Dots break away, outline first, with a drift and a soft brightness pulse |
+| Form | 4.92 – 6.92 | Dots travel into "ASTRA 2027" (staggered, left side of the emblem goes left) |
+| Settle | 6.92 – 7.7 | Title holds; fog is gone |
+| Arrival | 6.92 – ~10 | The line types under the title, the logo crosses as a comet and lands on the HUD mark (`components/Story/Transmission.jsx`); then scrolling unlocks and the scroll cue shows |
+
+The `short` repeat variant has no portal (`portal` is missing from its config, every portal value is 0).
 
 Every value the layers draw comes from ONE pure function, `introFrame(t, variant)` in
 `lib/intro.js`. Change a range in `lib/motion.js` and the canvas, the CSS poster and the
@@ -49,7 +55,9 @@ written to `<html data-intro="...">`:
 | `lib/scrollLock.js` | Blocks wheel, touch and scroll keys while the intro and the logo arrival play |
 | `components/Story/ScrollCue.jsx` | The quiet "Scroll" hint once the lock lifts; gone on the first scroll |
 | `components/Story/IntroPoster.jsx` | The still emblem in the first HTML, the scroll lock, the stall guards |
-| `components/World/IntroLayer.jsx` | Fog, embers, emblem image, sweep and glow (one full-screen shader) |
+| `components/World/IntroLayer.jsx` | Fog, embers, emblem image, sweep, glow, and the portal's ring, blades and streaks (one full-screen shader), plus the 3D emblem mesh |
+| `scripts/blender/build-emblem-3d.py` | Bakes the SVG into `public/intro/emblem3d.glb` with headless Blender (see "The 3D emblem") |
+| `public/intro/emblem3d.glb` | The extruded, bevelled emblem (1,816 vertices, 3,648 triangles, 225 KB, ~72 KB over the wire) |
 | `components/World/HeroParticles.jsx` | The dots: emblem → dissolve → "ASTRA 2027" |
 
 **Poster.** The server HTML already contains the emblem (no blank screen while three.js
@@ -107,14 +115,31 @@ arrows, Home/End) do nothing, and nothing is queued for later.
   then scrolling unlocks.
 - After that: its old job (jump to the program index).
 
-## Swapping in the SVG emblem
+## The 3D emblem (portal)
+
+`IntroLayer` draws the emblem a second time as a real mesh while the portal plays. Its vertex shader
+does NOT use the scene camera: it maps the model straight into the same screen box the flat image and
+the dots use (`uK`), then adds a mild perspective of its own (`portal.persp`). At rest it therefore lies
+exactly on the image's pixels, and the pose (`yaw`, `pitch`, `roll`, `pop`) is 0 at both ends of the beat, so
+the cross-fade in and out has no jump (checked at 2.46 s, 2.56 s and 3.69 s, 1280 and 360 px wide).
+- Loaded only for the full intro (`readVariant() === "full"`), not part of the warm-up gate: if it never
+  loads, the flat image stays and the ring and streaks still play.
+- Additive light, depth-tested so the extrusion hides its own back and sides.
+- Phones use fewer streak lanes (`portal.streaks.phone`).
+
+## Swapping in the SVG emblem (flat image, dots AND the 3D model)
 
 1. Save it as `public/brand/astra-emblem-source.svg` (white artwork, transparent background).
-2. Run `node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/build-emblem-points.mjs`.
-3. Check the previews in `test-results/intro/points-*.png`.
-4. Commit `public/intro/*` and `lib/emblem-meta.json`.
+2. Run `node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/build-emblem-points.mjs`
+   (flat image, dots, `lib/emblem-meta.json`). It picks the raster density from the SVG's own size, so
+   a logo on a big, mostly empty canvas still comes out sharp.
+3. Run Blender headless for the 3D model (Blender 4.2+ / 5.x):
+   `blender -b --python scripts/blender/build-emblem-3d.py -- public/brand/astra-emblem-source.svg public/intro/emblem3d.glb`
+4. Check the previews in `test-results/intro/points-*.png`.
+5. Commit `public/intro/*` and `lib/emblem-meta.json`.
 
-The script prefers the SVG automatically. Nothing else changes.
+The script prefers the SVG automatically. Nothing else changes. Do both steps 2 and 3 together: the flat
+image and the model must be the same logo, or the cross-fade shows a ghost.
 
 ## Tuning knobs (`lib/motion.js` → `emblemIntro`)
 
