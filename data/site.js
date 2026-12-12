@@ -5,7 +5,7 @@
  * confirm it.
  *
  * EMPTY VALUES:
- *  - facts (date, venue, fee): an empty value is SHOWN as "TBA"
+ *  - facts (date, venue): an empty value is SHOWN as "TBA"
  *  - contacts and socials: an empty `href` / `value` HIDES that entry
  *    (and the whole group when all of its entries are empty)
  *  - sponsors: empty list -> "Sponsors: coming soon"
@@ -39,8 +39,7 @@ export const site = {
   facts: [
     { label: "Date", value: "January 12" },
     { label: "Venue", value: "Don Bosco College, Mampetta" },
-    // Fees differ per program (each mission card shows its own), so the footer says so instead of "TBA".
-    { label: "Fee", value: "Set per mission" },
+    // No Fee row (removed 2026-12-12): each mission card shows its own fee.
   ],
 
   // Hidden while empty. Example once confirmed: { label: "Email", value: "astra@...", href: "mailto:astra@..." }
