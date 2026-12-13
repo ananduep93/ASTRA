@@ -69,12 +69,31 @@ export default function DecayVideo({ videoRef, rootRef }) {
     let last = performance.now();
     let alive = true;
 
+    // Upload a video frame only when the video has a NEW one (~30 a second), not on every screen
+    // frame (120 a second on a 120 Hz screen): the copy into the GPU is the costly part here.
+    // requestVideoFrameCallback says when a new frame is ready; without it, currentTime changing does.
+    const rvfc = typeof video.requestVideoFrameCallback === "function";
+    let fresh = true; // a new frame waits to be uploaded
+    let lastTime = -1;
+    let vfc = 0;
+    const onVideoFrame = () => {
+      fresh = true;
+      vfc = alive ? video.requestVideoFrameCallback(onVideoFrame) : 0;
+      wake();
+    };
+    if (rvfc) vfc = video.requestVideoFrameCallback(onVideoFrame);
     const upload = () => {
-      if (video.readyState < 2) return; // HAVE_CURRENT_DATA: a frame to draw
+      if (video.readyState < 2) return false; // HAVE_CURRENT_DATA: a frame to draw
+      if (!rvfc && video.currentTime !== lastTime) fresh = true;
+      if (!fresh && st.ready) return false;
+      fresh = false;
+      lastTime = video.currentTime;
       gl.bindTexture(gl.TEXTURE_2D, texture);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, video);
       st.ready = true;
+      return true;
     };
+    let lastTransform = "";
 
     const draw = () => {
       const w = canvas.width;
@@ -127,16 +146,28 @@ export default function DecayVideo({ videoRef, rootRef }) {
       let wanted = st.hovered ? clamp(speed / (2400 - 2100 * D.sensitivity), 0, 1) ** 2 : 0;
       if (st.hovered) wanted = Math.max(wanted, D.hoverDecay);
       st.level += (wanted - st.level) * (1 - Math.exp(-dt / (wanted > st.level ? 0.08 : D.recovery)));
-      root.style.transform = `translate3d(${st.x.toFixed(2)}px, ${st.y.toFixed(2)}px, 0) rotate(${st.rotate.toFixed(3)}deg)`;
+      const transform = `translate3d(${st.x.toFixed(2)}px, ${st.y.toFixed(2)}px, 0) rotate(${st.rotate.toFixed(3)}deg)`;
+      if (transform !== lastTransform) {
+        lastTransform = transform; // a style write only when it changed (each one restyles the reel)
+        root.style.transform = transform;
+      }
 
-      upload();
-      draw();
-      raf = requestAnimationFrame(frame); // the video keeps changing while on screen
+      const uploaded = upload();
+      // At rest (no mouse on it, the tear settled, the reel back in place) it redraws only with a new
+      // video frame: the slow idle fray moves at the video's own rate then. Under the mouse: every frame.
+      const settled = !st.hovered && st.level < 0.002 && Math.abs(st.x) < 0.05 && Math.abs(st.y) < 0.05 && Math.abs(st.rotate) < 0.01;
+      if (uploaded || !settled) draw();
+      // With requestVideoFrameCallback a settled reel sleeps until the next video frame wakes it.
+      if (settled && rvfc) return;
+      raf = requestAnimationFrame(frame);
     };
 
     const wake = () => {
       if (raf || !alive || !st.visible) return;
-      last = performance.now();
+      // Keep the clock running across a short sleep between video frames (the idle fray moves at
+      // its real speed); after a long one (off screen, paused) start a fresh step.
+      const now = performance.now();
+      if (now - last > 200) last = now;
       raf = requestAnimationFrame(frame);
     };
 
@@ -153,6 +184,7 @@ export default function DecayVideo({ videoRef, rootRef }) {
     };
     const onEnter = (e) => {
       st.hovered = true;
+      wake();
       st.cx = st.lx = e.clientX;
       st.cy = st.ly = e.clientY;
     };
@@ -176,6 +208,7 @@ export default function DecayVideo({ videoRef, rootRef }) {
     return () => {
       alive = false;
       cancelAnimationFrame(raf);
+      if (vfc) video.cancelVideoFrameCallback?.(vfc);
       ro.disconnect();
       io.disconnect();
       root.removeEventListener("pointermove", onMove);

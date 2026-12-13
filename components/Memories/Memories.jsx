@@ -21,6 +21,7 @@ import FlexCarousel, { carouselAvailable } from "./FlexCarousel";
 import "./Memories.css";
 import { reels, memoryImages, memoryPosters, memoriesCopy as COPY } from "@/data/memories";
 import { memories as MEM, REDUCED_MOTION_QUERY } from "@/lib/motion";
+import { memoriesUi } from "@/lib/siteUi";
 
 const FINE_POINTER = "(hover: hover) and (pointer: fine)";
 
@@ -287,6 +288,24 @@ function useHandover(ref) {
 export default function Memories() {
   const section = useRef(null);
   useHandover(section);
+  // While this opaque section fills the whole screen (2px margin each side), the 3D scene behind it
+  // is invisible: it skips its frames then (components/World/Scene.jsx), the biggest GPU cost here.
+  useEffect(() => {
+    const el = section.current;
+    if (!el) return undefined;
+    const st = ScrollTrigger.create({
+      trigger: el,
+      start: "top top-=2",
+      end: "bottom bottom+=2",
+      onToggle: (self) => {
+        memoriesUi.covering = self.isActive;
+      },
+    });
+    return () => {
+      st.kill();
+      memoriesUi.covering = false;
+    };
+  }, []);
   // Effects only where they work and are wanted; decided after hydration (the server renders plain videos).
   const [{ fx, mode, flex }, setEnv] = useState({ fx: false, mode: null, flex: false });
   useEffect(() => {
