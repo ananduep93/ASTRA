@@ -2524,224 +2524,252 @@ button.squad-row:focus-visible .squad-name {
   line-height: 1.45;
 }
 
-/* Squad rows: a header and a horizontal rail of poster cards each. */
-.programs {
-  --gl: var(--astra-space-gutter); /* the section's left padding... */
-  --gr: calc(var(--astra-space-gutter) + 18px); /* ...and right padding (room for the HUD rail) */
-  --card-w: 84vw; /* phones: the next card peeks in */
-  --rail-gap: 14px;
+/* All missions (components/Programs/Programs.jsx): ONE grid of mission tiles, no category rows.
+   2 columns on phones, 3 on tablets, 4 on laptops, 5 on wide screens. */
+.mgrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px 12px;
+  margin-top: var(--astra-space-xl);
+  list-style: none;
 }
 @media (min-width: 640px) {
-  .programs {
-    --card-w: 380px;
-    --rail-gap: 26px;
+  .mgrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 32px 20px;
   }
 }
 @media (min-width: 1024px) {
-  .programs {
-    --card-w: 420px;
+  .mgrid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 40px 24px;
   }
 }
-.rail-row {
-  margin-top: var(--astra-space-2xl);
-}
-.rail-row:first-of-type {
-  margin-top: var(--astra-space-xl);
-}
-.rail-head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.rail-badge {
-  width: 34px;
-  height: 34px;
-  box-shadow: inset 0 0 0 1px var(--astra-white); /* the ink tile stays visible on black */
-}
-.rail-badge .emblem {
-  width: 24px;
-  height: 24px;
-}
-.rail-title {
-  white-space: nowrap;
-  font-family: var(--astra-font-display);
-  font-size: var(--astra-text-h3);
-  font-weight: 800;
-  line-height: var(--astra-lh-heading);
-  text-transform: uppercase;
-}
-.rail-count {
-  white-space: nowrap;
-  font-size: 0.875rem;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  opacity: 0.7;
-}
-.rail-arrows {
-  display: flex;
-  gap: 8px;
-  margin-left: auto;
-}
-.rail-arrow {
-  display: grid;
-  width: 44px;
-  height: 44px;
-  place-items: center;
-  border: 1px solid var(--astra-accent);
-  border-radius: 2px;
-  background: transparent;
-  color: var(--astra-white);
-  font: inherit;
-  font-size: 1.125rem;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-.rail-arrow:disabled {
-  opacity: 0.3;
-  cursor: default;
-}
-/* Phones swipe; the arrow buttons are for mouse and keyboard screens. */
-@media (max-width: 639px) {
-  .rail-arrows {
-    display: none;
+@media (min-width: 1600px) {
+  .mgrid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 }
-/* The rail bleeds to both screen edges; side padding lets the first and last card reach the centre. */
-.rail {
-  display: flex;
-  gap: var(--rail-gap);
-  margin: var(--astra-space-md) calc(-1 * var(--gr)) 0 calc(-1 * var(--gl));
-  /* Top room: the centre card lifts and its shape rises above the card's edge; never clipped. */
-  padding: 44px calc((100% + var(--gl) + var(--gr) - var(--card-w)) / 2) 36px;
-  overflow-x: auto;
-  overflow-y: hidden;
-  list-style: none;
-  overscroll-behavior-x: contain; /* a swipe at the end never turns into a browser back gesture */
-  scroll-snap-type: x mandatory;
-  scrollbar-width: none;
-  touch-action: pan-x pan-y; /* horizontal moves the rail, vertical scrolls the page */
+.mgrid-cell {
+  min-width: 0;
 }
-.rail::-webkit-scrollbar {
-  display: none;
+/* The reveal moves this wrapper; the tile itself keeps its hover transform. */
+.mgrid-in {
+  height: 100%;
 }
-@media (pointer: fine) {
-  .rail {
-    cursor: grab;
+/* Hovering one tile fades the others back (opacity only). Mouse screens only. */
+@media (hover: hover) and (pointer: fine) {
+  .mgrid:has(.mtile:hover) .mtile:not(:hover) {
+    opacity: 0.42;
   }
-}
-/* lenis.css gives every [data-lenis-prevent-*] element `overscroll-behavior: contain`
-   on BOTH axes, which would stop a vertical swipe over a rail from scrolling the page.
-   Rails contain only sideways (no back-swipe at the ends); vertical always reaches the page. */
-.lenis .rail[data-lenis-prevent-horizontal] {
-  overscroll-behavior-x: contain;
-  overscroll-behavior-y: auto;
-}
-.rail[data-dragging] {
-  cursor: grabbing;
-  scroll-snap-type: none;
-  user-select: none;
-}
-.rail-cell {
-  flex: 0 0 var(--card-w);
-  scroll-snap-align: center;
-}
-.card:focus-visible,
-.rail-arrow:focus-visible {
-  outline: 2px solid var(--astra-accent);
-  outline-offset: 2px;
 }
 
-/* Poster cards, v3 "poster pages": 3:4, no frame. A giant outlined number behind
-   the print, a large white halftone print (one image) that may rise over the top
-   edge, the name large and white at the bottom, and a static squad-colour gradient
-   with a thin line along the bottom edge. The rail sets --on per card (1 = the
-   centre card): the number and the print brighten with it (opacity only). */
-.card {
-  --on: 0;
+/* A mission tile: picture on top (4:5, the poster's top part for organiser posters) with a big outlined
+   number, then the name and a meta line. The squad colour (--squad) lives in the dot, the rim and the glow. */
+.mtile {
   position: relative;
-  display: block;
+  display: flex;
+  flex-direction: column;
   width: 100%;
-  aspect-ratio: 3 / 4;
+  height: 100%;
   padding: 0;
+  overflow: hidden;
   border: 0;
-  background: none;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--astra-white) 4%, var(--astra-black));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--astra-white) 10%, transparent);
   color: var(--astra-white);
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transform-origin: 50% 60%;
+  container-type: inline-size;
+  transition: opacity var(--astra-dur-fast) var(--astra-ease-out);
   -webkit-tap-highlight-color: transparent;
 }
-/* Compositor layers only while the rail moves (the rail sets data-moving). */
-.rail[data-moving] .card,
-.rail[data-moving] .card-frame {
-  will-change: transform;
+.mtile:focus-visible {
+  outline: 2px solid var(--astra-accent);
+  outline-offset: 3px;
 }
-/* The squad colour lives at the bottom edge: a soft static gradient and a thin line. */
-.card-foot {
+/* The squad-colour rim, shown on hover / focus (opacity only). */
+.mtile::after {
+  content: "";
   position: absolute;
   inset: 0;
-  border-bottom: 2px solid var(--squad, var(--astra-accent));
-  background: linear-gradient(to top, color-mix(in srgb, var(--squad, var(--astra-accent)) 26%, transparent), transparent 46%);
+  z-index: 3;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1.5px var(--squad, var(--astra-accent)), inset 0 0 28px -12px var(--squad, var(--astra-accent));
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--astra-dur-fast) var(--astra-ease-out);
 }
-/* The giant outlined number, behind the print. */
-.card-big {
-  position: absolute;
-  top: -0.06em;
-  left: -0.04em;
-  color: transparent;
-  font-family: var(--astra-font-display);
-  font-size: calc(var(--card-w) * 0.62);
-  font-variant-numeric: tabular-nums;
-  font-weight: 800;
-  line-height: 1;
-  -webkit-text-stroke: 1.5px var(--astra-white);
-  opacity: calc(0.16 + 0.34 * var(--on));
+.mtile:focus-visible::after {
+  opacity: 1;
 }
-/* The print: large, rising a little above the card's top edge. */
-.card-frame {
-  position: absolute;
-  top: -6%;
-  left: 4%;
-  width: 92%;
-  aspect-ratio: 1 / 1;
+.mtile-media {
+  position: relative;
+  display: block;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  background: radial-gradient(120% 90% at 50% 25%, color-mix(in srgb, var(--squad, var(--astra-accent)) 45%, var(--astra-black)), var(--astra-black) 75%);
 }
-.card-art {
+.mtile-media img {
   position: absolute;
   inset: 0;
   display: block;
   width: 100%;
   height: 100%;
-  color: var(--astra-white);
-  opacity: calc(0.5 + 0.5 * var(--on));
+  object-fit: cover;
+  object-position: 50% 20%;
+  transition: transform var(--astra-dur-slow) var(--astra-ease-expo);
 }
-/* A program with a poster: the card is the poster itself, whole (3:4 = the card's own shape),
-   with a thin squad-colour line under it. Side cards are dimmed a little (opacity only). */
-.card--poster .card-frame {
+.mtile--poster .mtile-media img {
+  object-position: 50% 0%;
+}
+/* A soft fade from the picture into the info area, so the number and name read on any picture. */
+.mtile-media::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, color-mix(in srgb, var(--astra-black) 92%, transparent), transparent 42%);
+  pointer-events: none;
+}
+/* An organiser poster carries its own text: no number over it. */
+.mtile--poster .mtile-num {
+  display: none;
+}
+.mtile-fallback {
+  position: absolute;
+  inset: 0;
+}
+.mtile-num {
+  position: absolute;
+  bottom: -0.12em;
+  left: 0.06em;
+  z-index: 1;
+  color: transparent;
+  font-family: var(--astra-font-display);
+  font-size: 34cqw;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  line-height: 1;
+  -webkit-text-stroke: max(1px, 0.45cqw) var(--astra-white);
+  opacity: 0.75;
+}
+/* The cursor glow: a squad-colour disc the hover code moves with transforms. */
+.mtile-glow {
+  position: absolute;
   top: 0;
   left: 0;
-  width: 100%;
-  height: 100%;
-  aspect-ratio: auto;
-  overflow: hidden;
-  border-radius: 10px;
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--astra-white) 10%, transparent);
+  z-index: 0;
+  width: 110cqw;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--squad, var(--astra-accent)) 55%, transparent), transparent 65%);
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, 40%);
+  transition: opacity var(--astra-dur-base) var(--astra-ease-out);
 }
-.card--poster .card-poster {
-  object-fit: cover;
-  opacity: calc(0.62 + 0.38 * var(--on));
+.mtile-info {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px 14px;
 }
-.card-name {
-  position: absolute;
-  right: 14px;
-  bottom: 16px;
-  left: 14px;
+.mtile-name {
   font-family: var(--astra-font-display);
-  font-size: clamp(1.75rem, 8vw, 2.4rem); /* at least 28px on phones */
+  font-size: max(1.125rem, 10cqw);
   font-weight: 800;
   line-height: 0.95;
   text-transform: uppercase;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.mtile-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: auto;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--astra-white) 70%, transparent);
+}
+.mtile-squad {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.mtile-squad::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  flex: none;
+  background: var(--squad, var(--astra-accent));
+}
+.mtile-fee {
+  flex: none;
+  color: var(--astra-white);
+}
+/* A small arrow chip in the top-right corner: slides in on hover. */
+.mtile-go {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 2;
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--astra-white);
+  color: var(--astra-black);
+  font-size: 1rem;
+  opacity: 0;
+  transform: translate(-6px, 6px) rotate(-45deg);
+  transition: opacity var(--astra-dur-fast) var(--astra-ease-out), transform var(--astra-dur-base) var(--astra-ease-expo);
+}
+@media (hover: hover) and (pointer: fine) {
+  .mtile:hover::after,
+  .mtile:hover .mtile-go {
+    opacity: 1;
+  }
+  .mtile:hover .mtile-go {
+    transform: translate(0, 0) rotate(-45deg);
+  }
+  .mtile:hover .mtile-glow {
+    opacity: 0.55;
+  }
+  .mtile:hover .mtile-media img {
+    transform: scale(1.05);
+  }
+}
+/* Touch: a short press-in (the tap target is the whole tile). */
+@media (hover: none) {
+  .mtile:active {
+    opacity: 0.8;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mtile-media img,
+  .mtile-go {
+    transition: opacity var(--astra-dur-fast) var(--astra-ease-out);
+  }
+  .mtile:hover .mtile-media img {
+    transform: none;
+  }
+  .mtile-glow {
+    display: none;
+  }
 }
 /* The program card (components/Programs/ProgramPoster.jsx): the Photography poster's layout for every
    mission. Container units (cqw) make every size follow the card's width. A picture rises out of the
