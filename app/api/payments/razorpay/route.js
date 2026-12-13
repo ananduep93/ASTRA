@@ -5,6 +5,7 @@
 import { db } from "@/lib/server/db";
 import { razorpay } from "@/lib/server/payments/razorpay";
 import { ipOf, json } from "@/lib/server/request";
+import { backupLater } from "@/lib/server/sheetsBackup";
 
 const MAX_BYTES = 256 * 1024;
 
@@ -13,5 +14,6 @@ export async function POST(request) {
   if (!raw || raw.length > MAX_BYTES) return json({ ok: false }, 400);
   const signature = request.headers.get("x-razorpay-signature") ?? "";
   const res = await razorpay.handleWebhook(db({ ip: ipOf(request), action: "razorpay.webhook" }), raw, signature);
+  if (res.paidReference) backupLater(res.paidReference, "Paid online");
   return json(res.body, res.status);
 }

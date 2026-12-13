@@ -14,6 +14,7 @@ import { db, rpc } from "@/lib/server/db";
 import { clientIp } from "@/lib/server/request";
 import { normPhone } from "@/lib/server/validate";
 import { IDLE_COOKIE, AUTH_COOKIE_OPTIONS, signSeen } from "@/lib/server/session";
+import { backupLater } from "@/lib/server/sheetsBackup";
 
 /* ------------------------------------------------------------ helpers */
 const back = (to, params) => {
@@ -162,6 +163,21 @@ export async function checkIn(fd) {
   const res = await rpc(a.db(), "admin_check_in", { p_ids: ids.data, p_undo: str(fd, "undo") === "1" });
   if (!res?.ok) back(str(fd, "next"), { err: errText(res?.error) });
   back(str(fd, "next"), { ok: `${res.count} ${str(fd, "undo") === "1" ? "check-in(s) undone" : "checked in"}.` });
+}
+
+/* ------------------------------------------------------------ cash at the desk (QR scan) */
+/** The desk took the cash: Unpaid -> Paid (cash). Optionally checks them in at the same time. */
+export async function collectCash(fd) {
+  const a = await actor(fd);
+  const id = z.uuid().safeParse(str(fd, "registration_id"));
+  if (!id.success) back(str(fd, "next"), { err: ERR.invalid });
+  await regInScope(a, id.data, fd);
+  const res = await rpc(a.db(), "admin_collect_cash", { p_registration_id: id.data });
+  if (!res?.ok) back(str(fd, "next"), { err: res?.error === "sold_out" ? "This program is full: no seat left to confirm." : errText(res?.error) });
+  if (res.already) back(str(fd, "next"), { ok: "Already Paid: nothing was saved again." });
+  backupLater(res.reference, "Paid cash");
+  if (str(fd, "also_check_in") === "on") await rpc(a.db(), "admin_check_in", { p_ids: [id.data], p_undo: false });
+  back(str(fd, "next"), { ok: "Cash saved. The registration is Paid. Receipt below." });
 }
 
 /* ------------------------------------------------------------ programs */

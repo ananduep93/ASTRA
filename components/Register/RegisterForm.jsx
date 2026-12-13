@@ -8,10 +8,15 @@
  * the database; the server re-checks every field. Draft answers (not phone / email) survive a
  * refresh in sessionStorage; a started payment resumes too (the phone is asked again).
  *
- * Payment: Razorpay Checkout (their own secure window: UPI, cards, net banking). The order is made
- * by our server with the fee from the database; the result is checked on our server (signature +
- * amount) before the registration shows as Paid. Until then it is saved as Unpaid and "Pay now"
- * can be pressed again any time.
+ * Payment, two ways (the student picks on the pay step):
+ *  - Online: Razorpay Checkout (their own secure window: UPI, cards, net banking). The order is made
+ *    by our server with the fee from the database; the result is checked on our server (signature +
+ *    amount) before the registration shows as Paid. Until then it is saved as Unpaid and "Pay now"
+ *    can be pressed again any time.
+ *  - Cash at the desk: the registration stays Unpaid (marked cash) and a QR pass is shown. The desk
+ *    scans it in /admin/scan and saves the cash payment; this page checks every few seconds and
+ *    turns into the receipt as soon as it is Paid.
+ * The receipt (done) carries the same QR, so the desk can scan online-paid students too.
  */
 import "./register.css";
 import { useEffect, useId, useRef, useState } from "react";
@@ -25,6 +30,7 @@ import { colors } from "@/lib/theme";
 import { cardImageUrl } from "@/lib/cardImage";
 import HoldButton from "@/components/HoldButton/HoldButton";
 import SlideCommit from "@/components/SlideCommit/SlideCommit";
+import PassQR from "./PassQR";
 
 const CHECKOUT_JS = "https://checkout.razorpay.com/v1/checkout.js";
 // Valid under the browser's "v" regex flag (a bare "-" inside [...] is not).
@@ -50,6 +56,9 @@ const write = (k, v) => {
   }
 };
 
+/** Where a saved (pending) registration resumes: receipt, cash QR, or the payment choice. */
+const stepFor = (p) => (p.done ? "done" : p.payWay === "cash" ? "cash" : "pay");
+
 export default function RegisterForm({ slug, onPick, headingId }) {
   const live = useLivePrograms();
   const program = slug ? live.programs.find((p) => p.id === slug) : null;
@@ -57,7 +66,7 @@ export default function RegisterForm({ slug, onPick, headingId }) {
     const p = read(PENDING);
     return p && (!slug || p.slug === slug) ? p : null;
   });
-  const [step, setStep] = useState(() => (pending ? (pending.done ? "done" : "pay") : slug ? "info" : "pick"));
+  const [step, setStep] = useState(() => (pending ? stepFor(pending) : slug ? "info" : "pick"));
   const [error, setError] = useState(null);
   const heading = useRef(null);
 
@@ -84,7 +93,7 @@ export default function RegisterForm({ slug, onPick, headingId }) {
     delete stored.checkout; // so do the Razorpay order and its prefilled contact details
     write(PENDING, stored);
     setPending(p);
-    go(p.done ? "done" : "pay");
+    go(stepFor(p));
   }
 
   function restart() {
@@ -95,7 +104,7 @@ export default function RegisterForm({ slug, onPick, headingId }) {
   }
 
   const title = COPY.titles[step];
-  const stepIndex = { pick: 0, info: 0, form: 1, pay: 2, done: 3 }[step];
+  const stepIndex = { pick: 0, info: 0, form: 1, pay: 2, cash: 2, done: 3 }[step];
 
   const stepNo = String(stepIndex + 1).padStart(2, "0");
   const total = String(COPY.steps.length).padStart(2, "0");
@@ -147,6 +156,9 @@ export default function RegisterForm({ slug, onPick, headingId }) {
         )}
         {step === "pay" && pending && (
           <PayStep pending={pending} onDone={(p) => finishPending(p)} setError={setError} />
+        )}
+        {step === "cash" && pending && (
+          <CashPass pending={pending} onDone={(p) => finishPending(p)} onOnline={() => finishPending({ ...pending, payWay: null })} setError={setError} />
         )}
         {step === "done" && pending && <Done pending={pending} onAnother={restart} />}
       </div>
@@ -486,6 +498,7 @@ function PayStep({ pending, onDone, setError }) {
   const [note, setNote] = useState(pending.payError ? messageFor(pending.payError) : null);
   const checkout = useRef(pending.checkout ?? null);
   const isTest = pending.provider === "test";
+  const [way, setWay] = useState(null); // "online" | "cash": how the student will pay
 
   // Keep the pending registration across a refresh, without the phone or the order.
   useEffect(() => {
@@ -505,6 +518,19 @@ function PayStep({ pending, onDone, setError }) {
     if (code === "already_paid") return onDone({ ...pending, done: true, status: "confirmed" });
     setError(messageFor(code));
   };
+
+  // Cash at the desk: stays Unpaid (marked cash); the next screen is the QR pass.
+  async function chooseCash() {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    setNote(null);
+    const res = await post("/api/register/payment", { action: "cash", reference: pending.reference, phone });
+    setBusy(false);
+    if (!res.ok) return setError(messageFor(res.error));
+    if (res.status === "confirmed") return onDone({ ...pending, done: true, status: "confirmed" });
+    onDone({ ...pending, phone, payWay: "cash" });
+  }
 
   // TEST MODE: two buttons, no money, no Razorpay.
   async function simulate(outcome) {
@@ -569,12 +595,6 @@ function PayStep({ pending, onDone, setError }) {
 
   return (
     <div className="reg-form" aria-busy={busy}>
-      {isTest && (
-        <div className="reg-testpay" role="region" aria-label={COPY.testPayTitle}>
-          <p className="reg-testpay-title">{COPY.testPayTitle}</p>
-          <p className="reg-note">{COPY.testPayNote}</p>
-        </div>
-      )}
       <div className="reg-bill">
         <div className="reg-bill-row">
           <span className="reg-label">{COPY.reference}</span>
@@ -589,60 +609,165 @@ function PayStep({ pending, onDone, setError }) {
           <span className="reg-bill-amount">{rupees(pending.amountPaise)}</span>
         </div>
       </div>
-      {!isTest && <p className="reg-note">{COPY.payNote}</p>}
-      {note && <p className="reg-note" role="status">{note}</p>}
       {!pending.phone && (
         <Field label={COPY.phoneAgain} value={phone} onChange={(e) => setPhone(e.target.value)} type="tel" inputMode="tel" autoComplete="tel-national" required pattern={PHONE_PATTERN} maxLength={20} />
       )}
-      {/* Slide to pay (SlideCommit): a deliberate gesture before Razorpay's window opens. */}
-      <div className="reg-actions reg-actions--slide">
-        {isTest ? (
-          <>
+      {/* How to pay: online now, or cash at the desk on the day. */}
+      <fieldset className="reg-ways">
+        <legend className="reg-label">{COPY.payHow}</legend>
+        {[
+          ["online", COPY.wayOnline, COPY.wayOnlineNote],
+          ["cash", COPY.wayCash, COPY.wayCashNote],
+        ].map(([id, label, hint]) => (
+          <label key={id} className="reg-way" data-on={way === id ? "" : undefined}>
+            <input type="radio" name="pay-way" value={id} checked={way === id} onChange={() => { setWay(id); setNote(null); setError(null); }} disabled={busy} />
+            <span className="reg-way-t">{label}</span>
+            <span className="reg-way-h">{hint}</span>
+          </label>
+        ))}
+      </fieldset>
+      {way === "online" && isTest && (
+        <div className="reg-testpay" role="region" aria-label={COPY.testPayTitle}>
+          <p className="reg-testpay-title">{COPY.testPayTitle}</p>
+          <p className="reg-note">{COPY.testPayNote}</p>
+        </div>
+      )}
+      {way === "online" && !isTest && <p className="reg-note">{COPY.payNote}</p>}
+      {way === "cash" && <p className="reg-note">{COPY.cashNote(rupees(pending.amountPaise))}</p>}
+      {note && <p className="reg-note" role="status">{note}</p>}
+      {/* Slide to commit (SlideCommit): a deliberate gesture before paying or taking a cash pass. */}
+      {way && (
+        <div className="reg-actions reg-actions--slide">
+          {way === "cash" ? (
+            <SlideCommit label={COPY.slideCash} busyLabel={COPY.working} busy={busy} disabled={!phone} hint={COPY.slideHint} onCommit={chooseCash} />
+          ) : isTest ? (
+            <>
+              <SlideCommit
+                label={COPY.testSlide}
+                busyLabel={COPY.working}
+                busy={busy}
+                disabled={!phone}
+                hint={COPY.slideHint}
+                onCommit={() => simulate("success")}
+              />
+              <button type="button" className="reg-btn reg-btn--ghost" disabled={busy || !phone} onClick={() => simulate("failure")}>{COPY.testFailure}</button>
+            </>
+          ) : (
             <SlideCommit
-              label={COPY.testSlide}
+              label={note ? COPY.slideAgain : COPY.slideToPay(rupees(pending.amountPaise))}
               busyLabel={COPY.working}
               busy={busy}
               disabled={!phone}
               hint={COPY.slideHint}
-              onCommit={() => simulate("success")}
+              onCommit={payNow}
             />
-            <button type="button" className="reg-btn reg-btn--ghost" disabled={busy || !phone} onClick={() => simulate("failure")}>{COPY.testFailure}</button>
-          </>
-        ) : (
-          <SlideCommit
-            label={note ? COPY.slideAgain : COPY.slideToPay(rupees(pending.amountPaise))}
-            busyLabel={COPY.working}
-            busy={busy}
-            disabled={!phone}
-            hint={COPY.slideHint}
-            onCommit={payNow}
-          />
-        )}
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------ cash pass */
+const POLL_MS = 8000;
+const POLL_FOR_MS = 45 * 60 * 1000; // stop asking after 45 min on one screen ("Check again" still works)
+
+function CashPass({ pending, onDone, onOnline, setError }) {
+  const [phone, setPhone] = useState(pending.phone ?? "");
+  const [checking, setChecking] = useState(false);
+  const [stopped, setStopped] = useState(false);
+  const started = useRef(0);
+  const cb = useRef({ onDone, setError }); // the parent's callbacks, without restarting the timer
+  useEffect(() => {
+    cb.current = { onDone, setError };
+  }, [onDone, setError]);
+  const ok = /\d{10}/.test(phone.replace(/\D/g, ""));
+
+  // Keep it across a refresh (without the phone).
+  useEffect(() => {
+    const rest = { ...pending };
+    delete rest.phone;
+    delete rest.checkout;
+    write(PENDING, rest);
+  }, [pending]);
+
+  // Ask "paid yet?" every few seconds while the page is visible; the desk's save flips it to the receipt.
+  useEffect(() => {
+    if (!ok || stopped) return;
+    let live = true;
+    let timer = null;
+    if (!started.current) started.current = Date.now();
+    const paid = (res) => cb.current.onDone({ ...pending, phone, done: true, status: "confirmed", paidBy: res.paymentMethod === "cash" ? "cash" : "online" });
+    const stop = (msg) => {
+      cb.current.setError(msg);
+      setStopped(true);
+    };
+    async function tick() {
+      if (!live) return;
+      if (Date.now() - started.current > POLL_FOR_MS) return setStopped(true);
+      if (document.visibilityState === "visible") {
+        const res = await post("/api/register/payment", { action: "pass", reference: pending.reference, phone });
+        if (!live) return;
+        if (res.ok && res.status === "confirmed") return paid(res);
+        if (res.ok && res.status !== "pending_payment") return stop(statusLabel[res.status] ?? res.status);
+        if (!res.ok && res.error === "not_found") return stop(messageFor("not_found"));
+        timer = setTimeout(tick, res.error === "rate_limited" ? POLL_MS * 4 : POLL_MS);
+        return;
+      }
+      timer = setTimeout(tick, POLL_MS);
+    }
+    timer = setTimeout(tick, POLL_MS);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [ok, stopped, phone, pending]);
+
+  async function checkNow() {
+    if (checking || !ok) return;
+    setChecking(true);
+    setError(null);
+    const res = await post("/api/register/payment", { action: "pass", reference: pending.reference, phone });
+    setChecking(false);
+    if (!res.ok) return setError(messageFor(res.error));
+    if (res.status === "confirmed") return onDone({ ...pending, phone, done: true, status: "confirmed", paidBy: res.paymentMethod === "cash" ? "cash" : "online" });
+    started.current = Date.now();
+    setStopped(false);
+  }
+
+  return (
+    <div className="reg-form reg-done">
+      <article className="reg-pass" aria-label={COPY.cashPassLabel}>
+        <header className="reg-pass-head">
+          <span className="reg-pass-brand">ASTRA 2027</span>
+          <span className="reg-pass-kind">{COPY.cashPassKind}</span>
+        </header>
+        <p className="reg-pass-program">{pending.program}</p>
+        <span className="reg-pass-stamp">{statusLabel.pending_payment}</span>
+        <div className="reg-pass-cut" aria-hidden="true" />
+        <PassQR reference={pending.reference} label={COPY.qrLabel} />
+        <dl className="reg-pass-facts">
+          <div><dt>{COPY.cashToPay}</dt><dd>{rupees(pending.amountPaise)}</dd></div>
+          <div><dt>{COPY.payWayLabel}</dt><dd>{COPY.wayCash}</dd></div>
+        </dl>
+      </article>
+      <p className="reg-note">{COPY.cashPassNote(rupees(pending.amountPaise))}</p>
+      {!pending.phone && (
+        <Field label={COPY.phoneAgain} value={phone} onChange={(e) => setPhone(e.target.value)} type="tel" inputMode="tel" autoComplete="tel-national" required pattern={PHONE_PATTERN} maxLength={20} />
+      )}
+      <p className="reg-note" role="status" aria-live="polite">{ok && !stopped ? COPY.cashWaiting : COPY.cashCheckHint}</p>
+      <div className="reg-actions">
+        <button type="button" className="reg-btn reg-btn--ghost" onClick={checkNow} disabled={checking || !ok}>{checking ? COPY.working : COPY.checkAgain}</button>
+        <button type="button" className="reg-link" onClick={onOnline}>{COPY.payOnlineInstead}</button>
       </div>
     </div>
   );
 }
 
 /* ------------------------------------------------------------ done */
-// A decorative barcode drawn from the reference code (same code, same bars). Not machine-readable.
-function bars(ref) {
-  const out = [];
-  let x = 0;
-  for (const ch of ref.replace(/[^A-Z0-9]/g, "")) {
-    const v = ch.charCodeAt(0);
-    for (let k = 0; k < 4; k++) {
-      const w = 1 + ((v >> k) & 1) + ((v >> (k + 2)) & 1);
-      out.push({ x, w });
-      x += w + 1 + ((v >> (k + 1)) & 1);
-    }
-  }
-  return { out, width: x };
-}
-
 function Done({ pending, onAnother }) {
   const [copied, setCopied] = useState(false);
   const paid = pending.status === "confirmed";
-  const code = bars(pending.reference);
   async function copy() {
     try {
       await navigator.clipboard.writeText(pending.reference);
@@ -674,12 +799,11 @@ function Done({ pending, onAnother }) {
         <dl className="reg-pass-facts">
           <div><dt>{COPY.amount}</dt><dd>{rupees(pending.amountPaise)}</dd></div>
           <div><dt>{COPY.statusLabel}</dt><dd>{statusLabel[pending.status] ?? pending.status}</dd></div>
+          {paid && pending.amountPaise > 0 && <div><dt>{COPY.payWayLabel}</dt><dd>{pending.paidBy === "cash" ? COPY.paidCash : COPY.paidOnline}</dd></div>}
         </dl>
-        <svg className="reg-pass-bars" viewBox={`0 0 ${code.width} 40`} preserveAspectRatio="none" aria-hidden="true" focusable="false">
-          {code.out.map((b, i) => <rect key={i} x={b.x} y="0" width={b.w} height="40" />)}
-        </svg>
+        <PassQR reference={pending.reference} label={COPY.qrLabel} />
       </article>
-      <p className="reg-note">{paid ? COPY.doneNote : COPY.processingNote}</p>
+      <p className="reg-note">{paid ? (pending.paidBy === "cash" ? COPY.doneCashNote : COPY.doneNote) : COPY.processingNote}</p>
       <div className="reg-actions">
         <a className="reg-btn reg-btn--ghost" href="/status">{COPY.checkStatus}</a>
         <button type="button" className="reg-link" onClick={onAnother}>{COPY.another}</button>

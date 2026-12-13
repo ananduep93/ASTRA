@@ -6,6 +6,7 @@ import { useState } from "react";
 import { post, messageFor } from "@/lib/messages";
 import { registerCopy as COPY, statusLabel } from "@/data/register";
 import { Field, PHONE_PATTERN } from "./RegisterForm";
+import PassQR from "./PassQR";
 
 /** collapsible: on /register it is a quiet "Already registered?" row that opens (a <details>). */
 export default function StatusLookup({ collapsible = false }) {
@@ -41,6 +42,8 @@ export default function StatusLookup({ collapsible = false }) {
             {result.reason && <div><dt>{COPY.reason}</dt><dd>{result.reason}</dd></div>}
           </dl>
         )}
+        {/* The desk scans this QR (Paid: check-in; Unpaid: pay cash at the desk). */}
+        {result?.ok && ["confirmed", "pending_payment"].includes(result.status) && <PassQR reference={result.reference} label={COPY.qrLabel} />}
       </div>
     </>
   );

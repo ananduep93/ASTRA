@@ -44,6 +44,13 @@ or you set a new one there). Deactivate with the **Active** tick; nothing is del
 - **Registrations**: search by reference, name, college ID, phone, email or college; filter by program, status,
   college, dates; open a row for team members, payments, notes and actions. Export CSV.
 - **Check-in** (event day): type the reference or phone → **Check in** (only confirmed registrations).
+- **Scan QR** (registration desk, `/admin/scan`): press **Start camera** and point it at a student's pass
+  (Chrome on Android; elsewhere use the phone's camera app, the QR is a link to this page, or type the reference).
+  - Paid online / free / already paid: "Already saved", the receipt and **Check in**. Nothing is saved twice.
+  - Chose cash: "Unpaid · collect ₹X". Take the cash, press **Cash received: save** (tick "Also check them in").
+    It becomes Paid (cash), the receipt shows, the student's own page turns into their receipt, and a
+    `Paid cash` row goes to the Google Sheets backup. The audit log records which admin saved it.
+  - Viewers can look but not save. Coordinators only see their own programs.
   Undo is one tap. Attendance per program at the bottom.
 - **Colleges**: spellings that look alike are grouped; tick and merge into one name (a bulk update of
   `registrations.college_name`, one audit entry per registration).

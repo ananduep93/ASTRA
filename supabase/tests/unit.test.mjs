@@ -4,6 +4,7 @@ import { isTestMode } from "../../lib/server/testMode.js";
 import { readFilters, registrationsQuery } from "../../lib/server/adminQueries.js";
 import { buildRegisterSchema, payActionSchema } from "../../lib/server/validate.js";
 import { hmacOk } from "../../lib/server/payments/razorpay.js";
+import { rowFor } from "../../lib/server/sheetsRow.js";
 import crypto from "node:crypto";
 import { programs } from "../../data/programs.js";
 
@@ -74,6 +75,26 @@ ok(pa({ action: "verify", reference: "ast27-abcdef", orderId: "order_A1b2C3d4", 
 ok(!pa({ action: "verify", reference: "AST27-ABCDEF", orderId: "order_A1b2C3d4", paymentId: "pay_Z9y8X7w6", signature: "a".repeat(64), amount: 1 }), "extra keys (like an amount) are rejected");
 ok(!pa({ action: "order", reference: "AST27-ABCDEF", phone: "12345" }), "bad phone rejected");
 ok(!pa({ action: "refund", reference: "AST27-ABCDEF" }), "unknown action rejected");
+
+ok(pa({ action: "cash", reference: "AST27-ABCDEF", phone: "9876543210" }), "cash action ok");
+ok(pa({ action: "pass", reference: "AST27-ABCDEF", phone: "+91 98765 43210" }), "pass (auto-refresh) action ok");
+ok(!pa({ action: "cash", reference: "AST27-ABCDEF", phone: "9876543210", status: "confirmed" }), "cash action cannot carry a status");
+ok(!pa({ action: "cash", reference: "AST27-ABCDEF" }), "cash action needs the phone");
+
+console.log("\n# google sheets backup row");
+const reg = {
+  reference: "AST27-ABCDEF", student_name: "Asha K", phone: "9876543210", program_name: "Photography", status: "confirmed",
+  payment_method: "cash", payment_provider: "cash", payment_mode: "cash", amount_paise: 15000, college_name: "Don Bosco College",
+  course: "BCA", year: "2", team_name: "Pixels", team_members: [{ name: "Ravi M", phone: "9876543211" }, { name: "Neha P" }], is_test: false,
+};
+const row = rowFor(reg, "Paid cash");
+ok(row.length === 14, "a row has the 14 header columns");
+ok(row[1] === "Paid cash" && row[2] === "AST27-ABCDEF" && row[3] === "Asha K" && row[4] === "9876543210", "event, reference, name, phone in order");
+ok(row[6] === "Paid" && row[7] === "Cash at desk" && row[8] === "150.00", "paid / payment way / amount");
+ok(row[13] === "Ravi M 9876543211; Neha P", "team members joined");
+ok(rowFor({ ...reg, status: "pending_payment", payment_method: null, payment_provider: null }, "Registered")[6] === "Unpaid", "unpaid shows Unpaid");
+ok(rowFor({ ...reg, status: "confirmed", payment_method: "gateway", payment_provider: "razorpay", payment_mode: "upi" }, "Paid online")[7] === "Online (Razorpay, upi)", "online payment named");
+ok(!JSON.stringify(row).includes("@"), "no email in the backup row");
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

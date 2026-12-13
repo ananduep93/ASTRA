@@ -1,7 +1,10 @@
-// POST /api/register: save a registration (Unpaid), then open the Razorpay order for it.
+// POST /api/register: save a registration (Unpaid). The student then picks how to pay: online
+// (Razorpay; the order is made when they choose it, POST /api/register/payment { action: "order" })
+// or cash at the desk (POST /api/register/payment { action: "cash" }).
 // Price, capacity and status are decided in the database (public.create_registration), never here.
 import { db, rpc } from "@/lib/server/db";
 import { paymentProvider } from "@/lib/server/payments";
+import { backupLater } from "@/lib/server/sheetsBackup";
 import { isTestMode } from "@/lib/server/testMode";
 import { buildRegisterSchema, compactExtra, codeFor } from "@/lib/server/validate";
 import { programs } from "@/data/programs";
@@ -55,14 +58,9 @@ export async function POST(request) {
   });
   if (!res?.ok) return json({ ok: false, error: res?.error ?? "server" }, res?.error === "rate_limited" ? 429 : 400);
 
+  backupLater(res.reference, res.resubmitted ? "Details updated" : "Registered");
   const base = { ok: true, reference: res.reference, status: res.status, amountPaise: res.amount_paise, isTest: Boolean(res.is_test) };
-  const provider = paymentProvider();
   // Free program (fee 0) or already Paid: nothing to pay.
   if (res.status !== "pending_payment") return json({ ...base, payment: null });
-  if (provider.id === "test") return json({ ...base, payment: { provider: "test" } });
-
-  // The registration is saved even if Razorpay is down: the student can press "Pay now" again
-  // (POST /api/register/payment { action: "order" }) and the same reference is kept.
-  const order = await provider.createOrder(db({ ip }), { reference: res.reference, phone: v.phone });
-  return json({ ...base, payment: order.ok ? { provider: "razorpay", checkout: order.checkout } : { provider: "razorpay", error: order.error } });
+  return json({ ...base, payment: { provider: paymentProvider().id } });
 }

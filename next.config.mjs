@@ -64,6 +64,9 @@ const nextConfig = {
       { source: "/:path*", headers: securityHeaders },
       { source: "/admin/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }, { key: "Cache-Control", value: "no-store" }] },
       { source: "/api/register/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex" }] },
+      // The QR scanner at the registration desk needs the camera: allowed on this one admin page
+      // only (a later rule with the same header name replaces the site-wide camera=()).
+      { source: "/admin/scan", headers: [{ key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=(), payment=()" }] },
     ];
   },
 };

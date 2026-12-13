@@ -154,6 +154,7 @@ Set them in `.env.local` and in Vercel → Project → Settings → Environment 
 `20261208000007_new_programs_2027.sql` (Reverse Marketing, Shark Tank, Best Social Worker: insert only, closed, fee/team TBA),
 `20261208000008_marketing_game_2027.sql` (Marketing Game, Department of Commerce: insert only, closed, fee/team TBA),
 `20261209000009_simple_razorpay.sql` (the simple Unpaid → Paid flow with Razorpay).
+010 (`cash_at_desk`: pay cash at the desk + QR pass) applied 2026-12-13 via the Supabase MCP.
 001-009 are applied to `calokrfipiopedzrtxeb` (via the Supabase MCP, `apply_migration`; 007 on 2026-12-08, 008 and 009 on 2026-12-08).
 For a new project: SQL Editor (paste each in order) or `npx supabase db push`.
 

@@ -200,7 +200,13 @@ async function Detail({ a, id, here, closeHref }) {
         </>
       )}
       <h3 className="adm-h2">Payment</h3>
-      {r.payment_provider === "razorpay" || r.provider_order_id ? (
+      {r.payment_method === "cash" ? (
+        <dl className="adm-dl">
+          <dt>Method</dt><dd>{r.status === "confirmed" ? "Cash at the desk" : "Cash at the desk (not paid yet)"}</dd>
+          {r.paid_at && (<><dt>Paid</dt><dd>{fmtDate(r.paid_at)} (who collected it: Audit log)</dd></>)}
+          {r.status === "pending_payment" && (<><dt /><dd><Link href={`/admin/scan?ref=${r.reference}`}>Take cash payment</Link></dd></>)}
+        </dl>
+      ) : r.payment_provider === "razorpay" || r.provider_order_id ? (
         <dl className="adm-dl">
           <dt>Method</dt><dd>Razorpay{r.payment_mode ? ` · ${r.payment_mode}` : ""}</dd>
           <dt>Order ID</dt><dd className="adm-mono">{r.provider_order_id ?? "—"}</dd>

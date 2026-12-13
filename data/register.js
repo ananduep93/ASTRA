@@ -19,6 +19,7 @@ export const registerCopy = {
     info: "Mission brief",
     form: "Your details",
     pay: "Pay the fee",
+    cash: "Your cash pass",
     done: "You're on the roster",
   },
   closedTitle: "Registration opens soon",
@@ -48,7 +49,7 @@ export const registerCopy = {
   addMember: "+ Add a member",
   removeMember: (n) => `Remove member ${n}`,
   choose: "Choose…",
-  holdNote: "Your details are saved as Unpaid. Next you pay the fee online.",
+  holdNote: "Your details are saved as Unpaid. Next you choose how to pay: online now, or cash at the desk.",
   holdSeat: "Continue to payment", // the note above says the details are saved first
   holdSeatHold: "Hold to continue to payment", // the HoldButton label: press and hold to save
   holdTapHint: "Press and hold the button until it fills to save your details.",
@@ -80,7 +81,7 @@ export const registerCopy = {
   programLabel: "Program",
   statusLabel: "Status",
   reason: "Note",
-  doneNote: "Payment received. You are registered. Check your status any time with your reference code and mobile number.",
+  doneNote: "Payment received. You are registered. Keep this receipt: show the QR at the desk on the day. Check your status any time with your reference code and mobile number.",
   processingNote: "Your payment is being confirmed with Razorpay. It shows as Paid within a few minutes: check your status with your reference code and mobile number.",
   checkStatus: "Check status",
   another: "Register for another program",
@@ -88,6 +89,27 @@ export const registerCopy = {
   lookupAsk: "Already registered?",
   check: "Check status",
   fixErrors: "Please fix the highlighted fields.",
+  // Two ways to pay (pay step) and the cash pass.
+  payHow: "How will you pay?",
+  wayOnline: "Pay online now",
+  wayOnlineNote: "UPI, card or net banking. You are Paid at once.",
+  wayCash: "Cash at the desk",
+  wayCashNote: "Pay in cash at the ASTRA registration desk on the program day.",
+  cashNote: (amount) => `You get a QR pass now. Show it at the ASTRA registration desk and pay ${amount} in cash. You are Paid once the desk saves it.`,
+  slideCash: "Slide to get my cash pass",
+  cashPassLabel: "Your cash pass",
+  cashPassKind: "Cash pass",
+  cashToPay: "Pay in cash",
+  payWayLabel: "Payment",
+  qrLabel: "QR code for the registration desk",
+  cashPassNote: (amount) => `Show this QR at the ASTRA registration desk and pay ${amount} in cash. Take a screenshot of it. Your place is confirmed only after you pay.`,
+  cashWaiting: "Waiting for the desk… this page turns into your receipt as soon as they save your payment.",
+  cashCheckHint: "Already paid at the desk? Press Check again.",
+  checkAgain: "Check again",
+  payOnlineInstead: "Pay online instead",
+  paidCash: "Cash at desk",
+  paidOnline: "Online",
+  doneCashNote: "Cash received at the desk. You are registered. Keep this receipt: the QR is your mission pass.",
 };
 
 /** What each database status means to a participant. */

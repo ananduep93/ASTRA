@@ -27,6 +27,7 @@ async function Who() {
   const role = a.profile.role;
   const items = [
     ["/admin", "Home"],
+    ["/admin/scan", "Scan QR"],
     ["/admin/registrations", "Registrations"],
     ["/admin/check-in", "Check-in"],
     ["/admin/programs", "Programs"],
