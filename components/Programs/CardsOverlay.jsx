@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * CARDS OVERLAY: the old rails view (components/Programs/Programs.jsx: squad
- * rows, poster cards, the detail) as a full-screen layer over the page.
+ * CARDS OVERLAY: every mission in one grid (components/Programs/Programs.jsx)
+ * as a full-screen layer over the page.
  * Opened from Menu > Programs or "Browse as cards" at the end of the mission index.
  *
  *  - Its own hash: #programs/rails (also on reload); browser Back, the Back button
@@ -12,7 +12,7 @@
  *    Tab stays inside. It scrolls on its own (native, data-lenis-prevent).
  *  - Opens with a clip-path wipe up from the bottom (shared eases and durations);
  *    reduced motion: a fade.
- *  - Mounted on the first open only (the 15 printed cards cost nothing before that).
+ *  - Mounted on the first open only (the cards cost nothing before that).
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import gsap from "gsap";

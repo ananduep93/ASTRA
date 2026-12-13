@@ -119,7 +119,7 @@ const sendLanyard = (root, prog, tries = 0) => {
 };
 /** What a program opens from / returns to: its card in the cards overlay (when open), else its mission index row. */
 const cardFor = (id) =>
-  showing(overlayUi.open ? `.cards-overlay .card[data-id="${id}"]` : `.index-row[data-id="${id}"]`);
+  showing(overlayUi.open ? `.cards-overlay .mtile[data-id="${id}"]` : `.index-row[data-id="${id}"]`);
 const hashId = () => {
   const m = window.location.hash.match(/^#programs\/([\w-]+)$/);
   return m && ALL.includes(m[1]) ? m[1] : null;

@@ -17,12 +17,7 @@ export const programsCopy = {
   headline: (count) => [`${count} missions.`, "Pick yours."], // EDITABLE
   // One short line under the title. Facts only: the college, the kind of fest, the year.
   subline: "Inter-college arts and tech fest, Don Bosco College, Mampetta, 2027.", // EDITABLE
-  // One rail per category: "Arts", "6 programs". (The key keeps its code name; the text never says "squad".)
-  squadTitle: (squad) => `${squad}`,
-  count: (n) => `${n} ${n === 1 ? "program" : "programs"}`,
-  railLabel: (squad) => `${squad} programs, swipe or use the arrow keys`, // screen readers
-  prev: (squad) => `Previous ${squad} program`,
-  next: (squad) => `Next ${squad} program`,
+  gridLabel: "All missions", // screen readers: the one grid of every mission (no category rows)
   open: "Register", // screen-reader hint on each card (a press opens the registration panel)
 };
 
