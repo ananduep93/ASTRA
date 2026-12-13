@@ -73,6 +73,11 @@ export const site = {
   credits: "Made for ASTRA 2027.", // EDITABLE
 };
 
+/** Top bar text (components/Nav/NavBar.jsx). */
+export const navCopy = {
+  programs: "Programs", // EDITABLE: the link to every mission, left of Register
+};
+
 /** Menu panel text (the big item labels live in data/story.js `menu`). */
 export const menuCopy = {
   label: "Menu", // the word next to the icon (desktop)

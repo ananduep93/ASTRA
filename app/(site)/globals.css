@@ -189,86 +189,6 @@ html[data-world="live"] .hero-title-wrap {
 .transmission {
   transform-origin: 0% 100%;
 }
-/* The hero's shortcut to the cards view (components/Hero/HeroCardsLink.jsx): bottom centre, above
-   the scroll cue, in its own fixed layer; it sinks and fades as the hero leaves. Clicks only while shown. */
-.hero-cards-link {
-  position: fixed;
-  left: 50%;
-  bottom: calc(var(--hud-edge-b, 24px) + 40px); /* under the scroll cue, which comes first */
-  z-index: 11; /* over the page content (10), like the scroll cue */
-  /* A quiet shortcut, not a main button: the missions after the hero are the main list. */
-  display: inline-flex;
-  min-height: 34px;
-  align-items: center;
-  gap: 0.45rem;
-  padding: 0.3rem 0.8rem 0.3rem 0.65rem;
-  border: 1px solid color-mix(in srgb, var(--astra-white) 18%, transparent);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--astra-black) 35%, transparent);
-  color: color-mix(in srgb, var(--astra-white) 75%, transparent);
-  font-size: 0.6875rem;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-decoration: none;
-  text-transform: uppercase;
-  white-space: nowrap;
-  pointer-events: none;
-  translate: -50% 0;
-  visibility: hidden;
-  transition:
-    background-color var(--astra-dur-fast) var(--astra-ease-out),
-    border-color var(--astra-dur-fast) var(--astra-ease-out);
-}
-.hero-cards-link[data-on="true"] {
-  pointer-events: auto;
-}
-.hero-cards-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 4px);
-  gap: 2px;
-}
-.hero-cards-grid i {
-  width: 4px;
-  height: 4px;
-  border-radius: 1px;
-  background: var(--astra-accent);
-  transition: transform var(--astra-dur-fast) var(--astra-ease-out);
-}
-.hero-cards-arrow {
-  display: inline-block;
-  transition: transform var(--astra-dur-fast) var(--astra-ease-out);
-}
-@media (hover: hover) {
-  .hero-cards-link:hover {
-    border-color: color-mix(in srgb, var(--astra-accent) 70%, transparent);
-    color: var(--astra-white);
-  }
-  .hero-cards-link:hover .hero-cards-arrow {
-    transform: translateX(4px);
-  }
-  .hero-cards-link:hover .hero-cards-grid i:nth-child(1) { transform: translate(-1px, -1px); }
-  .hero-cards-link:hover .hero-cards-grid i:nth-child(2) { transform: translate(1px, -1px); }
-  .hero-cards-link:hover .hero-cards-grid i:nth-child(3) { transform: translate(-1px, 1px); }
-  .hero-cards-link:hover .hero-cards-grid i:nth-child(4) { transform: translate(1px, 1px); }
-}
-.hero-cards-link:focus-visible {
-  outline: 2px solid var(--astra-accent);
-  outline-offset: 4px;
-}
-/* No JavaScript: the hero is a plain section, the link sits in its flow under the title. */
-:root:not([data-intro]) .hero-cards-link {
-  position: static;
-  display: flex;
-  width: max-content;
-  margin: 0 auto var(--astra-space-lg);
-  translate: none;
-  visibility: visible;
-  pointer-events: auto;
-}
-/* Never on /programs or /register (home only). */
-:root:is([data-page="programs"], [data-page="register"]) .hero-cards-link {
-  display: none;
-}
 /* The index sits under the hero sheet from y 0: hidden until the gate (components/Story/HeroExit.jsx,
    html[data-hero]) and the canvas have decided what shows (live, the rows then wait in their masks). */
 /* (Home only: /programs has no hero, its list is .mindex--all.) */
@@ -471,14 +391,15 @@ html[data-world="live"] .hero-title-wrap {
 }
 
 /* ------------------------------------------------------------------ nav */
-/* The top-right bar: [Register pill] [Menu button]. Separate fixed elements: the pill sits
-   UNDER the menu panel (54), the button above it (60). --menu-w keeps them side by side. */
+/* The top-right bar (components/Nav/NavBar.jsx): [Programs pill] [Register pill], one fixed row.
+   --menu-w: the room the Programs pill takes (the HUD status text keeps clear of it). The old
+   Menu button styles below are unused while components/Menu/Menu.jsx is not mounted. */
 :root {
-  --menu-w: 44px; /* phones: icon only */
+  --menu-w: 116px; /* phones: label only */
 }
 @media (min-width: 640px) {
   :root {
-    --menu-w: 112px; /* "MENU" + icon */
+    --menu-w: 150px; /* grid icon + "PROGRAMS" */
   }
 }
 
@@ -599,9 +520,47 @@ html[data-world="live"] .hero-title-wrap {
 .nav-register {
   position: fixed;
   top: calc(var(--hud-edge-t) - 2px);
-  right: calc(var(--hud-edge-r) - 2px + var(--menu-w) + 8px);
+  right: calc(var(--hud-edge-r) - 2px);
   z-index: 54;
+  display: flex;
+  gap: 8px;
   color: var(--nav-fg);
+}
+/* Programs: the outlined pill left of Register (Register stays the filled, main one). */
+.nav-register .nav-programs {
+  border-color: color-mix(in srgb, var(--nav-fg) 55%, transparent);
+}
+.nav-programs[aria-current="page"] {
+  cursor: default;
+}
+.nav-programs-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 4px);
+  gap: 2px;
+}
+.nav-programs-grid i {
+  width: 4px;
+  height: 4px;
+  border-radius: 1px;
+  background: var(--astra-accent);
+  transition: background-color var(--astra-dur-fast) var(--astra-ease-out);
+}
+/* On the accent hover sweep the squares turn black, so they still show. */
+@media (hover: hover) {
+  .nav-programs:hover .nav-programs-grid i {
+    background: var(--astra-black);
+  }
+}
+.nav-programs:focus-visible .nav-programs-grid i {
+  background: var(--astra-black);
+}
+@media (max-width: 639px) {
+  .nav-register .reg-pill {
+    padding: 0 0.8rem;
+  }
+  .nav-programs-grid {
+    display: none;
+  }
 }
 .nav-register[data-tone="dark"] {
   --nav-fg: var(--astra-white);

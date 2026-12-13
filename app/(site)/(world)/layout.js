@@ -5,7 +5,7 @@
 import SceneLoader from "@/components/World/SceneLoader";
 import SectionBackdrop from "@/components/World/SectionBackdrop";
 import PerfOverlay from "@/components/Debug/PerfOverlay";
-import Menu from "@/components/Menu/Menu";
+import NavBar from "@/components/Nav/NavBar";
 import RegisterCover from "@/components/Register/RegisterCover";
 import HomeChrome from "@/components/Route/HomeChrome";
 import RouteSync from "@/components/Route/RouteSync";
@@ -13,16 +13,16 @@ import RouteSync from "@/components/Route/RouteSync";
 export default function WorldLayout({ children }) {
   return (
     <>
-      {/* First in the tab order on home: Skip intro; then the nav (Register, Menu). Outside <main>,
+      {/* First in the tab order on home: Skip intro; then the nav (Programs, Register). Outside <main>,
           which goes inert under the menu. Also the emblem's first paint, the scroll cue and the hero gate. */}
       <HomeChrome />
-      <Menu />
+      <NavBar />
       {/* The cover of the registration page transition (portal into <body>, hidden until a Register button is pressed). */}
       <RegisterCover />
       {/*
         #page-wrapper: the whole page as one sheet (the 3D canvas, the content, the cards view
-        and the program detail). The menu tilts it away to reveal itself behind it
-        (components/Menu/Menu.jsx). Idle it has no position, transform or z-index, so nothing
+        and the program detail). The old menu (components/Menu/Menu.jsx, not mounted now)
+        tilted it away to reveal itself behind it. Idle it has no position, transform or z-index, so nothing
         inside it behaves differently. While the menu holds it, it becomes a screen-sized box
         (.page-scroller keeps the scroll position inside it, .page-spacer keeps the page height).
       */}
