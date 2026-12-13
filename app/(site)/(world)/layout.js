@@ -5,7 +5,7 @@
 import SceneLoader from "@/components/World/SceneLoader";
 import SectionBackdrop from "@/components/World/SectionBackdrop";
 import PerfOverlay from "@/components/Debug/PerfOverlay";
-import Menu from "@/components/Menu/Menu";
+import TopNav from "@/components/Nav/TopNav";
 import RegisterCover from "@/components/Register/RegisterCover";
 import HomeChrome from "@/components/Route/HomeChrome";
 import RouteSync from "@/components/Route/RouteSync";
@@ -13,10 +13,11 @@ import RouteSync from "@/components/Route/RouteSync";
 export default function WorldLayout({ children }) {
   return (
     <>
-      {/* First in the tab order on home: Skip intro; then the nav (Register, Menu). Outside <main>,
-          which goes inert under the menu. Also the emblem's first paint, the scroll cue and the hero gate. */}
+      {/* First in the tab order on home: Skip intro; then the nav (All programs, Register). Outside <main>.
+          Also the emblem's first paint, the scroll cue and the hero gate. (The menu button was removed
+          2026-12-13; components/Menu/Menu.jsx is kept but not rendered.) */}
       <HomeChrome />
-      <Menu />
+      <TopNav />
       {/* The cover of the registration page transition (portal into <body>, hidden until a Register button is pressed). */}
       <RegisterCover />
       {/*

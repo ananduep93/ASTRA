@@ -323,7 +323,7 @@ export default function ProgramDetail({ basePath = null, title = null }) {
    */
   const lock = useCallback((on) => {
     const main = showing("main");
-    const menuButton = document.querySelector(".menu-button");
+    const menuButton = document.querySelector(".site-nav"); // the top bar (was the menu button)
     const cards = document.querySelector(".cards-overlay");
     for (const el of [main, menuButton, cards]) {
       if (!el) continue;

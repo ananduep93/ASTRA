@@ -5,9 +5,16 @@
  * whatever the team wants. Nothing here is an event fact: dates, venues,
  * fees and rules stay "TBA" until the organisers confirm them.
  */
-/* The hero: a shortcut to the cards view (the scroll story stays the main way in). */
+/* The hero: a shortcut to the cards view (the scroll story stays the main way in). Not shown since
+   2026-12-13: the top bar's "All programs" button does this now (components/Nav/TopNav.jsx). */
 export const heroCopy = {
   cards: (n) => `Browse all ${n} missions`, // EDITABLE
+};
+
+/* The top bar (components/Nav/TopNav.jsx): [All programs] [Register]. */
+export const navCopy = {
+  label: "Main", // screen readers: "Main navigation"
+  programs: "All programs", // EDITABLE
 };
 
 /* The programs section (right after the star-iris). */
