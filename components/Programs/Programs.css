@@ -1,0 +1,312 @@
+/* The all-missions page (components/Programs/Programs.jsx): the grid, the mission tiles and the
+   name band. Colours, fonts, durations and eases come from the theme variables (lib/theme.js). */
+
+/* All missions (components/Programs/Programs.jsx): ONE grid of mission tiles, no category rows.
+   2 columns on phones, 3 on tablets, 4 on laptops, 5 on wide screens. */
+.mgrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px 12px;
+  margin-top: var(--astra-space-xl);
+  list-style: none;
+}
+@media (min-width: 640px) {
+  .mgrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 32px 20px;
+  }
+}
+@media (min-width: 1024px) {
+  .mgrid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 40px 24px;
+  }
+}
+@media (min-width: 1600px) {
+  .mgrid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+.mgrid-cell {
+  min-width: 0;
+}
+/* The reveal moves this wrapper; the tile itself keeps its hover transform. */
+.mgrid-in {
+  height: 100%;
+}
+/* The name band (components/Programs/Programs.jsx): every mission name in two rows, drifting in
+   opposite directions (the code moves the rows with transforms). Edge-to-edge, faded at both sides. */
+.mband {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15em;
+  margin: var(--astra-space-xl) calc(-1 * (var(--astra-space-gutter) + 18px)) 0 calc(-1 * var(--astra-space-gutter));
+  overflow: hidden;
+  font-family: var(--astra-font-display);
+  font-size: clamp(2.25rem, 7vw, 5.5rem);
+  font-weight: 800;
+  line-height: 1;
+  text-transform: uppercase;
+  white-space: nowrap;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent);
+  pointer-events: none;
+  user-select: none;
+}
+.mband-row {
+  display: flex;
+  width: max-content;
+}
+.mband-row--outline {
+  color: transparent;
+  -webkit-text-stroke: 1.5px color-mix(in srgb, var(--astra-white) 55%, transparent);
+}
+.mband-run {
+  display: flex;
+  flex: none;
+}
+.mband-item {
+  display: inline-flex;
+  align-items: center;
+}
+/* A small red diamond between names (a shape, so the accent is allowed). */
+.mband-star {
+  width: 0.22em;
+  height: 0.22em;
+  margin: 0 0.45em;
+  flex: none;
+  background: var(--astra-accent);
+  transform: rotate(45deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .mband-row--outline {
+    display: none;
+  }
+}
+
+/* Hovering one tile fades the others back (opacity only). Mouse screens only. */
+@media (hover: hover) and (pointer: fine) {
+  .mgrid:has(.mtile:hover) .mtile:not(:hover) {
+    opacity: 0.42;
+  }
+}
+
+/* A mission tile: picture on top (4:5, the poster's top part for organiser posters) with a big outlined
+   number, then the name and a meta line. The squad colour (--squad) lives in the dot, the rim and the glow. */
+.mtile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--astra-white) 4%, var(--astra-black));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--astra-white) 10%, transparent);
+  color: var(--astra-white);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  container-type: inline-size;
+  transition: opacity var(--astra-dur-fast) var(--astra-ease-out);
+  -webkit-tap-highlight-color: transparent;
+}
+.mtile:focus-visible {
+  outline: 2px solid var(--astra-accent);
+  outline-offset: 3px;
+}
+/* The squad-colour rim, shown on hover / focus (opacity only). */
+.mtile::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1.5px var(--squad, var(--astra-accent)), inset 0 0 28px -12px var(--squad, var(--astra-accent));
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--astra-dur-fast) var(--astra-ease-out);
+}
+.mtile:focus-visible::after {
+  opacity: 1;
+}
+.mtile-media {
+  position: relative;
+  display: block;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  background: radial-gradient(120% 90% at 50% 25%, color-mix(in srgb, var(--squad, var(--astra-accent)) 45%, var(--astra-black)), var(--astra-black) 75%);
+}
+/* The picture's layers: pan (scroll parallax, taller than the frame so it never shows an edge),
+   zoom (the reveal's settle), then the img (the hover zoom). */
+.mtile-pan {
+  position: absolute;
+  inset: -11% 0;
+  display: block;
+}
+.mtile-zoom {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+.mtile-media img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 20%;
+  transition: transform var(--astra-dur-slow) var(--astra-ease-expo);
+}
+.mtile--poster .mtile-media img {
+  object-position: 50% 0%;
+}
+/* A soft fade from the picture into the info area, so the number and name read on any picture. */
+.mtile-media::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, color-mix(in srgb, var(--astra-black) 92%, transparent), transparent 42%);
+  pointer-events: none;
+}
+/* An organiser poster carries its own text: no number over it. */
+.mtile--poster .mtile-num {
+  display: none;
+}
+.mtile-fallback {
+  position: absolute;
+  inset: 0;
+}
+.mtile-num {
+  position: absolute;
+  bottom: -0.12em;
+  left: 0.06em;
+  z-index: 1;
+  color: transparent;
+  font-family: var(--astra-font-display);
+  font-size: 34cqw;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  line-height: 1;
+  -webkit-text-stroke: max(1px, 0.45cqw) var(--astra-white);
+  opacity: 0.75;
+}
+/* The cursor glow: a squad-colour disc the hover code moves with transforms. */
+.mtile-glow {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  width: 110cqw;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--squad, var(--astra-accent)) 55%, transparent), transparent 65%);
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, 40%);
+  transition: opacity var(--astra-dur-base) var(--astra-ease-out);
+}
+.mtile-info {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px 14px;
+}
+.mtile-name {
+  font-family: var(--astra-font-display);
+  font-size: max(1.125rem, 10cqw);
+  font-weight: 800;
+  line-height: 0.95;
+  text-transform: uppercase;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.mtile-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: auto;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--astra-white) 70%, transparent);
+}
+.mtile-squad {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.mtile-squad::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  flex: none;
+  background: var(--squad, var(--astra-accent));
+}
+.mtile-fee {
+  flex: none;
+  color: var(--astra-white);
+}
+/* A small arrow chip in the top-right corner: slides in on hover. */
+.mtile-go {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 2;
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--astra-white);
+  color: var(--astra-black);
+  font-size: 1rem;
+  opacity: 0;
+  transform: translate(-6px, 6px) rotate(-45deg);
+  transition: opacity var(--astra-dur-fast) var(--astra-ease-out), transform var(--astra-dur-base) var(--astra-ease-expo);
+}
+@media (hover: hover) and (pointer: fine) {
+  .mtile:hover::after,
+  .mtile:hover .mtile-go {
+    opacity: 1;
+  }
+  .mtile:hover .mtile-go {
+    transform: translate(0, 0) rotate(-45deg);
+  }
+  .mtile:hover .mtile-glow {
+    opacity: 0.55;
+  }
+  .mtile:hover .mtile-media img {
+    transform: scale(1.05);
+  }
+}
+/* Touch: a short press-in (the tap target is the whole tile). */
+@media (hover: none) {
+  .mtile:active {
+    opacity: 0.8;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mtile-media img,
+  .mtile-go {
+    transition: opacity var(--astra-dur-fast) var(--astra-ease-out);
+  }
+  .mtile:hover .mtile-media img {
+    transform: none;
+  }
+  .mtile-glow {
+    display: none;
+  }
+}
