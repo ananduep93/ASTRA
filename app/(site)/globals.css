@@ -3364,9 +3364,10 @@ button.squad-row:focus-visible .squad-name {
 .mindex-stage:has(.mindex-decay[data-ready="true"]:not([data-failed="true"])) .mindex-card {
   display: none;
 }
-/* Home: the list's card waits until the hero sheet has gone (it never sits over ASTRA 2027),
-   and leaves at once when the hero comes back. */
-:root[data-hero]:not([data-hero="index"]) .mindex:not(.mindex--all) .mindex-stage {
+/* Home: the cards ride the Mission Files deck as it rises over the hero (lib/heroExit.js "out") and
+   as it sinks back ("in"), so the deck is never an empty black sheet. While the hero itself shows
+   they stay hidden (they never sit over ASTRA 2027). */
+:root[data-hero="hero"] .mindex:not(.mindex--all) .mindex-stage {
   opacity: 0;
   transition-duration: 0s;
 }

@@ -17,6 +17,7 @@
 import { useEffect, useRef } from "react";
 import { missionIndex as MI, prefersReducedMotion } from "@/lib/motion";
 import { indexState } from "@/lib/missionIndex";
+import { exitState } from "@/lib/heroExit";
 import { cardImageUrl } from "@/lib/cardImage";
 import { loadGpuImage } from "@/lib/gpuImage";
 import { colors } from "@/lib/theme";
@@ -461,8 +462,10 @@ export default function MissionGallery({ ids, onPick, onStep, onFail, className 
       // A finger pulling sideways (MissionIndex, touch) drags the cards with it, at most one card.
       const drag = clamp(indexState.drag || 0, -st.spacing, st.spacing);
       const target = pos * st.spacing - drag;
-      if (indexState.on && !st.introOn) {
-        st.introOn = true; // the first time the list shows: the cards glide in
+      // The first time the list shows, the cards glide in. On home that starts with the hero -> index
+      // transition itself (exitState "out"), so they arrive with the rising deck, not after it.
+      if ((indexState.on || (exitState.enabled && exitState.state === "out")) && !st.introOn) {
+        st.introOn = true;
         if (!reduce && st.intro >= 1) st.intro = 0;
         if (!last || st.scroll === 0) st.scroll = target;
       }
