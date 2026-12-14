@@ -52,7 +52,7 @@ void main() {
 }`;
 
 // Cards whose picture is a transparent cut-out: drawn without the soft box shadow under them.
-const CUTOUT_CARDS = new Set(["scavenger-hunt"]);
+const CUTOUT_CARDS = new Set(["scavenger-hunt", "corporate-walk"]);
 
 const FRAGMENT = `#version 300 es
 precision highp float;

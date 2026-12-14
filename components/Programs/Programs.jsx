@@ -26,7 +26,7 @@
  * squad-colour glow follows the cursor inside it.
  * Each card is a real button: it opens registration.
  */
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import gsap from "gsap";
 import { SplitText } from "gsap/SplitText";
 import { useGSAP } from "@gsap/react";
@@ -109,58 +109,6 @@ function BandRow({ outline }) {
   return <span className={outline ? "mband-row mband-row--outline" : "mband-row"}>{[run(0), run(1)]}</span>;
 }
 
-/* ------------------------------------------------------------- hover */
-
-/** Mouse hover: lift + tilt toward the cursor and a glow that follows it. Returns a cleanup. */
-function wireHover(grid) {
-  if (!window.matchMedia("(hover: hover) and (pointer: fine)").matches) return () => {};
-  if (prefersReducedMotion() || isStatic()) return () => {};
-  const T = PGM.tile;
-  const offs = [...grid.querySelectorAll(".mtile")].map((card) => {
-    const glow = card.querySelector(".mtile-glow");
-    gsap.set(card, { transformPerspective: T.perspective });
-    const rx = gsap.quickTo(card, "rotationX", { duration: duration.base, ease: ease.out });
-    const ry = gsap.quickTo(card, "rotationY", { duration: duration.base, ease: ease.out });
-    const gx = gsap.quickTo(glow, "x", { duration: duration.fast, ease: ease.out });
-    const gy = gsap.quickTo(glow, "y", { duration: duration.fast, ease: ease.out });
-    let box = null;
-    const onEnter = () => {
-      box = card.getBoundingClientRect();
-      gsap.to(card, { y: T.lift, duration: duration.fast, ease: ease.out, overwrite: "auto" });
-    };
-    const onMove = (e) => {
-      if (!box) box = card.getBoundingClientRect();
-      const px = e.clientX - box.left;
-      const py = e.clientY - box.top;
-      ry((px / box.width - 0.5) * T.tiltMax * 2);
-      rx(-(py / box.height - 0.5) * T.tiltMax * 2);
-      const half = glow.offsetWidth / 2;
-      gx(px - half);
-      gy(py - half);
-    };
-    const onLeave = () => {
-      box = null;
-      rx(0);
-      ry(0);
-      gsap.to(card, { y: 0, duration: duration.base, ease: ease.out, overwrite: "auto" });
-    };
-    // The grid's skew / scroll can move a card under a still cursor: measure again on the next move.
-    const onScroll = () => (box = null);
-    const scroller = card.closest(".cards-overlay");
-    card.addEventListener("pointerenter", onEnter);
-    card.addEventListener("pointermove", onMove);
-    card.addEventListener("pointerleave", onLeave);
-    scroller?.addEventListener("scroll", onScroll, { passive: true });
-    return () => {
-      card.removeEventListener("pointerenter", onEnter);
-      card.removeEventListener("pointermove", onMove);
-      card.removeEventListener("pointerleave", onLeave);
-      scroller?.removeEventListener("scroll", onScroll);
-    };
-  });
-  return () => offs.forEach((off) => off());
-}
-
 /* ---------------------------------------------------------------- section */
 
 /** Distance from `el`'s top to the top of `stop`'s content (layout only, ignores transforms). */
@@ -172,8 +120,6 @@ function topWithin(el, stop) {
 
 export default function Programs() {
   const root = useRef(null);
-
-  useEffect(() => wireHover(root.current.querySelector(".mgrid")), []);
 
   useGSAP(
     () => {

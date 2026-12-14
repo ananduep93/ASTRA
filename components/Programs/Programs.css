@@ -84,13 +84,6 @@
   }
 }
 
-/* Hovering one tile fades the others back (opacity only). Mouse screens only. */
-@media (hover: hover) and (pointer: fine) {
-  .mgrid:has(.mtile:hover) .mtile:not(:hover) {
-    opacity: 0.42;
-  }
-}
-
 /* A mission tile: picture on top (4:5, the poster's top part for organiser posters) with a big outlined
    number, then the name and a meta line. The squad colour (--squad) lives in the dot, the rim and the glow. */
 .mtile {
@@ -195,14 +188,14 @@
   opacity: 0.75;
 }
 /* A cut-out card (Scavenger Hunt: a transparent picture): no tile box, rim, wash or fade behind it. */
-.mtile[data-id="scavenger-hunt"] {
+.mtile:is([data-id="scavenger-hunt"], [data-id="corporate-walk"]) {
   background: none;
   box-shadow: none;
 }
-.mtile[data-id="scavenger-hunt"] .mtile-media {
+.mtile:is([data-id="scavenger-hunt"], [data-id="corporate-walk"]) .mtile-media {
   background: none;
 }
-.mtile[data-id="scavenger-hunt"] .mtile-media::after {
+.mtile:is([data-id="scavenger-hunt"], [data-id="corporate-walk"]) .mtile-media::after {
   display: none;
 }
 /* The cursor glow: a squad-colour disc the hover code moves with transforms. */
@@ -288,21 +281,6 @@
   transform: translate(-6px, 6px) rotate(-45deg);
   transition: opacity var(--astra-dur-fast) var(--astra-ease-out), transform var(--astra-dur-base) var(--astra-ease-expo);
 }
-@media (hover: hover) and (pointer: fine) {
-  .mtile:hover::after,
-  .mtile:hover .mtile-go {
-    opacity: 1;
-  }
-  .mtile:hover .mtile-go {
-    transform: translate(0, 0) rotate(-45deg);
-  }
-  .mtile:hover .mtile-glow {
-    opacity: 0.55;
-  }
-  .mtile:hover .mtile-media img {
-    transform: scale(1.05);
-  }
-}
 /* Touch: a short press-in (the tap target is the whole tile). */
 @media (hover: none) {
   .mtile:active {
@@ -313,9 +291,6 @@
   .mtile-media img,
   .mtile-go {
     transition: opacity var(--astra-dur-fast) var(--astra-ease-out);
-  }
-  .mtile:hover .mtile-media img {
-    transform: none;
   }
   .mtile-glow {
     display: none;
@@ -328,10 +303,10 @@
 }
 
 /* The cut-out card shows whole (head to hem): no oversized parallax layer, fitted instead of cropped. */
-.mtile[data-id="scavenger-hunt"] .mtile-pan {
+.mtile:is([data-id="scavenger-hunt"], [data-id="corporate-walk"]) .mtile-pan {
   inset: 0;
 }
-.mtile[data-id="scavenger-hunt"] .mtile-media img {
+.mtile:is([data-id="scavenger-hunt"], [data-id="corporate-walk"]) .mtile-media img {
   object-fit: contain;
   object-position: 50% 50%;
 }
