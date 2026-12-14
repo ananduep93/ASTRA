@@ -2622,6 +2622,10 @@ button.squad-row:focus-visible .squad-name {
   background: none;
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--astra-white) 10%, transparent);
 }
+/* A cut-out poster (Scavenger Hunt): no frame ring around it. */
+.pposter--image:has(.card-poster[src*="scavenger-hunt"]) {
+  box-shadow: none;
+}
 .pposter--image .card-poster {
   display: block;
   width: 100%;
@@ -3723,4 +3727,14 @@ button.squad-row:focus-visible .squad-name {
   .detail-register[data-live="true"]::before {
     transition: none;
   }
+}
+
+/* No squad names (Fun, Business...) on the mission rows. */
+.index-tag {
+  display: none !important;
+}
+
+/* While the rails are open on /programs, only the overlay's own Back button shows. */
+:root:has(.cards-overlay:not([hidden])) .programs-back {
+  visibility: hidden;
 }

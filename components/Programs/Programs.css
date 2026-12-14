@@ -194,6 +194,17 @@
   -webkit-text-stroke: max(1px, 0.45cqw) var(--astra-white);
   opacity: 0.75;
 }
+/* A cut-out card (Scavenger Hunt: a transparent picture): no tile box, rim, wash or fade behind it. */
+.mtile[data-id="scavenger-hunt"] {
+  background: none;
+  box-shadow: none;
+}
+.mtile[data-id="scavenger-hunt"] .mtile-media {
+  background: none;
+}
+.mtile[data-id="scavenger-hunt"] .mtile-media::after {
+  display: none;
+}
 /* The cursor glow: a squad-colour disc the hover code moves with transforms. */
 .mtile-glow {
   position: absolute;
@@ -309,4 +320,18 @@
   .mtile-glow {
     display: none;
   }
+}
+
+/* No squad name on the rail tiles: just the mission name and fee. */
+.mtile-squad {
+  display: none;
+}
+
+/* The cut-out card shows whole (head to hem): no oversized parallax layer, fitted instead of cropped. */
+.mtile[data-id="scavenger-hunt"] .mtile-pan {
+  inset: 0;
+}
+.mtile[data-id="scavenger-hunt"] .mtile-media img {
+  object-fit: contain;
+  object-position: 50% 50%;
 }

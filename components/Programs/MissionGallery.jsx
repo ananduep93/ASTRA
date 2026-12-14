@@ -51,6 +51,9 @@ void main() {
   gl_Position = vec4((uCenter + turned * depth) / (uResolution * 0.5), 0.0, 1.0);
 }`;
 
+// Cards whose picture is a transparent cut-out: drawn without the soft box shadow under them.
+const CUTOUT_CARDS = new Set(["scavenger-hunt"]);
+
 const FRAGMENT = `#version 300 es
 precision highp float;
 uniform sampler2D uTexture;
@@ -95,9 +98,11 @@ void main() {
   vec2 uv = vLocal / uSize + 0.5;
   float aspect = uSize.x / uSize.y;
   vec2 crop = aspect > uImageAspect ? vec2(1.0, uImageAspect / aspect) : vec2(aspect / uImageAspect, 1.0);
-  vec3 image = texture(uTexture, (uv - 0.5) * crop + 0.5).rgb;
+  vec4 sampled = texture(uTexture, (uv - 0.5) * crop + 0.5);
+  vec3 image = sampled.rgb;
   vec3 color = mix(uPlaceholder, image, uReady) * (1.0 - uDim);
-  float body = cover * mix(0.35, 1.0, uReady);
+  // A card with transparent pixels (a cut-out picture) lets the page show through there.
+  float body = cover * mix(0.35, sampled.a, uReady);
   outColor = vec4(color * body, body) * uAlpha * edgeFade();
 }`;
 
@@ -435,6 +440,7 @@ export default function MissionGallery({ ids, onPick, onStep, onFail, className 
         gl.uniform1f(u.uPad, blur * 1.6);
         gl.bindTexture(gl.TEXTURE_2D, blank);
         cards.forEach((c) => {
+          if (CUTOUT_CARDS.has(ids[c.k])) return; // a cut-out card has no box, so no shadow of one
           place(c);
           gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_SHORT, 0);
         });

@@ -340,7 +340,7 @@ export default function Menu() {
       const jumped = !!(item?.jump || choice?.squad);
       if (item?.cards) {
         lockScroll(false);
-        if (onHome()) setCards(true); // on /programs, "Programs" is where you already are
+        setCards(true);
       } else {
         if (item && !jumped && overlayUi.open) setCards(false); // leaving the cards for a place in the story
         lockScroll(false);

@@ -13,12 +13,13 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "reac
 import Link from "next/link";
 import { SQUADS, programsBySquad } from "@/data/programs";
 import { ORDERED } from "@/lib/programOrder";
-import { catSlug, catVar } from "@/lib/category";
+import { catSlug } from "@/lib/category";
 import { programsPageCopy as COPY } from "@/data/story";
 import { getLenis } from "@/lib/scrollStore";
 import { CAT_EVENT, routeState } from "@/lib/route";
 import { leaveTo } from "@/lib/pageTransition";
 import MissionIndex from "./MissionIndex";
+import CardsOverlay from "./CardsOverlay";
 
 const CATS = SQUADS.filter((c) => programsBySquad(c).length > 0);
 const slugCat = catSlug; // "Social Work" -> social-work
@@ -63,18 +64,6 @@ export default function ProgramsPage() {
     return () => window.removeEventListener(CAT_EVENT, onCat);
   }, [choose]);
 
-  /** Arrow keys move between the chips (one tab stop for the group, like a toolbar). */
-  const onChipKey = (e) => {
-    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
-    const chips = [...e.currentTarget.querySelectorAll("button")];
-    const k = chips.indexOf(document.activeElement);
-    if (k < 0) return;
-    e.preventDefault();
-    const n = chips.length;
-    const to = e.key === "Home" ? 0 : e.key === "End" ? n - 1 : (k + (e.key === "ArrowRight" ? 1 : -1) + n) % n;
-    chips[to].focus();
-  };
-
   /** Back: to the page this tab came from (the browser's Back, which the site animates), or the
       story's start when /programs was opened directly. A real link home without JavaScript. */
   const onBack = (e) => {
@@ -84,33 +73,11 @@ export default function ProgramsPage() {
     else leaveTo("/", { label: COPY.homeCover });
   };
 
-  const options = [null, ...CATS];
   const bar = (
     <div className="programs-bar">
       <h1 id="mindex-title" className="programs-bar-title" data-arrive>
         {COPY.title(ORDERED.length)}
       </h1>
-      <div className="programs-chips" role="toolbar" aria-label={COPY.filterLabel} onKeyDown={onChipKey} data-arrive>
-        {options.map((c) => {
-          const on = c === cat;
-          return (
-            <button
-              key={c ?? "all"}
-              type="button"
-              className="programs-chip"
-              aria-pressed={on}
-              tabIndex={on ? 0 : -1}
-              style={c ? { "--squad": catVar(c) } : undefined}
-              onClick={() => !on && choose(c)}
-            >
-              <span className="programs-chip-label">{c ?? COPY.all}</span>
-              <span className="programs-chip-n" aria-hidden="true">
-                {(c ? programsBySquad(c) : ORDERED).length}
-              </span>
-            </button>
-          );
-        })}
-      </div>
       <p className="sr-only" aria-live="polite">
         {COPY.count(ids.length)}
       </p>
@@ -130,6 +97,8 @@ export default function ProgramsPage() {
         {/* Re-keyed per filter: the index measures its rows once (lib/motion.js missionIndex). */}
         <MissionIndex key={cat ?? "all"} ids={ids} allHref={null} variant="all" bar={bar} listLabel={COPY.listLabel(cat)} />
       </main>
+      {/* The Programs button opens the rails (the cards grid) here too. */}
+      <CardsOverlay />
     </>
   );
 }

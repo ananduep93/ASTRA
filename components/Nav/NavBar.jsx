@@ -49,7 +49,7 @@ export default function NavBar() {
   const onPrograms = (e) => {
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
-    if (onHome()) setCards(true);
+    setCards(true);
   };
 
   return (
