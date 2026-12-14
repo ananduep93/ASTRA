@@ -93,7 +93,11 @@
   width: 100%;
   height: 100%;
   padding: 0;
-  overflow: hidden;
+  /* No overflow clip here: a rounded clip around the moving picture layers made the browser draw
+     every tile through an off-screen surface (measured 2026-12-14: the rails scroll at ~85 fps with
+     ~10 frames over 50 ms; without it ~100 fps). The picture clips itself (.mtile-media, square) and
+     the two top corners are painted round by .mtile::before. */
+  overflow: visible;
   border: 0;
   border-radius: 14px;
   background: color-mix(in srgb, var(--astra-white) 4%, var(--astra-black));
@@ -109,6 +113,22 @@
 .mtile:focus-visible {
   outline: 2px solid var(--astra-accent);
   outline-offset: 3px;
+}
+/* The tile's rounded top corners, PAINTED (not clipped): two quarter-circle caps in the page colour
+   over the picture's corners. The grid sits on --astra-black (globals.css .programs, .cards-overlay). */
+.mtile::before {
+  --r: 14px;
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 2;
+  height: var(--r);
+  background:
+    radial-gradient(circle at 100% 100%, transparent calc(var(--r) - 0.5px), var(--astra-black) var(--r)) left top / var(--r) var(--r) no-repeat,
+    radial-gradient(circle at 0 100%, transparent calc(var(--r) - 0.5px), var(--astra-black) var(--r)) right top / var(--r) var(--r) no-repeat;
+  pointer-events: none;
 }
 /* The squad-colour rim, shown on hover / focus (opacity only). */
 .mtile::after {
@@ -198,8 +218,9 @@
 .mtile:is([data-id="scavenger-hunt"], [data-id="corporate-walk"]) .mtile-media::after {
   display: none;
 }
-/* The cursor glow: a squad-colour disc the hover code moves with transforms. */
+/* The cursor glow (the hover effect was removed 2026-12-14): never painted now. */
 .mtile-glow {
+  display: none;
   position: absolute;
   top: 0;
   left: 0;
@@ -265,6 +286,7 @@
 }
 /* A small arrow chip in the top-right corner: slides in on hover. */
 .mtile-go {
+  display: none; /* the hover arrow: hover effects were removed 2026-12-14 */
   position: absolute;
   top: 10px;
   right: 10px;

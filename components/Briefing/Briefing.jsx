@@ -6,9 +6,9 @@
  *
  *  1. the head: kicker, title, one line about the fest;
  *  2. the countdown to the event day (Countdown.jsx);
- *  3. the numbers: missions, the day, the confirmed prize pool (data/briefing.js);
+ *  3. the numbers: missions and the confirmed prize pool (data/briefing.js);
  *  4. how to join: four steps and the Register button;
- *  5. the day's run sheet: every mission by start time, its room and its coordinator's number.
+ *  5. the day's run sheet, grouped by start time: each mission, its room and its coordinator's number.
  *
  * Every fact comes from data/programs.js and data/site.js (via data/briefing.js); unknown ones read TBA.
  * Reveals: each block rises in once as it reaches the screen (transform + opacity, lib/motion.js
@@ -22,8 +22,7 @@ import { useGSAP } from "@gsap/react";
 import "./Briefing.css";
 import Countdown from "./Countdown";
 import RegisterPill from "@/components/Nav/RegisterPill";
-import { briefingCopy as COPY, MISSION_COUNT, PRIZE_POOL, PRIZES_PENDING, RUN_SHEET, LOCATION, rupees } from "@/data/briefing";
-import { EVENT_DATE } from "@/data/programs";
+import { briefingCopy as COPY, MISSION_COUNT, PRIZE_POOL, PRIZES_PENDING, RUN_SLOTS, LOCATION, rupees } from "@/data/briefing";
 import { menuCopy } from "@/data/site";
 import { briefing as B, ease, prefersReducedMotion } from "@/lib/motion";
 import { briefingUi } from "@/lib/siteUi";
@@ -103,10 +102,6 @@ export default function Briefing() {
               <dt>{COPY.stats.missions}</dt>
               <dd>{MISSION_COUNT}</dd>
             </div>
-            <div className="briefing-stat bf-item">
-              <dt>{COPY.stats.day}</dt>
-              <dd>{EVENT_DATE}</dd>
-            </div>
             <div className="briefing-stat briefing-stat--prize bf-item">
               <dt>{COPY.stats.prizes}</dt>
               <dd>{rupees(PRIZE_POOL)}</dd>
@@ -142,19 +137,23 @@ export default function Briefing() {
             <h3 className="briefing-h">{COPY.schedule.title}</h3>
             <p className="briefing-note">{COPY.schedule.note}</p>
           </div>
-          <ol className="briefing-rows">
-            {RUN_SHEET.map((r) => (
-              <li key={r.key} className="briefing-row bf-item" data-tba={r.time ? undefined : "true"}>
-                <span className="briefing-time">{r.time ?? COPY.schedule.tba}</span>
-                <span className="briefing-name">{rowName(r)}</span>
-                <span className="briefing-room">{r.room ?? ""}</span>
-                {r.tel ? (
-                  <a className="briefing-call" href={r.tel} aria-label={`${COPY.schedule.call(r.name)}: ${r.contact}`}>
-                    {r.contact}
-                  </a>
-                ) : (
-                  <span className="briefing-call briefing-call--none" aria-hidden="true" />
-                )}
+          <ol className="briefing-slots">
+            {RUN_SLOTS.map((slot) => (
+              <li key={slot.key} className="briefing-slot bf-item" data-tba={slot.time ? undefined : "true"}>
+                <p className="briefing-time">{slot.time ?? COPY.schedule.tba}</p>
+                <ul className="briefing-rows">
+                  {slot.rows.map((r) => (
+                    <li key={r.key} className="briefing-row">
+                      <span className="briefing-name">{rowName(r)}</span>
+                      {r.room && <span className="briefing-room">{r.room}</span>}
+                      {r.tel && (
+                        <a className="briefing-call" href={r.tel} aria-label={`${COPY.schedule.call(r.name)}: ${r.contact}`}>
+                          {r.contact}
+                        </a>
+                      )}
+                    </li>
+                  ))}
+                </ul>
               </li>
             ))}
           </ol>

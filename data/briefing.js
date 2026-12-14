@@ -25,7 +25,6 @@ export const briefingCopy = {
 
   stats: {
     missions: "Missions",
-    day: "Event day",
     prizes: "In confirmed prizes",
     prizesNote: (n) => `${n} ${n === 1 ? "mission's" : "missions'"} prizes still to be announced.`,
   },
@@ -103,5 +102,14 @@ export const RUN_SHEET = (() => {
   timed.sort((a, b) => a.at - b.at || a.name.localeCompare(b.name));
   return [...timed, ...untimed];
 })();
+
+/** The run sheet grouped by start time: [{ key, time, rows }]; the missions without a time last. */
+export const RUN_SLOTS = RUN_SHEET.reduce((slots, r) => {
+  const key = r.time ?? "tba";
+  const last = slots[slots.length - 1];
+  if (last && last.key === key) last.rows.push(r);
+  else slots.push({ key, time: r.time, rows: [r] });
+  return slots;
+}, []);
 
 export const LOCATION = site.location;

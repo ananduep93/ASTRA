@@ -108,7 +108,8 @@
 /* ---- stats */
 .briefing-stats {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-width: 56rem;
   margin: 0;
   border-top: 1px solid color-mix(in srgb, var(--astra-white) 14%, transparent);
 }
@@ -220,46 +221,61 @@
   max-width: 28rem;
   margin: 0;
 }
-.briefing-rows {
+.briefing-slots {
   margin: 1.5rem 0 0;
   padding: 0;
   list-style: none;
   border-top: 1px solid color-mix(in srgb, var(--astra-white) 14%, transparent);
 }
-.briefing-row {
+/* One start time: the time on the left, its missions in a grid on the right. */
+.briefing-slot {
   display: grid;
-  grid-template-columns: 7.5rem minmax(0, 1.4fr) minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 0.25rem 1.25rem;
-  min-height: 3.5rem;
-  padding: 0.6rem 0;
+  grid-template-columns: 7.5rem minmax(0, 1fr);
+  gap: 0.75rem 1.25rem;
+  padding: 1.1rem 0;
   border-bottom: 1px solid color-mix(in srgb, var(--astra-white) 9%, transparent);
 }
 .briefing-time {
+  margin: 0;
+  padding-top: 0.2rem;
   color: var(--astra-accent);
   font: 700 0.9375rem var(--astra-font-body);
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.04em;
 }
-.briefing-row[data-tba] .briefing-time {
+.briefing-slot[data-tba] .briefing-time {
   color: color-mix(in srgb, var(--astra-white) 45%, transparent);
+}
+.briefing-rows {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: 0.9rem 1.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.briefing-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
 }
 .briefing-name {
   font-family: var(--astra-font-display);
-  font-size: clamp(1.25rem, 2.4vw, 1.75rem);
+  font-size: clamp(1.2rem, 2.2vw, 1.6rem);
   line-height: 1.05;
   text-transform: uppercase;
 }
 .briefing-room {
   color: color-mix(in srgb, var(--astra-white) 60%, transparent);
-  font: 400 0.9375rem var(--astra-font-body);
+  font: 400 0.875rem var(--astra-font-body);
 }
 .briefing-call {
   display: inline-flex;
   align-items: center;
-  min-height: 44px;
+  align-self: flex-start;
+  min-height: 32px;
   color: var(--astra-white);
-  font: 600 0.9375rem var(--astra-font-body);
+  font: 600 0.875rem var(--astra-font-body);
   font-variant-numeric: tabular-nums;
   text-decoration: none;
   white-space: nowrap;
@@ -271,9 +287,6 @@
   border-radius: 50%;
   background: var(--astra-accent);
   content: "";
-}
-.briefing-call--none::before {
-  display: none;
 }
 .briefing-where {
   display: flex;
@@ -311,19 +324,12 @@
   .briefing-steps {
     grid-template-columns: 1fr;
   }
-  .briefing-row {
-    grid-template-columns: 5.5rem minmax(0, 1fr);
-    padding: 0.85rem 0;
+  .briefing-slot {
+    grid-template-columns: 1fr;
+    gap: 0.6rem;
   }
-  .briefing-room,
-  .briefing-call {
-    grid-column: 2;
-  }
-  .briefing-call {
-    min-height: 32px;
-  }
-  .briefing-call--none {
-    display: none;
+  .briefing-rows {
+    grid-template-columns: 1fr;
   }
   .countdown-tile {
     border-radius: 10px;

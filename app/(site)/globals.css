@@ -2175,6 +2175,12 @@ button.squad-row:focus-visible .squad-name {
   padding: var(--hud-clear) calc(var(--astra-space-gutter) + 18px) 0 var(--astra-space-gutter);
   overflow: hidden;
 }
+/* The home deck stays on its own GPU layer the whole time. It is scaled and clipped as "Last year at
+   ASTRA" rises over it (components/Memories/Memories.jsx useHandover); promoting it only then forced a
+   full re-raster of the deck at that moment (measured 2026-12-14: 370-560 ms GPU stalls; now ~25-40 ms). */
+:root[data-world="live"] .mindex:not(.mindex--all) .mindex-deck {
+  will-change: transform;
+}
 :root[data-world="live"] .mindex-stage {
   position: relative;
   container-type: size;

@@ -83,9 +83,9 @@ const loadImage = (url) => {
   const promise = new Promise((resolve) => {
     const image = new Image();
     image.decoding = "async";
-    image.onload = () => resolve(image);
-    image.onerror = () => resolve(null);
     image.src = url;
+    // Decoded before use (off the main thread): drawing an undecoded image decodes it inside the frame.
+    image.decode().then(() => resolve(image), () => resolve(null));
   });
   imageCache.set(url, promise);
   return promise;

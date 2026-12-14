@@ -78,9 +78,15 @@ export default function DecayPoster({ className = "" }) {
         img = new Image();
         img.decoding = "async";
         img.src = url;
-        img.onload = () => {
-          if (alive && st.url === url && st.shown !== url) show(url);
-        };
+        // decode() runs off the main thread; an <img> that is only "loaded" was decoded inside the
+        // texImage2D call below (a frame stall).
+        img
+          .decode()
+          .then(() => {
+            img.dataset.ready = "1";
+            if (alive && st.url === url && st.shown !== url) show(url);
+          })
+          .catch(() => {});
         images.set(url, img);
       }
       return img;
@@ -154,7 +160,7 @@ export default function DecayPoster({ className = "" }) {
         return;
       }
       const img = imageOf(url);
-      if (img.complete && img.naturalWidth) show(url);
+      if (img.dataset.ready) show(url); // decoded already (else show() runs when decode() resolves)
     };
 
     const resize = () => {

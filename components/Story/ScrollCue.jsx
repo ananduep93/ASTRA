@@ -14,6 +14,7 @@ import { scrollCueCopy } from "@/data/site";
 import { scrollCue as C, ease } from "@/lib/motion";
 import { introStatus } from "@/lib/intro";
 import { overlayUi } from "@/lib/missionIndex";
+import { onHome } from "@/lib/route";
 import Countdown from "@/components/Briefing/Countdown";
 
 /** The hero is on screen at rest (lib/heroExit.js writes html[data-hero]; without it: the page top). */
@@ -48,6 +49,9 @@ export default function ScrollCue() {
         covered = overlayUi.open;
         el.style.visibility = covered ? "hidden" : "";
       }
+      // Off the home page there is no hero: hide without reading the scroll (window.scrollY forced a
+      // layout inside every frame of the page transition to /programs, measured 2026-12-14).
+      if (!onHome()) return show(false);
       show(introOver() && heroAtRest());
     }
     gsap.ticker.add(tick);
