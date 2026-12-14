@@ -41,7 +41,7 @@ import { storyStatus } from "@/lib/storyStatus";
 import { detailState, detailUi } from "@/lib/detail";
 import { indexState, overlayUi } from "@/lib/missionIndex";
 import { perfStats } from "@/lib/perf";
-import { menuUi, footerUi, memoriesUi } from "@/lib/siteUi";
+import { menuUi, footerUi, memoriesUi, briefingUi } from "@/lib/siteUi";
 import { routeState } from "@/lib/route";
 import HeroParticles from "./HeroParticles";
 import IntroLayer from "./IntroLayer";
@@ -69,6 +69,7 @@ function TickerDriver() {
       if (menuUi.paused) return; // the menu is open: the page (and its last frame) is tilted away
       if (footerUi.top <= 0) return; // the opaque footer covers the whole screen: nothing of the scene shows
       if (memoriesUi.covering) return; // so does the opaque memories section, while it fills the screen
+      if (briefingUi.covering) return; // and the opaque mission briefing after it
       if (routeState.page === "register") return; // the registration page covers the whole screen
       // The cards view covers the whole screen (opaque): no frames behind it, so its own scroll stays
       // smooth. A detail opened from a card prints in the scene, so it keeps running then.

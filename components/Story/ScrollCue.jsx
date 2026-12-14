@@ -14,6 +14,7 @@ import { scrollCueCopy } from "@/data/site";
 import { scrollCue as C, ease } from "@/lib/motion";
 import { introStatus } from "@/lib/intro";
 import { overlayUi } from "@/lib/missionIndex";
+import Countdown from "@/components/Briefing/Countdown";
 
 /** The hero is on screen at rest (lib/heroExit.js writes html[data-hero]; without it: the page top). */
 const heroAtRest = () => {
@@ -58,6 +59,8 @@ export default function ScrollCue() {
 
   return (
     <div ref={root} className="scroll-cue" aria-hidden="true" hidden style={{ "--cue-travel": `${C.travel}s` }}>
+      {/* The days left to the event day (data/site.js eventStart), above the cue. */}
+      <Countdown variant="line" />
       <span className="scroll-cue-label">{scrollCueCopy.label}</span>
       <span className="scroll-cue-line">
         <i />
