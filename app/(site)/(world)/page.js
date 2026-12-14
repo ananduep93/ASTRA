@@ -12,6 +12,7 @@ import Hud from "@/components/HUD/Hud";
 import ScrollReadout from "@/components/Debug/ScrollReadout";
 import Footer from "@/components/Footer/Footer";
 import Memories from "@/components/Memories/Memories";
+import Briefing from "@/components/Briefing/Briefing";
 import HeroExit from "@/components/Story/HeroExit";
 
 export const metadata = { alternates: { canonical: "/" } };
@@ -29,6 +30,8 @@ export default function Home() {
         <MissionIndex />
         {/* "Last year at ASTRA": dark, right after the missions (the finale screen was removed 2026-12-08). */}
         <Memories />
+        {/* The mission briefing: countdown, the numbers, how to join and the day's run sheet. */}
+        <Briefing />
         {/* Then the off-white footer rises over it (the wipe). */}
         <Footer />
         <Hud />

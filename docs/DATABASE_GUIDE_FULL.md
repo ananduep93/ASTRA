@@ -29,7 +29,7 @@ from the code (or "TBA").
 | `capacity` | Max paid registrations. Empty = unlimited. |
 | `registration_open` | This program accepts registrations. A database rule blocks opening until fee, team and fee-confirmed are set. |
 | `rules` | Rules text shown on the mission card. |
-| `event_date` | Date text shown on the site. Empty for all programs now (the code sets January 12). |
+| `event_date` | Date text shown on the site. Empty for all programs now (the code sets February 5). |
 | `venue` | Venue text. Empty for all programs now (the code sets the college). |
 | `prize_first`, `prize_second` | Prize amounts in rupees (display only). The site currently reads prizes from the code, not from here. |
 | `coordinator_name`, `coordinator_phone` | Contact shown on the mission card. The phone is only shown once confirmed for publishing. |

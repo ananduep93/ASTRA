@@ -398,6 +398,10 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs", va
       const metaBits = rows.map((r) => [r.querySelector(".index-num"), r.querySelector(".index-tag")]);
       const look = { past: T.past, next: T.next, later: T.later, active: { y: 0, scale: 1, opacity: 1 } };
       const rowState = rows.map(() => null);
+      // Rows whose letters have been animated (the only ones that need clearing later). A row seen
+      // for the first time has its letters at rest already: no tween for them (on /programs that was
+      // ~300 letter tweens started in the page transition, measured 2026-12-14).
+      const touched = new Set();
       let styled = false;
       const stateFor = (k, act) => (k === act ? "active" : k < act ? "past" : k === act + 1 ? "next" : "later");
       /** Extra spacing as x offsets (transform only): grows along each line of the name. */
@@ -425,6 +429,7 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs", va
           const dur = instant ? 0 : T.move;
           gsap.to(rows[k], { ...look[st], duration: dur, ease: ease.out, overwrite: "auto" });
           const chars = charsOf(k);
+          if (st === "active" && chars.length) touched.add(k);
           if (st === "active") {
             gsap.fromTo(metaBits[k], { opacity: 0, x: T.meta.x }, { opacity: 1, x: 0, duration: instant ? 0 : T.meta.duration, ease: ease.out, overwrite: true });
             if (chars.length) {
@@ -441,7 +446,10 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs", va
                   overwrite: true,
                 });
             }
-          } else if (was === "active" || was === null) {
+          } else if (was === null) {
+            // First sight: the counter starts hidden; the letters are at rest already.
+            gsap.set(metaBits[k], { opacity: 0, x: 0, overwrite: true });
+          } else if (was === "active") {
             gsap.to(metaBits[k], { opacity: 0, x: 0, duration: dur * 0.6, ease: ease.out, overwrite: true });
             if (chars.length) gsap.to(chars, { opacity: 1, yPercent: 0, x: 0, duration: dur, ease: ease.out, overwrite: true });
           }
@@ -451,7 +459,8 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs", va
         if (!styled) return;
         styled = false;
         rowState.fill(null);
-        const all = [...rows, ...metaBits.flat(), ...charSplits.flatMap((x) => x.chars)];
+        const all = [...rows, ...metaBits.flat(), ...[...touched].flatMap((k) => charsOf(k))];
+        touched.clear();
         gsap.killTweensOf(all);
         gsap.set(all, { clearProps: "transform,opacity" });
       };

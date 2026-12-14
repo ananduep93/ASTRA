@@ -18,8 +18,7 @@ import { useEffect, useRef } from "react";
 import { missionIndex as MI, prefersReducedMotion } from "@/lib/motion";
 import { indexState } from "@/lib/missionIndex";
 import { exitState } from "@/lib/heroExit";
-import { cardImageUrl } from "@/lib/cardImage";
-import { loadGpuImage } from "@/lib/gpuImage";
+import { cardGpuImage } from "@/lib/cardImage";
 import { colors } from "@/lib/theme";
 
 const G = MI.gallery;
@@ -251,32 +250,51 @@ export default function MissionGallery({ ids, onPick, onStep, onFail, className 
     // Each mission's card texture (its poster or its drawn card), loaded as it becomes ready.
     let alive = true;
     const tex = ids.map(() => ({ texture: null, aspect: 0.75, ready: 0, loaded: false }));
+    // Uploads (texImage2D + mipmaps) run one per frame: several landing in the same frame was a hitch.
+    const uploads = [];
+    let pumping = false;
+    const pump = () => {
+      const job = uploads.shift();
+      if (job && alive) job();
+      if (uploads.length && alive) requestAnimationFrame(pump);
+      else pumping = false;
+    };
+    const queueUpload = (job) => {
+      uploads.push(job);
+      if (!pumping) {
+        pumping = true;
+        requestAnimationFrame(pump);
+      }
+    };
     ids.forEach((id, k) => {
-      cardImageUrl(id)
-        // Decoded in the background (lib/gpuImage.js): the upload below is only a copy, no frame stalls.
-        .then((url) => (alive && url ? loadGpuImage(url, { crossOrigin: null }) : null))
+      // Posters decode in the background, drawn cards come straight from their canvas (lib/cardImage.js):
+      // the upload is only a copy, no frame stalls.
+      cardGpuImage(id)
         .then((img) => {
           if (!alive || !img) return img?.close();
-          const t = gl.createTexture();
-          gl.bindTexture(gl.TEXTURE_2D, t);
-          if (!img.flipped) gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
-          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img.source);
-          gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-          img.close();
-          gl.generateMipmap(gl.TEXTURE_2D);
-          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-          tex[k].texture = t;
-          tex[k].aspect = img.width / Math.max(1, img.height);
-          tex[k].loaded = true;
-          dirty = true;
+          queueUpload(() => upload(k, img));
         })
         .catch(() => {
           /* the card stays a placeholder */
         });
     });
+    function upload(k, img) {
+      const t = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      if (!img.flipped) gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img.source);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      img.close();
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      tex[k].texture = t;
+      tex[k].aspect = img.width / Math.max(1, img.height);
+      tex[k].loaded = true;
+      dirty = true;
+    }
 
     const view = { w: 1, h: 1, ratio: 1 };
     const st = { scroll: 0, velocity: 0, waveTime: 0, intro: reduce ? 1 : 0, introOn: false, spacing: 1, time: 0 };

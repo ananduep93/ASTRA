@@ -35,9 +35,13 @@ export const site = {
     srSoon: "Register, opens soon (not available yet)", // screen readers, disabled state
   },
 
+  // The countdown's target (components/Briefing/Countdown.jsx): the START of the event day in
+  // India time. The day (February 5) is confirmed; the opening time is not, so it counts to midnight.
+  eventStart: "2027-02-05T00:00:00+05:30",
+
   // Shown as "TBA" while empty. Fill in only once confirmed.
   facts: [
-    { label: "Date", value: "January 12" },
+    { label: "Date", value: "February 5" },
     { label: "Venue", value: "Don Bosco College, Mampetta" },
     // No Fee row (removed 2026-12-12): each mission card shows its own fee.
   ],

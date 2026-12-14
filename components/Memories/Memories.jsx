@@ -33,6 +33,22 @@ const IDLE_EVENT = "astra:reel-idle";
 const FOCUS_EVENT = "astra:reel-focus";
 let soundOwner = null;
 
+/**
+ * Reels that start on their own (on screen) start ONE AT A TIME, MEM.reelStagger apart: each start
+ * spins up a video decoder (and, on desktop, the decay effect's first upload), and three in the same
+ * frame froze the page for ~500 ms (measured 2026-12-14). A click (sound) never waits.
+ */
+let nextStart = 0;
+function startSoon(v, ok) {
+  const now = performance.now();
+  const at = Math.max(now, nextStart);
+  nextStart = at + MEM.reelStagger * 1000;
+  const id = window.setTimeout(() => {
+    if (ok()) v.play().catch(() => {});
+  }, at - now);
+  return () => window.clearTimeout(id);
+}
+
 function takeSound(v) {
   soundOwner = v;
   window.dispatchEvent(new CustomEvent(SOUND_EVENT, { detail: v }));
@@ -77,6 +93,7 @@ function Reel({ reel, decay, mode }) {
       return undefined;
     }
     let inView = false;
+    let cancelStart = () => {};
     // Play / pause written straight to the DOM: a React re-render per reel stalled the scroll when
     // several reels started at once (the memories entry).
     const btn = root.current?.querySelector(".reel-play");
@@ -101,11 +118,13 @@ function Reel({ reel, decay, mode }) {
           if (soundOwner === v) soundOwner = null;
           v.muted = true;
         } else if (mode === "hover" && (!soundOwner || soundOwner === v)) {
-          v.play().catch(() => {});
+          cancelStart();
+          cancelStart = startSoon(v, () => inView && (!soundOwner || soundOwner === v));
         } else if (mode === "tap" && v.paused) {
           // Swiped into view: play muted (phones allow muted autoplay), the others pause.
           window.dispatchEvent(new CustomEvent(FOCUS_EVENT, { detail: v }));
-          v.play().catch(() => {});
+          cancelStart();
+          cancelStart = startSoon(v, () => inView);
         }
       },
       { threshold: [0, MEM.reelPlayAt] }
@@ -129,6 +148,7 @@ function Reel({ reel, decay, mode }) {
     window.addEventListener(IDLE_EVENT, onIdle);
     window.addEventListener(FOCUS_EVENT, onFocus);
     return () => {
+      cancelStart();
       window.removeEventListener(FOCUS_EVENT, onFocus);
       io.disconnect();
       v.removeEventListener("play", sync);
@@ -235,7 +255,18 @@ function useHandover(ref) {
     const ctx = gsap.context(() => {
       const tl = gsap.timeline({
         defaults: { ease: "none" },
-        scrollTrigger: { trigger: el, start: "top bottom", end: "top top", scrub: true },
+        scrollTrigger: {
+          trigger: el,
+          start: "top bottom",
+          end: "top top",
+          scrub: true,
+          // This section gets its own GPU layer only while the handover runs (its clip-path changes
+          // every frame); dropped after, to save memory. The deck is a layer all the time (globals.css
+          // .mindex-deck): promoting it here, mid-scroll, re-rasterised it in one go (a 300+ ms stall).
+          onToggle: (self) => {
+            el.style.willChange = self.isActive ? "transform" : "";
+          },
+        },
       });
       if (reduced) {
         // Simple fades only.
@@ -280,6 +311,7 @@ function useHandover(ref) {
     }, el);
     return () => {
       ctx.revert();
+      el.style.willChange = "";
       if (deck) gsap.set(deck, { clearProps: "transform,opacity,clipPath,transformOrigin" });
     };
   }, [ref]);

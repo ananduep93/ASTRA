@@ -1263,6 +1263,24 @@ button.squad-row:focus-visible .squad-name {
   pointer-events: none;
   transform: translateX(-50%);
 }
+/* The countdown line above the cue (components/Briefing/Countdown.jsx, variant "line"). */
+.countdown-line {
+  margin-bottom: 6px;
+  color: var(--astra-white);
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.countdown-line::before {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 0.6em;
+  border-radius: 50%;
+  background: var(--astra-accent);
+  vertical-align: 0.1em;
+  content: "";
+}
 .scroll-cue[hidden] {
   display: none;
 }
@@ -2156,6 +2174,12 @@ button.squad-row:focus-visible .squad-name {
   flex-direction: column;
   padding: var(--hud-clear) calc(var(--astra-space-gutter) + 18px) 0 var(--astra-space-gutter);
   overflow: hidden;
+}
+/* The home deck stays on its own GPU layer the whole time. It is scaled and clipped as "Last year at
+   ASTRA" rises over it (components/Memories/Memories.jsx useHandover); promoting it only then forced a
+   full re-raster of the deck at that moment (measured 2026-12-14: 370-560 ms GPU stalls; now ~25-40 ms). */
+:root[data-world="live"] .mindex:not(.mindex--all) .mindex-deck {
+  will-change: transform;
 }
 :root[data-world="live"] .mindex-stage {
   position: relative;

@@ -1,0 +1,337 @@
+/* MISSION BRIEFING (components/Briefing): dark, between "Last year at ASTRA" and the footer.
+   Colours, fonts and eases from the theme vars (lib/theme.js). The accent marks; never body text. */
+.briefing {
+  position: relative;
+  z-index: 3; /* over the canvas, like the memories section; the footer (later) rises over it */
+  overflow: hidden;
+  color: var(--astra-white);
+  background: var(--astra-pitch);
+}
+/* A thin accent line on the top edge, like the memories card. */
+.briefing::before {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--astra-accent) 70%, transparent), transparent);
+  content: "";
+}
+.briefing-inner {
+  display: grid;
+  max-width: 90rem;
+  gap: clamp(3rem, 8vw, 6rem);
+  margin: 0 auto;
+  padding: clamp(4.5rem, 12vw, 9rem) clamp(1rem, 4vw, 3rem) clamp(5rem, 12vw, 9rem);
+}
+
+/* ---- head */
+.briefing-kicker {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0;
+  font: 600 0.875rem var(--astra-font-body);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.briefing-kicker::before {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--astra-accent);
+  content: "";
+}
+.briefing-title {
+  margin: 0.5rem 0 0;
+  font-family: var(--astra-font-display);
+  font-size: clamp(2.75rem, 10vw, 8rem);
+  line-height: var(--astra-lh-display);
+  text-transform: uppercase;
+}
+.briefing-title-line {
+  display: block;
+}
+.briefing-title-line + .briefing-title-line {
+  color: transparent;
+  -webkit-text-stroke: 1px color-mix(in srgb, var(--astra-white) 70%, transparent);
+}
+.briefing-intro {
+  max-width: 38rem;
+  margin: 1.25rem 0 0;
+  color: color-mix(in srgb, var(--astra-white) 72%, transparent);
+  font: 400 clamp(1rem, 2.2vw, 1.25rem) / 1.55 var(--astra-font-body);
+}
+
+/* ---- countdown (also used small in the hero: .countdown-line, in globals.css) */
+.countdown-label {
+  margin: 0 0 1rem;
+  color: var(--astra-accent);
+  font: 600 0.8125rem var(--astra-font-body);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+.countdown-tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(0.5rem, 2vw, 1.25rem);
+  max-width: 56rem;
+}
+.countdown-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: clamp(0.85rem, 3vw, 1.75rem) clamp(0.6rem, 2.5vw, 1.5rem);
+  border: 1px solid color-mix(in srgb, var(--astra-white) 12%, transparent);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--astra-accent) 5%, var(--astra-pitch));
+}
+.countdown-num {
+  font-family: var(--astra-font-display);
+  font-size: clamp(2.25rem, 9vw, 6rem);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.countdown-unit {
+  color: color-mix(in srgb, var(--astra-white) 60%, transparent);
+  font: 600 clamp(0.6875rem, 1.6vw, 0.875rem) var(--astra-font-body);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.countdown-done {
+  margin: 0;
+  font-family: var(--astra-font-display);
+  font-size: clamp(2rem, 6vw, 4rem);
+  text-transform: uppercase;
+}
+
+/* ---- stats */
+.briefing-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-width: 56rem;
+  margin: 0;
+  border-top: 1px solid color-mix(in srgb, var(--astra-white) 14%, transparent);
+}
+.briefing-stat {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  gap: 0.4rem;
+  padding: 1.5rem 1rem 0 0;
+}
+.briefing-stat + .briefing-stat {
+  padding-left: clamp(0.75rem, 3vw, 2rem);
+  border-left: 1px solid color-mix(in srgb, var(--astra-white) 14%, transparent);
+}
+.briefing-stat dt {
+  color: color-mix(in srgb, var(--astra-white) 60%, transparent);
+  font: 600 0.8125rem var(--astra-font-body);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.briefing-stat dd {
+  margin: 0;
+  font-family: var(--astra-font-display);
+  font-size: clamp(2rem, 7vw, 5rem);
+  line-height: 1;
+  text-transform: uppercase;
+}
+.briefing-stat--prize dd {
+  color: var(--astra-accent); /* a large display figure (not body text): 10.96:1 on black */
+}
+.briefing-note {
+  margin: 1rem 0 0;
+  color: color-mix(in srgb, var(--astra-white) 55%, transparent);
+  font: 400 0.9375rem / 1.5 var(--astra-font-body);
+}
+
+/* ---- how to join */
+.briefing-h {
+  margin: 0;
+  font-family: var(--astra-font-display);
+  font-size: clamp(1.75rem, 5vw, 3.25rem);
+  line-height: var(--astra-lh-display);
+  text-transform: uppercase;
+}
+.briefing-steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(0.75rem, 2vw, 1.25rem);
+  margin: 1.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.briefing-step {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 1.25rem;
+  border: 1px solid color-mix(in srgb, var(--astra-white) 12%, transparent);
+  border-radius: 14px;
+}
+.briefing-step-k {
+  color: var(--astra-accent);
+  font-family: var(--astra-font-display);
+  font-size: 2rem;
+  line-height: 1;
+}
+.briefing-step-head {
+  font: 700 1.0625rem var(--astra-font-body);
+}
+.briefing-step-body {
+  color: color-mix(in srgb, var(--astra-white) 65%, transparent);
+  font: 400 0.9375rem / 1.5 var(--astra-font-body);
+}
+.briefing-cta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 1.5rem;
+  margin-top: 1.75rem;
+}
+.briefing-status,
+.briefing-where a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--astra-white);
+  font: 600 0.9375rem var(--astra-font-body);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--astra-accent) 60%, transparent);
+  text-underline-offset: 0.25em;
+  min-height: 44px; /* a comfortable tap target */
+}
+.briefing-status:focus-visible,
+.briefing-where a:focus-visible,
+.briefing-call:focus-visible {
+  outline: 2px solid var(--astra-accent);
+  outline-offset: 3px;
+}
+
+/* ---- run sheet */
+.briefing-schedule-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem 2rem;
+}
+.briefing-schedule-head .briefing-note {
+  max-width: 28rem;
+  margin: 0;
+}
+.briefing-slots {
+  margin: 1.5rem 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid color-mix(in srgb, var(--astra-white) 14%, transparent);
+}
+/* One start time: the time on the left, its missions in a grid on the right. */
+.briefing-slot {
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 1fr);
+  gap: 0.75rem 1.25rem;
+  padding: 1.1rem 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--astra-white) 9%, transparent);
+}
+.briefing-time {
+  margin: 0;
+  padding-top: 0.2rem;
+  color: var(--astra-accent);
+  font: 700 0.9375rem var(--astra-font-body);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+}
+.briefing-slot[data-tba] .briefing-time {
+  color: color-mix(in srgb, var(--astra-white) 45%, transparent);
+}
+.briefing-rows {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: 0.9rem 1.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.briefing-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+.briefing-name {
+  font-family: var(--astra-font-display);
+  font-size: clamp(1.2rem, 2.2vw, 1.6rem);
+  line-height: 1.05;
+  text-transform: uppercase;
+}
+.briefing-room {
+  color: color-mix(in srgb, var(--astra-white) 60%, transparent);
+  font: 400 0.875rem var(--astra-font-body);
+}
+.briefing-call {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  min-height: 32px;
+  color: var(--astra-white);
+  font: 600 0.875rem var(--astra-font-body);
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.briefing-call::before {
+  width: 0.4rem;
+  height: 0.4rem;
+  margin-right: 0.5rem;
+  border-radius: 50%;
+  background: var(--astra-accent);
+  content: "";
+}
+.briefing-where {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1rem;
+  margin: 1.5rem 0 0;
+  font: 400 1rem var(--astra-font-body);
+}
+.briefing-where-k {
+  color: color-mix(in srgb, var(--astra-white) 55%, transparent);
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  font-size: 0.8125rem;
+}
+
+/* ---- tablet */
+@media (max-width: 1023px) {
+  .briefing-steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+/* ---- phones */
+@media (max-width: 639px) {
+  .briefing-stats {
+    grid-template-columns: 1fr;
+  }
+  .briefing-stat,
+  .briefing-stat + .briefing-stat {
+    padding: 1.1rem 0;
+    border-left: 0;
+    border-bottom: 1px solid color-mix(in srgb, var(--astra-white) 14%, transparent);
+  }
+  .briefing-steps {
+    grid-template-columns: 1fr;
+  }
+  .briefing-slot {
+    grid-template-columns: 1fr;
+    gap: 0.6rem;
+  }
+  .briefing-rows {
+    grid-template-columns: 1fr;
+  }
+  .countdown-tile {
+    border-radius: 10px;
+  }
+}
