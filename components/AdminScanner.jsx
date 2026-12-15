@@ -25,14 +25,42 @@ export default function AdminScanner() {
   };
   useEffect(() => stop, []);
 
-  async function start() {
-    if (typeof window === "undefined" || !("BarcodeDetector" in window) || !navigator.mediaDevices?.getUserMedia) {
-      return setState("unsupported");
+  // Returns a function that reads the QR codes in the current video frame.
+  // Uses the browser's BarcodeDetector when it has one (Chrome on Android); otherwise decodes
+  // frames in JavaScript with jsQR, which also works on Windows and desktop browsers.
+  async function makeReader(v) {
+    if (typeof window !== "undefined" && "BarcodeDetector" in window) {
+      try {
+        const formats = await window.BarcodeDetector.getSupportedFormats();
+        if (formats.includes("qr_code")) {
+          const detector = new window.BarcodeDetector({ formats: ["qr_code"] });
+          return async () => (await detector.detect(v)).map((c) => String(c.rawValue));
+        }
+      } catch {
+        /* fall through to jsQR */
+      }
     }
-    try {
-      const formats = await window.BarcodeDetector.getSupportedFormats();
-      if (!formats.includes("qr_code")) return setState("unsupported");
-    } catch {
+    const { default: jsQR } = await import("jsqr");
+    const canvas = document.createElement("canvas");
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    return async () => {
+      if (!v.videoWidth) return [];
+      const scale = Math.min(1, 640 / v.videoWidth); // smaller frames decode faster
+      const w = Math.round(v.videoWidth * scale);
+      const h = Math.round(v.videoHeight * scale);
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+      }
+      ctx.drawImage(v, 0, 0, w, h);
+      const img = ctx.getImageData(0, 0, w, h);
+      const code = jsQR(img.data, w, h, { inversionAttempts: "dontInvert" });
+      return code ? [code.data] : [];
+    };
+  }
+
+  async function start() {
+    if (typeof window === "undefined" || !navigator.mediaDevices?.getUserMedia) {
       return setState("unsupported");
     }
     setState("starting");
@@ -44,13 +72,19 @@ export default function AdminScanner() {
     const v = video.current;
     v.srcObject = stream.current;
     await v.play().catch(() => {});
+    let readCodes;
+    try {
+      readCodes = await makeReader(v);
+    } catch {
+      stop();
+      return setState("error");
+    }
     setState("on");
-    const detector = new window.BarcodeDetector({ formats: ["qr_code"] });
     const read = async () => {
       if (!stream.current) return;
       try {
-        const codes = v.readyState >= 2 ? await detector.detect(v) : [];
-        const hit = codes.map((c) => String(c.rawValue).match(REF)?.[0]).find(Boolean);
+        const codes = v.readyState >= 2 ? await readCodes() : [];
+        const hit = codes.map((c) => String(c).match(REF)?.[0]).find(Boolean);
         if (hit) {
           stop();
           setState("found");
@@ -83,7 +117,7 @@ export default function AdminScanner() {
       </div>
       <p className="adm-sub" role="status">
         {state === "on" && "Point the camera at the student's QR."}
-        {state === "unsupported" && "This browser can't scan inside the page. Use Chrome on Android, or open your phone's camera app, point it at the QR and tap the link. You can also type the reference below."}
+        {state === "unsupported" && "This browser can't open the camera here. Open your phone's camera app, point it at the QR and tap the link, or type the reference below."}
         {state === "denied" && "Camera permission was refused. Allow the camera for this site in the browser settings, or type the reference below."}
         {state === "error" && "The camera could not start. Type the reference below."}
       </p>
