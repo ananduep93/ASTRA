@@ -60,19 +60,19 @@ async function Audit({ searchParams }) {
         <Empty>No entries match.</Empty>
       ) : (
         <div className="adm-scroll">
-          <table className="adm-table">
+          <table className="adm-table adm-table--cards">
             <thead><tr><th>When</th><th>Who</th><th>Action</th><th>Entity</th><th>Changes</th><th>IP</th></tr></thead>
             <tbody>
               {rows.map((r) => (
                 <tr key={r.id}>
-                  <td>{fmtDate(r.created_at)}</td>
-                  <td>{r.actor_email ?? (r.actor ? r.actor.slice(0, 8) : "participant / system")}</td>
-                  <td className="adm-mono">{r.action}</td>
-                  <td className="adm-mono">{r.entity}{r.entity_id ? ` ${String(r.entity_id).slice(0, 8)}` : ""}</td>
-                  <td className="adm-mono" style={{ maxWidth: "28rem", overflowWrap: "anywhere" }}>
+                  <td className="adm-c-key">{fmtDate(r.created_at)}</td>
+                  <td data-label="Who">{r.actor_email ?? (r.actor ? r.actor.slice(0, 8) : "participant / system")}</td>
+                  <td className="adm-mono" data-label="Action">{r.action}</td>
+                  <td className="adm-mono" data-label="Entity">{r.entity}{r.entity_id ? ` ${String(r.entity_id).slice(0, 8)}` : ""}</td>
+                  <td className="adm-mono" data-label="Changes" style={{ maxWidth: "28rem", overflowWrap: "anywhere" }}>
                     {diff(r.before, r.after).slice(0, 8).map(([k, v]) => <div key={k}>{k}: {typeof v === "string" ? v : JSON.stringify(v)}</div>)}
                   </td>
-                  <td className="adm-mono">{r.ip}</td>
+                  <td className="adm-mono" data-label="IP">{r.ip}</td>
                 </tr>
               ))}
             </tbody>

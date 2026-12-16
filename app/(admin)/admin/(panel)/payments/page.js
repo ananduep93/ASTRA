@@ -80,30 +80,30 @@ async function Queue({ searchParams }) {
       ) : (
         <div className="adm-split">
           <div className="adm-scroll">
-            <table className="adm-table">
+            <table className="adm-table adm-table--cards">
               <thead>
                 <tr><th>Reference</th><th>Program</th><th>Amount</th><th>UTR</th><th>Participant</th><th>Waiting</th></tr>
               </thead>
               <tbody>
                 {rows.map((p) => (
                   <tr key={p.id} aria-current={p.id === id ? "true" : undefined}>
-                    <td>
+                    <td className="adm-c-key">
                       <Link href={`/admin/payments?id=${p.id}`} data-queue-item className="adm-mono">{p.reference}</Link><TestBadge on={p.is_test} />
                     </td>
-                    <td>{p.program_name}</td>
-                    <td>{fmtMoney(p.amount_paise)}</td>
-                    <td className="adm-mono">
+                    <td data-label="Program">{p.program_name}</td>
+                    <td data-label="Amount">{fmtMoney(p.amount_paise)}</td>
+                    <td className="adm-mono" data-label="UTR">
                       {p.utr} {flags(p).map((f) => <span key={f} className="adm-flag">{f}</span>)}
                     </td>
-                    <td>{p.student_name}</td>
-                    <td>{waited(p.paid_at)}</td>
+                    <td data-label="Participant">{p.student_name}</td>
+                    <td data-label="Waiting">{waited(p.paid_at)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
           {sel ? (
-            <section className="adm-card" aria-labelledby="pay-h">
+            <section className="adm-card adm-detail" aria-labelledby="pay-h">
               <h2 id="pay-h" className="adm-h2" style={{ marginTop: 0 }}>{sel.reference}<TestBadge on={sel.is_test} /></h2>
               {flags(sel).length > 0 && <p style={{ margin: "0.5rem 0" }}>{flags(sel).map((f) => <span key={f} className="adm-flag">{f}</span>)}</p>}
               <dl className="adm-dl" style={{ marginTop: "0.5rem" }}>
@@ -161,7 +161,7 @@ async function Queue({ searchParams }) {
               )}
             </section>
           ) : (
-            <section className="adm-card"><p className="adm-sub">Select a payment to review it.</p></section>
+            <section className="adm-card adm-detail-empty"><p className="adm-sub">Select a payment to review it.</p></section>
           )}
         </div>
       )}

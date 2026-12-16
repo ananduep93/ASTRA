@@ -65,7 +65,7 @@ async function Programs({ searchParams }) {
           </table>
         </div>
         {p ? (
-          <section className="adm-card" aria-labelledby="prog-h">
+          <section className="adm-card adm-detail" aria-labelledby="prog-h">
             <h2 id="prog-h" className="adm-h2" style={{ marginTop: 0 }}>{p.name}</h2>
             <p className="adm-sub">{regCount} registration(s)</p>
             {p.needs_confirmation && <p className="adm-notice" data-kind="err">To confirm: {p.needs_confirmation}</p>}
@@ -124,7 +124,7 @@ async function Programs({ searchParams }) {
             </form>
           </section>
         ) : (
-          <section className="adm-card"><p className="adm-sub">Pick a program to edit it.</p></section>
+          <section className="adm-card adm-detail-empty"><p className="adm-sub">Pick a program to edit it.</p></section>
         )}
       </div>
     </>
