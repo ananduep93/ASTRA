@@ -51,6 +51,8 @@ import { cardImageNow, cardImageUrl, warmCardImages } from "@/lib/cardImage";
 import { decayAvailable } from "@/lib/decayShader";
 import StrokeText from "@/components/StrokeText";
 import { openRegisterPage } from "@/lib/registerRoute";
+import { prizeRows } from "@/lib/prizes";
+import { TBA } from "@/data/programs";
 
 /** StrokeText gate: the name has risen out of its mask (the list's own reveal is done), so the
  *  outline never draws unseen (e.g. under the hero, or before the hero -> index transition ends). */
@@ -96,6 +98,15 @@ function useStaticWorld() {
  * variant "all": /programs (no header and no finale; `bar` (title + filter chips) sits at the top of
  * the deck, which is stuck from the top of the page). Re-key the component when `ids` changes.
  */
+/**
+ * The row's facts line: "Entry ₹100 · 1st ₹2,000". Values from data/programs.js only: an unknown
+ * fee or an unannounced prize reads TBA (lib/prizes.js prizeRows).
+ */
+const factsLine = (p) => {
+  const prize = prizeRows(p)[0];
+  return `${COPY.entry} ${p.fee && p.fee !== TBA ? p.fee : TBA} · ${prize ? `${prize.place} ${prize.amount}` : COPY.prizeTba}`;
+};
+
 export default function MissionIndex({ ids = FEATURED, allHref = "/programs", variant = "home", bar = null, listLabel = ICOPY.listLabel }) {
   // The lanyard card (poster programs): only where the live 3D world runs (it is revealed by the
   // dots' print). Decided after hydration; static pages keep the flat posters.
@@ -395,7 +406,7 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs", va
       const T = MI.text;
       const charSplits = reduced ? [] : names.map((n) => SplitText.create(n, { type: "words,chars" }));
       const charsOf = (k) => charSplits[k]?.chars ?? [];
-      const metaBits = rows.map((r) => [r.querySelector(".index-num"), r.querySelector(".index-tag")]);
+      const metaBits = rows.map((r) => [r.querySelector(".index-num"), r.querySelector(".index-tag"), r.querySelector(".index-facts")]);
       const look = { past: T.past, next: T.next, later: T.later, active: { y: 0, scale: 1, opacity: 1 } };
       const rowState = rows.map(() => null);
       // Rows whose letters have been animated (the only ones that need clearing later). A row seen
@@ -811,7 +822,7 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs", va
                     type="button"
                     className="index-row"
                     data-id={p.id}
-                    aria-label={`${p.name}, ${p.squad}, mission ${numberOf(p.id)} of ${TOTAL}. ${COPY.open}`}
+                    aria-label={`${p.name}, ${p.squad}, mission ${numberOf(p.id)} of ${TOTAL}. ${factsLine(p)}. ${COPY.open}`}
                     style={{ "--squad": catVar(p.squad) }}
                     // A card press always goes to the registration panel for that program (the
                     // mission file screen was removed 2026-12-11). A closed program shows its
@@ -831,6 +842,9 @@ export default function MissionIndex({ ids = FEATURED, allHref = "/programs", va
                     <StrokeText className="index-name" aria-hidden="true" text={listName(p)} drawKey={`row:${p.id}`} gate={nameRisen}>
                       <span className="index-name-in">{listName(p)}</span>
                     </StrokeText>
+                    <span className="index-facts" aria-hidden="true">
+                      {factsLine(p)}
+                    </span>
                     {staticWorld && <ShapeArt programId={p.id} className="index-art" />}
                   </button>
                 </li>

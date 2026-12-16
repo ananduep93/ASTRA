@@ -1912,6 +1912,20 @@ button.squad-row:focus-visible .squad-name {
      character spacing (x offsets) is never cut. */
   clip-path: inset(-0.1em -2em -0.1em -0.1em);
 }
+/* The facts line under the name: "Entry ₹100 · 1st ₹2,000" (body font, quiet white, one line). */
+.index-facts {
+  display: block;
+  grid-column: 1;
+  overflow: hidden;
+  color: color-mix(in srgb, var(--astra-white) 72%, transparent);
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
 .index-name-in {
   display: block;
   font-family: var(--astra-font-display);

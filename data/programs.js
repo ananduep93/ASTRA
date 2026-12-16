@@ -39,7 +39,8 @@ const program = (id, name, squad, d = {}) => ({
   hostedBy: d.hostedBy ?? null,
   subtitle: d.subtitle ?? null,
   rules: d.rules ? d.rules.map((r, i) => `${i + 1}. ${r}`).join("\n") : TBA,
-  image: `/programs/${id}.webp`,
+  // The program's photo; null where none exists yet (noImage), so nothing asks for a missing file.
+  image: d.noImage ? null : `/programs/${id}.webp`,
   // A finished poster (3:4) from the organisers: shown instead of the dot shape where it exists.
   poster: d.poster ? `/programs/posters/${id}.webp` : null,
   // Optional web motif drawn over the poster (components/Programs/MotifWeb.jsx). null = none.
@@ -207,18 +208,22 @@ export const programs = [
   }),
   // Added 2026-12-08 (ASTRA 2027 only). Fee, team size, rules, date and venue: TBA.
   program("reverse-marketing", "Reverse Marketing", "Business", {
+    noImage: true, // no photo or card yet
     prizeFirst: "₹2,000", prizeSecond: "₹1,000",
   }),
   program("shark-tank", "Shark Tank", "Business", {
+    noImage: true, // no photo or card yet
     subtitle: "Business Idea Presentation",
     prizeFirst: "₹2,000", prizeSecond: "₹1,000",
   }),
   program("best-social-worker", "Best Social Worker", "Social Work", {
+    noImage: true, // no photo or card yet
     hostedBy: "Department of Social Work",
     prizeFirst: "₹2,000", prizeSecond: null, // 1st prize only
   }),
   // Not the same program as Reverse Marketing (different department).
   program("marketing-game", "Marketing Game", "Business", {
+    noImage: true, // no photo or card yet
     hostedBy: "Department of Commerce",
     prizeFirst: "₹2,000", prizeSecond: null, // 1st prize only
   }),

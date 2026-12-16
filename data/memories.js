@@ -1,7 +1,7 @@
 /**
  * "Last year at ASTRA": 2026 reels and photos shown in the footer (components/Memories).
- * Reels: converted from the originals in /reels (H.264, 540x960) into public/reels.
- * reel-3 carries the @anjaaam.mura watermark: published with permission (2026-12-07).
+ * Reels: converted from the originals in /reels (H.264, 540x960, 30 fps, CRF 26, faststart) into
+ * public/reels, with a poster frame at 1 s. The three reels were replaced with new cuts on 2026-12-16.
  */
 import { programs } from "./programs";
 
@@ -18,9 +18,9 @@ export const memoriesCopy = {
 };
 
 export const reels = [
-  { src: "/reels/reel-1.mp4", poster: "/reels/reel-1.webp", label: "ASTRA 2026: the crowd at the stage" },
-  { src: "/reels/reel-2.mp4", poster: "/reels/reel-2.webp", label: "ASTRA 2026: dancing under the lights" },
-  { src: "/reels/reel-3.mp4", poster: "/reels/reel-3.webp", label: "ASTRA 2026: a performer on stage in the confetti" },
+  { src: "/reels/reel-1.mp4", poster: "/reels/reel-1.webp", label: "ASTRA 2026: a performer in the confetti and the crowd dancing" },
+  { src: "/reels/reel-2.mp4", poster: "/reels/reel-2.webp", label: "ASTRA 2026: performers on the lit stage and the crowd's hands up" },
+  { src: "/reels/reel-3.mp4", poster: "/reels/reel-3.webp", label: "ASTRA 2026: the ASTRA stage and missions around the campus" },
 ];
 
 /**

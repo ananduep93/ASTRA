@@ -25,7 +25,7 @@ export default function ProgramPoster({ p }) {
   return (
     <span className="pposter" aria-hidden="true">
       <span className="pposter-art">
-        {!noImage ? (
+        {!noImage && p.image ? (
           // eslint-disable-next-line @next/next/no-img-element -- one fixed WebP per mission, sized by the card
           <img src={p.image} alt="" draggable={false} loading="lazy" decoding="async" onError={() => setNoImage(true)} />
         ) : (

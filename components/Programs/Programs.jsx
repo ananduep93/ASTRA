@@ -68,7 +68,7 @@ function MissionTile({ p }) {
         {/* pan: scroll parallax; zoom: the reveal's settle; the img itself: the hover zoom (CSS). */}
         <span className="mtile-pan">
           <span className="mtile-zoom">
-            {!noImage ? (
+            {!noImage && src ? (
               // eslint-disable-next-line @next/next/no-img-element -- one fixed WebP per mission, sized by the card
               <img src={src} alt="" draggable={false} loading="lazy" decoding="async" onError={() => setNoImage(true)} />
             ) : (
