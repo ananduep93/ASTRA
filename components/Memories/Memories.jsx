@@ -33,6 +33,9 @@ const IDLE_EVENT = "astra:reel-idle";
 const FOCUS_EVENT = "astra:reel-focus";
 let soundOwner = null;
 
+/** Sections of this kind filling the screen right now (it renders twice: "photos" and "reels"). */
+const coveringNow = new Set();
+
 /**
  * Reels that start on their own (on screen) start ONE AT A TIME, MEM.reelStagger apart: each start
  * spins up a video decoder (and, on desktop, the decay effect's first upload), and three in the same
@@ -246,7 +249,9 @@ function Reel({ reel, decay, mode }) {
 function useHandover(ref) {
   useEffect(() => {
     const el = ref.current;
-    const deck = document.querySelector(".mindex:not(.mindex--all) .mindex-deck");
+    // The deck hold applies only when this section comes straight after the missions.
+    const prev = el?.previousElementSibling;
+    const deck = prev?.matches(".mindex:not(.mindex--all)") ? prev.querySelector(".mindex-deck") : null;
     if (!el) return undefined;
     gsap.registerPlugin(ScrollTrigger);
     const H = MEM.handover;
@@ -317,7 +322,8 @@ function useHandover(ref) {
   }, [ref]);
 }
 
-export default function Memories() {
+/** part: "photos" = the head and the 2026 poster carousel; "reels" = the 2026 videos. */
+export default function Memories({ part = "photos" }) {
   const section = useRef(null);
   useHandover(section);
   // While this opaque section fills the whole screen (2px margin each side), the 3D scene behind it
@@ -330,12 +336,15 @@ export default function Memories() {
       start: "top top-=2",
       end: "bottom bottom+=2",
       onToggle: (self) => {
-        memoriesUi.covering = self.isActive;
+        if (self.isActive) coveringNow.add(el);
+        else coveringNow.delete(el);
+        memoriesUi.covering = coveringNow.size > 0;
       },
     });
     return () => {
       st.kill();
-      memoriesUi.covering = false;
+      coveringNow.delete(el);
+      memoriesUi.covering = coveringNow.size > 0;
     };
   }, []);
   // Effects only where they work and are wanted; decided after hydration (the server renders plain videos).
@@ -357,7 +366,7 @@ export default function Memories() {
   const [near, setNear] = useState(false);
   useEffect(() => {
     const el = photos.current;
-    if (!el || !flex) return undefined;
+    if (!el || !flex || part !== "photos") return undefined;
     const io = new IntersectionObserver(([e]) => e.isIntersecting && setNear(true), { rootMargin: "120% 0px" });
     io.observe(el);
     // Better still: build it while nobody is scrolling (the page still for MEM.carousel.idleBuildMs,
@@ -380,24 +389,34 @@ export default function Memories() {
       clearTimeout(idle);
       window.removeEventListener("scroll", wait);
     };
-  }, [flex]);
+  }, [flex, part]);
 
   return (
-    <section ref={section} className="memories" data-finale-end="" aria-labelledby="memories-title">
+    <section
+      ref={section}
+      className={`memories memories--${part}`}
+      aria-labelledby={part === "photos" ? "memories-title" : undefined}
+      aria-label={part === "reels" ? COPY.title : undefined}
+    >
       <div className="memories-inner">
+        {/* The heading shows once, over the posters; the reels further down carry no second copy. */}
+        {part === "photos" && (
         <div className="memories-head">
           <p className="memories-kicker">{COPY.kicker}</p>
           <h2 id="memories-title" className="memories-title">
             {COPY.title}
           </h2>
         </div>
+        )}
+        {part === "reels" && (
         <div className="memories-reels">
           {reels.map((r) => (
             <Reel key={r.src} reel={r} decay={fx} mode={mode} />
           ))}
         </div>
-        {/* The 2026 mission posters, AFTER the reels (never over them): the bent carousel; without
-            WebGL2 a swipeable row. */}
+        )}
+        {/* The 2026 mission posters: the bent carousel; without WebGL2 a swipeable row. */}
+        {part === "photos" && (
         <div ref={photos} className="memories-photos">
           <p className="memories-hint">{flex ? (mode === "hover" ? COPY.drag : COPY.swipe) : COPY.photos}</p>
           {flex ? (
@@ -425,6 +444,7 @@ export default function Memories() {
             </ul>
           )}
         </div>
+        )}
       </div>
     </section>
   );

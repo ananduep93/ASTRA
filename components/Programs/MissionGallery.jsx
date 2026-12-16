@@ -148,8 +148,13 @@ void main() {
   float r = beam(p, 36.2214, 21.11349, 1.5 * uSpeed) * 0.5 + beam(p, 22.3991, 18.0234, 1.1 * uSpeed) * 0.4;
   r *= 1.0 - uNoise + uNoise * hash(p * 0.01 + uTime * 0.1);
   float top = 1.0 - p.y / uRes.y;
-  float halo = uGlow * exp(-length(p - uOrigin) / (uRes.y * 0.35));
+  // A wider, softer halo at the source (falls off as a smooth bell, no hard core).
+  float hd = length(p - uOrigin) / (uRes.y * 0.55);
+  float halo = uGlow * exp(-hd * hd);
   vec3 c = uColor * (r * (0.3 + top * 0.7) + halo) * uStrength;
+  // Dither: about one shade of per-pixel noise, so the dark gradient has no visible rings (banding).
+  float n = hash(gl_FragCoord.xy + fract(uTime) * 61.0) + hash(gl_FragCoord.yx * 1.37 + 7.0) - 1.0;
+  c = max(c + n / 255.0, 0.0);
   outColor = vec4(c, max(c.r, max(c.g, c.b)));
 }`;
 
