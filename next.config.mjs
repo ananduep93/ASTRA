@@ -64,9 +64,13 @@ const nextConfig = {
       { source: "/:path*", headers: securityHeaders },
       { source: "/admin/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }, { key: "Cache-Control", value: "no-store" }] },
       { source: "/api/register/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex" }] },
-      // The QR scanner at the registration desk needs the camera: allowed on this one admin page
-      // only (a later rule with the same header name replaces the site-wide camera=()).
-      { source: "/admin/scan", headers: [{ key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=(), payment=()" }] },
+      // The QR scanner at the registration desk (/admin/scan) needs the camera. A Permissions-Policy
+      // belongs to the page the browser LOADED, and the admin moves between its pages without a
+      // reload (sign in -> /admin -> "Scan QR" are all in-app navigations). So the camera has to be
+      // allowed on every /admin page, or the scanner inherits camera=() from the page it came from
+      // and the browser refuses the camera without asking. Only this site (self) may use it, and
+      // the public pages keep camera=(). (A later rule with the same header name replaces the earlier.)
+      { source: "/admin/:path*", headers: [{ key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=(), payment=()" }] },
     ];
   },
 };
