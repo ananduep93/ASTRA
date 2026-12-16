@@ -646,3 +646,256 @@ fieldset.adm-section legend {
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
+
+/* ------------------------------------------------------------ phones and tablets (2026-12-16)
+   Root cause of the "half-width" admin on phones: .adm-split had no column size below 1000px, so its
+   one grid column grew to the width of the wide registrations table. The page became wider than the
+   phone, and Chrome on Android zoomed out to fit it (header at half width, table off the edge).
+   Fix: every column can shrink (minmax(0, 1fr) + min-width: 0), wide tables scroll inside their own
+   box, and on phones the long lists become one card per row. Desktop (1000px+) is unchanged. */
+html:has(> .adm-body),
+.adm-body {
+  overflow-x: clip;
+}
+.adm-split {
+  grid-template-columns: minmax(0, 1fr);
+}
+.adm-split > *,
+.adm-main > * {
+  min-width: 0;
+}
+.adm-scroll {
+  max-width: 100%;
+  -webkit-overflow-scrolling: touch;
+}
+.adm-pager {
+  flex-wrap: wrap;
+}
+
+/* Below desktop the list and the detail stack: show the opened item first, hide the empty hint. */
+@media (max-width: 999px) {
+  .adm-split > .adm-detail {
+    order: -1;
+  }
+  .adm-split > .adm-detail-empty {
+    display: none;
+  }
+}
+
+@media (max-width: 639px) {
+  /* Frame: tighter bar that scrolls away (it took a quarter of the screen when it stayed on top). */
+  .adm-bar {
+    position: static;
+    gap: 0.25rem 0.75rem;
+    padding: 0.5rem 0.75rem;
+  }
+  .adm-brand {
+    font-size: 14px;
+  }
+  .adm-who {
+    font-size: 12px;
+  }
+  .adm-bar .adm-btn {
+    min-height: 40px;
+    padding: 0 0.75rem;
+    font-size: 13px;
+  }
+  /* Menu: an even grid of tap targets (3 per row) instead of a ragged wrap. */
+  .adm-nav {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.25rem;
+  }
+  .adm-nav > a,
+  .adm-more summary {
+    justify-content: center;
+    width: 100%;
+    min-height: 44px;
+    padding: 0 0.4rem;
+    border: 1px solid #e1e5df;
+    text-align: center;
+  }
+  .adm-nav > a[aria-current="page"] {
+    border-color: var(--astra-bone-ink);
+  }
+  .adm-more-menu {
+    right: 0;
+    left: auto;
+    min-width: min(16rem, calc(100vw - 1.5rem));
+  }
+  .adm-more-menu a {
+    min-height: 44px;
+    justify-content: flex-start;
+  }
+  .adm-main {
+    padding: 1rem 0.75rem 2.5rem;
+  }
+  .adm-h1 {
+    font-size: 1.4rem;
+  }
+  .adm-card {
+    padding: 0.875rem;
+  }
+  .adm-actions > .adm-btn {
+    flex: 1 1 auto;
+  }
+  .adm-pager > .adm-btn,
+  .adm-pager > .adm-actions {
+    flex: 1 1 100%;
+  }
+  .adm-pager > .adm-actions {
+    justify-content: space-between;
+  }
+  .adm-dl {
+    grid-template-columns: minmax(5.5rem, 36%) minmax(0, 1fr);
+  }
+  .adm-bigcard strong {
+    font-size: 1.8rem;
+  }
+  .adm-card p,
+  .adm-bigcard strong {
+    overflow-wrap: anywhere;
+  }
+
+  /* Small tables (programs, attendance): tighter cells, headers may wrap, so they fit a phone. */
+  .adm-table {
+    font-size: 13px;
+  }
+  .adm-table th,
+  .adm-table td {
+    padding: 0.5rem 0.5rem;
+  }
+  .adm-table th {
+    font-size: 11px;
+    letter-spacing: 0.02em;
+    white-space: normal;
+  }
+
+  /* Long tables (registrations, payments, audit log): one card per row, "label  value" lines.
+     The row's key (reference / time) and its status sit on the first line. */
+  .adm-scroll:has(> .adm-table--cards) {
+    overflow: visible;
+    border: 0;
+    background: none;
+  }
+  .adm-table--cards,
+  .adm-table--cards thead {
+    display: block;
+  }
+  .adm-table--cards thead th {
+    display: none;
+  }
+  /* Sortable lists keep their sort links as a row of chips. */
+  .adm-table--cards thead tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+    margin-bottom: 0.6rem;
+  }
+  .adm-table--cards thead tr:not(:has(a)) {
+    display: none;
+  }
+  .adm-table--cards thead tr:has(a)::before {
+    color: #4a554c;
+    content: "Sort:";
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .adm-table--cards thead th:has(a) {
+    display: block;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  .adm-table--cards thead th a {
+    display: inline-flex;
+    min-height: 36px;
+    align-items: center;
+    padding: 0 0.7rem;
+    border: 1px solid #d5dbd3;
+    border-radius: 999px;
+    background: #fff;
+    color: var(--astra-bone-ink);
+    font-size: 12px;
+  }
+  .adm-table--cards tbody {
+    display: grid;
+    gap: 0.6rem;
+  }
+  .adm-table--cards tbody tr {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 0.6rem;
+    row-gap: 0.15rem;
+    padding: 0.75rem 0.875rem;
+    border: 1px solid #d5dbd3;
+    border-radius: 10px;
+    background: #fff;
+  }
+  .adm-table--cards tbody tr[aria-current="true"] {
+    border-color: var(--astra-accent-deep);
+    box-shadow: inset 4px 0 0 var(--astra-accent-deep);
+  }
+  .adm-table--cards tbody tr[aria-current="true"] td {
+    background: none;
+  }
+  .adm-table--cards td {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: 6.25rem minmax(0, 1fr);
+    gap: 0.5rem;
+    padding: 0.1rem 0;
+    border: 0;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+  }
+  .adm-table--cards td[data-label]::before {
+    color: #4a554c;
+    content: attr(data-label);
+    font-family: var(--astra-font-body), system-ui, sans-serif;
+    font-size: 13px;
+  }
+  .adm-table--cards td.adm-c-sel,
+  .adm-table--cards td.adm-c-key,
+  .adm-table--cards td.adm-c-badge {
+    display: flex;
+    grid-row: 1;
+    align-items: center;
+    gap: 0.35rem;
+    padding-bottom: 0.4rem;
+  }
+  .adm-table--cards td.adm-c-sel {
+    grid-column: 1;
+  }
+  .adm-table--cards td.adm-c-key {
+    grid-column: 2;
+    flex-wrap: wrap;
+    font-weight: 700;
+  }
+  /* With no checkbox column the key takes its place. */
+  .adm-table--cards tr:not(:has(> .adm-c-sel)) > td.adm-c-key {
+    grid-column: 1 / 3;
+  }
+  .adm-table--cards td.adm-c-badge {
+    grid-column: 3;
+    justify-content: flex-end;
+  }
+  .adm-table--cards td.adm-c-key a {
+    display: inline-flex;
+    min-height: 32px;
+    align-items: center;
+    font-size: 15px;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .adm-table--cards td.adm-c-sel input {
+    width: 1.3rem;
+    height: 1.3rem;
+    accent-color: var(--astra-accent-deep);
+  }
+  .adm-table--cards .adm-c-hide {
+    display: none;
+  }
+}

@@ -93,24 +93,24 @@ async function List({ searchParams }) {
           <form action={checkIn}>
             <input type="hidden" name="next" value={here} />
             <div className="adm-scroll">
-              <table className="adm-table">
+              <table className="adm-table adm-table--cards">
                 <thead>
                   <tr>
-                    <th><span className="sr-only">Select</span></th>
+                    <th className="adm-c-sel"><span className="sr-only">Select</span></th>
                     <th>{sortLink("reference", "Reference")}</th>
                     <th>{sortLink("name", "Name")}</th>
                     <th>Phone</th>
-                    <th>Email</th>
+                    <th className="adm-c-hide">Email</th>
                     <th>{sortLink("college", "College")}</th>
-                    <th>Student ID</th>
-                    <th>Course</th>
-                    <th>Year</th>
+                    <th className="adm-c-hide">Student ID</th>
+                    <th className="adm-c-hide">Course</th>
+                    <th className="adm-c-hide">Year</th>
                     <th>Program</th>
                     <th>Team</th>
                     <th>Amount</th>
                     <th>{sortLink("status", "Payment")}</th>
-                    <th>Razorpay payment ID</th>
-                    <th>Paid at</th>
+                    <th className="adm-c-hide">Razorpay payment ID</th>
+                    <th className="adm-c-hide">Paid at</th>
                     <th>{sortLink("created", "Registered")}</th>
                     <th>Checked in</th>
                   </tr>
@@ -118,25 +118,25 @@ async function List({ searchParams }) {
                 <tbody>
                   {rows.map((r) => (
                     <tr key={r.id} aria-current={r.id === id ? "true" : undefined}>
-                      <td>
+                      <td className="adm-c-sel">
                         <input type="checkbox" name="registration_id" value={r.id} aria-label={`Select ${r.reference}`} disabled={!write || r.status !== "confirmed" || !!r.checked_in_at} />
                       </td>
-                      <td><Link className="adm-mono" href={hrefWith("/admin/registrations", sp, { id: r.id })}>{r.reference}</Link><TestBadge on={r.is_test} /></td>
-                      <td>{r.student_name}</td>
-                      <td>{r.phone}</td>
-                      <td>{r.email}</td>
-                      <td>{r.college_name}</td>
-                      <td>{r.student_id}</td>
-                      <td>{r.course}</td>
-                      <td>{r.year}</td>
-                      <td>{r.program_name}</td>
-                      <td>{r.is_team ? `${r.team_name || "Team"} (+${Array.isArray(r.team_members) ? r.team_members.length : 0})` : "Solo"}</td>
-                      <td>{fmtMoney(r.amount_paise)}</td>
-                      <td><Badge status={r.status} /></td>
-                      <td className="adm-mono">{r.provider_payment_id || "–"}</td>
-                      <td>{r.paid_at ? fmtDate(r.paid_at) : "–"}</td>
-                      <td>{fmtDate(r.created_at)}</td>
-                      <td>{r.checked_in_at ? "✓ Yes" : "No"}</td>
+                      <td className="adm-c-key"><Link className="adm-mono" href={hrefWith("/admin/registrations", sp, { id: r.id })}>{r.reference}</Link><TestBadge on={r.is_test} /></td>
+                      <td data-label="Name">{r.student_name}</td>
+                      <td data-label="Phone">{r.phone}</td>
+                      <td className="adm-c-hide">{r.email}</td>
+                      <td data-label="College">{r.college_name}</td>
+                      <td className="adm-c-hide">{r.student_id}</td>
+                      <td className="adm-c-hide">{r.course}</td>
+                      <td className="adm-c-hide">{r.year}</td>
+                      <td data-label="Program">{r.program_name}</td>
+                      <td data-label="Team">{r.is_team ? `${r.team_name || "Team"} (+${Array.isArray(r.team_members) ? r.team_members.length : 0})` : "Solo"}</td>
+                      <td data-label="Amount">{fmtMoney(r.amount_paise)}</td>
+                      <td className="adm-c-badge"><Badge status={r.status} /></td>
+                      <td className="adm-mono adm-c-hide">{r.provider_payment_id || "–"}</td>
+                      <td className="adm-c-hide">{r.paid_at ? fmtDate(r.paid_at) : "–"}</td>
+                      <td data-label="Registered">{fmtDate(r.created_at)}</td>
+                      <td data-label="Checked in">{r.checked_in_at ? "✓ Yes" : "No"}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -151,7 +151,7 @@ async function List({ searchParams }) {
               </span>
             </div>
           </form>
-          {id ? <Detail a={a} id={id} here={here} closeHref={hrefWith("/admin/registrations", sp, { id: null })} /> : <section className="adm-card"><p className="adm-sub">Open a registration to see everything about it.</p></section>}
+          {id ? <Detail a={a} id={id} here={here} closeHref={hrefWith("/admin/registrations", sp, { id: null })} /> : <section className="adm-card adm-detail-empty"><p className="adm-sub">Open a registration to see everything about it.</p></section>}
         </div>
       )}
     </>
@@ -166,13 +166,13 @@ async function Detail({ a, id, here, closeHref }) {
     .select("*")
     .eq("id", id)
     .maybeSingle();
-  if (!r || !inScope(a, r.program_slug)) return <section className="adm-card"><p>Not found, or not one of your programs.</p></section>;
+  if (!r || !inScope(a, r.program_slug)) return <section className="adm-card adm-detail"><p>Not found, or not one of your programs.</p></section>;
   const write = canWrite(a);
   const extra = Object.entries(r.extra ?? {});
   const members = Array.isArray(r.team_members) ? r.team_members : [];
 
   return (
-    <section className="adm-card" aria-labelledby="reg-h">
+    <section className="adm-card adm-detail" aria-labelledby="reg-h">
       <div className="adm-head" style={{ marginBottom: "0.5rem" }}>
         <h2 id="reg-h" className="adm-h2 adm-mono" style={{ marginTop: 0, fontSize: "1.2rem" }}>{r.reference}<TestBadge on={r.is_test} /></h2>
         <Link href={closeHref} aria-label="Close details">Close</Link>
