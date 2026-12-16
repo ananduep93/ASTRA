@@ -207,15 +207,15 @@
   -webkit-text-stroke: max(1px, 0.45cqw) var(--astra-white);
   opacity: 0.75;
 }
-/* A cut-out card (Scavenger Hunt: a transparent picture): no tile box, rim, wash or fade behind it. */
-.mtile:is([data-id="scavenger-hunt"], [data-id="corporate-walk"]) {
+/* A cut-out card (every poster is a transparent picture): no tile box, rim, wash or fade behind it. */
+.mtile--poster {
   background: none;
   box-shadow: none;
 }
-.mtile:is([data-id="scavenger-hunt"], [data-id="corporate-walk"]) .mtile-media {
+.mtile--poster .mtile-media {
   background: none;
 }
-.mtile:is([data-id="scavenger-hunt"], [data-id="corporate-walk"]) .mtile-media::after {
+.mtile--poster .mtile-media::after {
   display: none;
 }
 /* The cursor glow (the hover effect was removed 2026-12-14): never painted now. */
@@ -325,10 +325,10 @@
 }
 
 /* The cut-out card shows whole (head to hem): no oversized parallax layer, fitted instead of cropped. */
-.mtile:is([data-id="scavenger-hunt"], [data-id="corporate-walk"]) .mtile-pan {
+.mtile--poster .mtile-pan {
   inset: 0;
 }
-.mtile:is([data-id="scavenger-hunt"], [data-id="corporate-walk"]) .mtile-media img {
+.mtile--poster .mtile-media img {
   object-fit: contain;
   object-position: 50% 50%;
 }
