@@ -1,8 +1,8 @@
 // One continuous story: the emblem dots form ASTRA 2027, a transmission goes out; the first
 // scroll plays the hero -> index transition (the hero page tilts away, its dots flow into the
 // first program's shape), the mission index (six featured missions, then "All 15 missions" to
-// /programs) follows while the scene holds, then "Last year at ASTRA" (the 2026 reels and posters),
-// then the off-white footer with the ASTRA 2027 wordmark. The 3D canvas, the menu and the register sheet live in the shared
+// /programs) follows while the scene holds, then how to join, the 2026 posters, the briefing
+// (countdown, numbers, run sheet with coordinators), the 2026 reels, then the off-white footer with the ASTRA 2027 wordmark. The 3D canvas, the menu and the register sheet live in the shared
 // layout (app/(site)/(world)/layout.js); this page provides the real text, the buttons and the scroll length.
 import HeroTitle from "@/components/Hero/HeroTitle";
 import Transmission from "@/components/Story/Transmission";
@@ -28,10 +28,14 @@ export default function Home() {
         <HeroTitle />
         <Transmission />
         <MissionIndex />
-        {/* "Last year at ASTRA": dark, right after the missions (the finale screen was removed 2026-12-08). */}
-        <Memories />
-        {/* The mission briefing: countdown, the numbers, how to join and the day's run sheet. */}
-        <Briefing />
+        {/* How to join (register), right after the missions. */}
+        <Briefing part="join" />
+        {/* "Last year at ASTRA": the 2026 posters. */}
+        <Memories part="photos" />
+        {/* The mission briefing: countdown, the numbers, the run sheet with each coordinator's number, the venue. */}
+        <Briefing part="details" />
+        {/* "Last year at ASTRA": the 2026 reels. */}
+        <Memories part="reels" />
         {/* Then the off-white footer rises over it (the wipe). */}
         <Footer />
         <Hud />

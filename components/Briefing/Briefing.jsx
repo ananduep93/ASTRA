@@ -29,10 +29,17 @@ import { briefingUi } from "@/lib/siteUi";
 
 gsap.registerPlugin(ScrollTrigger);
 
+/** Sections of this kind on screen right now (it renders twice: "join" and "details"). */
+const coveringNow = new Set();
+
 /** "E-Sports (BGMI, E-Football)" -> "E-Sports" when the row names its part (BGMI). */
 const rowName = (r) => (r.part ? `${r.name.replace(/\s*\(.*\)\s*$/, "")} · ${r.part}` : r.name);
 
-export default function Briefing() {
+/**
+ * part: "join" = how to join (right after the missions; its top edge ends the finale, see
+ * components/Footer/Footer.jsx); "details" = the head, countdown, numbers and the run sheet.
+ */
+export default function Briefing({ part = "details" }) {
   const root = useRef(null);
 
   useGSAP(
@@ -67,28 +74,33 @@ export default function Briefing() {
         start: "top top-=2",
         end: "bottom bottom+=2",
         onToggle: (self) => {
-          briefingUi.covering = self.isActive;
+          if (self.isActive) coveringNow.add(el);
+          else coveringNow.delete(el);
+          briefingUi.covering = coveringNow.size > 0;
         },
       });
       return () => {
-        briefingUi.covering = false;
+        coveringNow.delete(el);
+        briefingUi.covering = coveringNow.size > 0;
       };
     },
     { scope: root }
   );
 
   return (
-    <section ref={root} className="briefing" aria-labelledby="briefing-title">
+    <section
+      ref={root}
+      className={`briefing briefing--${part}`}
+      aria-labelledby={part === "join" ? "briefing-join-title" : "briefing-title"}
+      data-finale-end={part === "join" ? "" : undefined}
+    >
       <div className="briefing-inner">
+        {part === "details" && (
+        <>
         <header className="briefing-head bf-block">
-          <p className="briefing-kicker bf-item">{COPY.kicker}</p>
-          <h2 id="briefing-title" className="briefing-title bf-item">
-            {COPY.title.map((line) => (
-              <span key={line} className="briefing-title-line">
-                {line}
-              </span>
-            ))}
-          </h2>
+          <p id="briefing-title" className="briefing-kicker bf-item">{COPY.kicker}</p>
+          {/* The big title ("One day. Every mission.", data/briefing.js COPY.title) is hidden for
+              now (2026-12-16): it will come back later. The kicker names the section meanwhile. */}
           <p className="briefing-intro bf-item">{COPY.intro}</p>
         </header>
 
@@ -109,9 +121,12 @@ export default function Briefing() {
           </dl>
           {PRIZES_PENDING > 0 && <p className="briefing-note bf-item">{COPY.stats.prizesNote(PRIZES_PENDING)}</p>}
         </div>
+        </>
+        )}
 
+        {part === "join" && (
         <div className="briefing-join bf-block">
-          <h3 className="briefing-h bf-item">{COPY.join.title}</h3>
+          <h2 id="briefing-join-title" className="briefing-h bf-item">{COPY.join.title}</h2>
           <ol className="briefing-steps">
             {COPY.join.steps.map((s) => (
               <li key={s.k} className="briefing-step bf-item">
@@ -131,7 +146,9 @@ export default function Briefing() {
             </a>
           </div>
         </div>
+        )}
 
+        {part === "details" && (
         <div className="briefing-schedule bf-block">
           <div className="briefing-schedule-head bf-item">
             <h3 className="briefing-h">{COPY.schedule.title}</h3>
@@ -168,6 +185,7 @@ export default function Briefing() {
             </a>
           </p>
         </div>
+        )}
       </div>
     </section>
   );
