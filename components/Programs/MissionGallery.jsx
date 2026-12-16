@@ -20,6 +20,7 @@ import { indexState } from "@/lib/missionIndex";
 import { exitState } from "@/lib/heroExit";
 import { cardGpuImage } from "@/lib/cardImage";
 import { colors } from "@/lib/theme";
+import { programs } from "@/data/programs";
 
 const G = MI.gallery;
 const R = G.rays;
@@ -50,8 +51,9 @@ void main() {
   gl_Position = vec4((uCenter + turned * depth) / (uResolution * 0.5), 0.0, 1.0);
 }`;
 
-// Cards whose picture is a transparent cut-out: drawn without the soft box shadow under them.
-const CUTOUT_CARDS = new Set(["scavenger-hunt", "corporate-walk"]);
+// Cards whose picture is a transparent cut-out (every program poster, 2026-12-16): drawn without
+// the soft box shadow under them.
+const CUTOUT_CARDS = new Set(programs.filter((p) => p.poster).map((p) => p.id));
 
 const FRAGMENT = `#version 300 es
 precision highp float;

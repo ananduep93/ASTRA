@@ -2646,8 +2646,8 @@ button.squad-row:focus-visible .squad-name {
   background: none;
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--astra-white) 10%, transparent);
 }
-/* A cut-out poster (Scavenger Hunt): no frame ring around it. */
-.pposter--image:has(:is(.card-poster[src*="scavenger-hunt"], .card-poster[src*="corporate-walk"])) {
+/* Every poster is a transparent cut-out (2026-12-16): no frame ring around it. */
+.pposter--image {
   box-shadow: none;
 }
 .pposter--image .card-poster {
