@@ -33,8 +33,24 @@ const IDLE_EVENT = "astra:reel-idle";
 const FOCUS_EVENT = "astra:reel-focus";
 let soundOwner = null;
 
-/** Sections of this kind filling the screen right now (it renders twice: "photos" and "reels"). */
-const coveringNow = new Set();
+/**
+ * The sections of this kind on the page (it renders twice: "photos" and "reels", one after the other).
+ * Each alone fills the screen only briefly, but together they hide the 3D scene for a long stretch of
+ * scroll (measured 2026-12-16: ~760 px where the scene drew every frame behind them, the frame drops
+ * here). So the scene pauses while their union covers the screen. The thin strips beside the reels
+ * card while it opens (its clip-path) keep the scene's last frame, which is near-black there.
+ */
+const mounted = new Set();
+function updateCovering() {
+  const vh = window.innerHeight;
+  const rects = [...mounted].map((el) => el.getBoundingClientRect()).sort((a, b) => a.top - b.top);
+  let reach = 0; // covered from the top of the screen down to here
+  for (const r of rects) {
+    if (r.top > reach + 2) break; // a gap: the scene shows through
+    reach = Math.max(reach, r.bottom);
+  }
+  memoriesUi.covering = rects.length > 0 && rects[0].top <= 2 && reach >= vh - 2;
+}
 
 /**
  * Reels that start on their own (on screen) start ONE AT A TIME, MEM.reelStagger apart: each start
@@ -326,25 +342,25 @@ function useHandover(ref) {
 export default function Memories({ part = "photos" }) {
   const section = useRef(null);
   useHandover(section);
-  // While this opaque section fills the whole screen (2px margin each side), the 3D scene behind it
-  // is invisible: it skips its frames then (components/World/Scene.jsx), the biggest GPU cost here.
+  // While the opaque sections of this kind fill the whole screen (2px margin), the 3D scene behind
+  // them is invisible: it skips its frames then (components/World/Scene.jsx), the biggest GPU cost here.
   useEffect(() => {
     const el = section.current;
     if (!el) return undefined;
+    mounted.add(el);
+    // Checked while this section is on screen at all (two rects per scroll update: cheap).
     const st = ScrollTrigger.create({
       trigger: el,
-      start: "top top-=2",
-      end: "bottom bottom+=2",
-      onToggle: (self) => {
-        if (self.isActive) coveringNow.add(el);
-        else coveringNow.delete(el);
-        memoriesUi.covering = coveringNow.size > 0;
-      },
+      start: "top bottom",
+      end: "bottom top",
+      onUpdate: updateCovering,
+      onToggle: updateCovering,
+      onRefresh: updateCovering,
     });
     return () => {
       st.kill();
-      coveringNow.delete(el);
-      memoriesUi.covering = coveringNow.size > 0;
+      mounted.delete(el);
+      updateCovering();
     };
   }, []);
   // Effects only where they work and are wanted; decided after hydration (the server renders plain videos).
