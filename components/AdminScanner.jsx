@@ -13,11 +13,23 @@ import { useRouter } from "next/navigation";
 const REF = /AST27-[23456789A-HJ-NP-Z]{6}/i;
 const EVERY_MS = 250; // ~4 reads a second: quick, and light on a phone's battery
 
+// Does the page's Permissions-Policy let it use the camera? The policy comes with the page the
+// browser loaded, not the page on screen, so an old tab (or a page opened before the camera was
+// allowed for /admin) can still block it. Chrome and Edge can tell; other browsers return null.
+function cameraBlockedByPage() {
+  const pp = typeof document !== "undefined" && (document.permissionsPolicy || document.featurePolicy);
+  try {
+    return pp && typeof pp.allowsFeature === "function" ? !pp.allowsFeature("camera") : null;
+  } catch {
+    return null;
+  }
+}
+
 export default function AdminScanner() {
   const router = useRouter();
   const video = useRef(null);
   const stream = useRef(null);
-  const [state, setState] = useState("idle"); // idle | starting | on | found | unsupported | denied | error
+  const [state, setState] = useState("idle"); // idle | starting | on | found | unsupported | blocked | denied | busy | nocam | error
 
   const stop = () => {
     stream.current?.getTracks().forEach((t) => t.stop());
@@ -63,11 +75,15 @@ export default function AdminScanner() {
     if (typeof window === "undefined" || !navigator.mediaDevices?.getUserMedia) {
       return setState("unsupported");
     }
+    // The page itself has the camera switched off: a fresh load of this page fixes it.
+    if (cameraBlockedByPage()) return setState("blocked");
     setState("starting");
     try {
       stream.current = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false });
     } catch (e) {
-      return setState(e?.name === "NotAllowedError" ? "denied" : "error");
+      if (e?.name === "NotAllowedError") return setState(cameraBlockedByPage() ? "blocked" : "denied");
+      // NotReadableError: another app (Zoom, Camera, Meet in another tab) is using the camera.
+      return setState(e?.name === "NotReadableError" ? "busy" : e?.name === "NotFoundError" ? "nocam" : "error");
     }
     const v = video.current;
     v.srcObject = stream.current;
@@ -109,6 +125,8 @@ export default function AdminScanner() {
       <div className="adm-actions">
         {state === "on" ? (
           <button type="button" className="adm-btn adm-btn--ghost" onClick={() => { stop(); setState("idle"); }}>Stop camera</button>
+        ) : state === "blocked" ? (
+          <button type="button" className="adm-btn" onClick={() => window.location.reload()}>Reload page</button>
         ) : (
           <button type="button" className="adm-btn" onClick={start} disabled={state === "starting" || state === "found"}>
             {state === "starting" ? "Starting…" : "Start camera"}
@@ -118,7 +136,10 @@ export default function AdminScanner() {
       <p className="adm-sub" role="status">
         {state === "on" && "Point the camera at the student's QR."}
         {state === "unsupported" && "This browser can't open the camera here. Open your phone's camera app, point it at the QR and tap the link, or type the reference below."}
-        {state === "denied" && "Camera permission was refused. Allow the camera for this site in the browser settings, or type the reference below."}
+        {state === "blocked" && "This page was opened without camera access. Press Reload page, then Start camera again."}
+        {state === "denied" && "Camera permission was refused. Click the camera or lock icon next to the address, allow the camera for this site, and try again. You can also type the reference below."}
+        {state === "busy" && "Another app is using the camera. Close it (Zoom, Meet, the Camera app) and press Start camera again."}
+        {state === "nocam" && "No camera was found on this device. Type the reference below."}
         {state === "error" && "The camera could not start. Type the reference below."}
       </p>
     </div>
