@@ -14,6 +14,8 @@ export const programsCopy = {
   subline: "Inter-college arts and tech fest, Don Bosco College, Mampetta, 2027.", // EDITABLE
   gridLabel: "All missions", // screen readers: the one grid of every mission (no category rows)
   open: "Register", // screen-reader hint on each card (a press opens the registration panel)
+  entry: "Entry", // the facts line under each mission name: "Entry ₹100 · 1st ₹2,000"
+  prizeTba: "Prize TBA", // ...when no prize is confirmed yet (short: one line at 360px)
 };
 
 /* The mission index (home flow): the featured programs, then a button to all of them. */
