@@ -2,8 +2,8 @@
 
 /**
  * The home page's chrome that lives OUTSIDE #page-wrapper (fixed, never tilted by the menu):
- * the emblem intro's first paint, the Enter ASTRA button and the scroll cue.
- *  - IntroPoster / EnterGate only exist when this tab FIRST loaded home (the intro only
+ * the emblem intro's first paint and the scroll cue.
+ *  - IntroPoster only exists when this tab FIRST loaded home (the intro only
  *    plays then). They stay mounted after that (their state is per page load), hidden off home by
  *    CSS (html[data-page]).
  * (The hero gate, components/Story/HeroExit.jsx, is part of the home page itself: it writes to the
@@ -11,7 +11,6 @@
  */
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
-import EnterGate from "@/components/Story/EnterGate";
 import IntroPoster from "@/components/Story/IntroPoster";
 import ScrollCue from "@/components/Story/ScrollCue";
 import { introStatus } from "@/lib/intro";
@@ -31,7 +30,8 @@ export default function HomeChrome() {
   }, [firstHome]);
   return (
     <>
-      {firstHome && <EnterGate />}
+      {/* No "Enter ASTRA" button (2026-12-17): the intro runs straight into the hero (lib/intro.js
+          introStatus.gate starts "open"). components/Story/EnterGate.jsx is kept, not mounted. */}
       {firstHome && <IntroPoster />}
       {/* Always mounted (CSS hides it off home): it shows whenever the hero is at rest. */}
       <ScrollCue />
