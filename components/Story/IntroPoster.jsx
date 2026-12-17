@@ -16,8 +16,8 @@
  *    emblemIntro.lockTimeout seconds after the dots have formed, an absolute cap, the tab
  *    coming back from hidden, a width or orientation change (these finish the opening at once);
  *  - then shows the scroll cue (introStatus.lock -> components/Story/ScrollCue.jsx);
- *  - the intro holds on the emblem until "Enter ASTRA" (components/Story/EnterGate.jsx); nothing
- *    times out while it waits;
+ *  - (the "Enter ASTRA" hold is off since 2026-12-17: lib/intro.js gate starts "open", so the intro
+ *    runs straight into the hero; the atGate() checks below are then never true);
  *  - a menu jump / a programmatic trip end the intro (settled hero);
  *  - stall guards: the canvas never starts (emblemIntro.pendingLimit) or the intro time
  *    stops moving while the tab is visible (emblemIntro.stallSeconds) -> settled hero.
@@ -42,6 +42,7 @@ import { tripActive } from "@/lib/scrollStore";
 import { SKIP_EVENT, endIntro } from "@/lib/siteUi";
 import { storyStatus } from "@/lib/storyStatus";
 import { SCROLL_KEY } from "@/lib/introCss";
+import { startWarmup } from "@/lib/warmup";
 
 const LOCK = "intro";
 
@@ -131,7 +132,12 @@ export default function IntroPoster() {
           } else if ((now - lastMove) / 1000 > E.stallSeconds) skipEmblemIntro();
         }
       }
-      if (introStatus.state === "running" && introStatus.drawn) hide();
+      if (introStatus.state === "running" && introStatus.drawn) {
+        hide();
+        // The intro is the loading screen: its canvas is up (its own files are in), so the rest of
+        // the site starts downloading behind it (lib/warmup.js; runs once).
+        startWarmup();
+      }
       if (!introActive() && introStatus.variant !== "static") hide();
       if (locked) {
         if (!introActive() && arrived()) release("arrival");

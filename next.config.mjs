@@ -62,6 +62,15 @@ const nextConfig = {
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
+      // Media in public/ (2026-12-17): Next's default for public/ is "max-age=0" (ask the server every
+      // time) with a weak ETag, and a browser cannot reuse a cached video for the player's byte-range
+      // requests under those rules, so the reels the intro warmed (lib/warmup.js) downloaded twice.
+      // Fresh for a day, then served stale while it re-checks. A file REPLACED under the same name can
+      // show its old version for up to a day: give a new file a new name instead.
+      {
+        source: "/:dir(reels|memories|programs|intro|brand)/:file*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }],
+      },
       { source: "/admin/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }, { key: "Cache-Control", value: "no-store" }] },
       { source: "/api/register/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex" }] },
       // The QR scanner at the registration desk (/admin/scan) needs the camera. A Permissions-Policy
