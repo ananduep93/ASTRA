@@ -1,9 +1,9 @@
 // POST /api/register: save a registration (Unpaid). The student then picks how to pay: the UPI QR
 // (pay, then send the UTR: POST /api/register/payment as a form) or cash at the desk
-// (POST /api/register/payment { action: "cash" }). No payment gateway.
+// (POST /api/register/payment { action: "cash" }), or Razorpay Checkout when its keys are set.
 // Price, capacity and status are decided in the database (public.create_registration), never here.
 import { db, rpc } from "@/lib/server/db";
-import { paymentProvider } from "@/lib/server/payments";
+import { onlinePayment, paymentProvider } from "@/lib/server/payments";
 import { backupLater } from "@/lib/server/sheetsBackup";
 import { isTestMode } from "@/lib/server/testMode";
 import { buildRegisterSchema, compactExtra, codeFor } from "@/lib/server/validate";
@@ -65,5 +65,6 @@ export async function POST(request) {
   // What the pay step needs: the provider, and for the UPI QR the image path and the UPI id / payee (if set).
   const provider = paymentProvider();
   const payment = provider.createPayment ? await provider.createPayment({ ip }) : { provider: provider.id };
-  return json({ ...base, payment });
+  // Razorpay Checkout as a third way, when its keys are set (the order is made later, on "Pay online").
+  return json({ ...base, payment: { ...payment, online: Boolean(onlinePayment()) } });
 }

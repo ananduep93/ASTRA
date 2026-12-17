@@ -146,9 +146,30 @@ a {
   border-radius: 6px;
   background: #e6f6ec;
 }
+/* Errors: a red alert box (light panel, so the text is dark ink; the frame and "!" are red). */
 .adm-notice[data-kind="err"] {
-  border-left-color: #8a1c1c;
-  background: #fbeaea;
+  position: relative;
+  padding-left: 2.6rem;
+  border: 1px solid color-mix(in srgb, var(--astra-danger-deep) 45%, transparent);
+  border-left: 4px solid var(--astra-danger-deep);
+  background: color-mix(in srgb, var(--astra-danger-deep) 9%, white);
+  color: #3d0d0a;
+}
+.adm-notice[data-kind="err"]::before {
+  content: "!";
+  position: absolute;
+  top: 0.7rem;
+  left: 0.8rem;
+  display: grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 50%;
+  background: var(--astra-danger-deep);
+  color: white;
+  font-weight: 800;
+  font-size: 0.8rem;
+  line-height: 1;
 }
 .adm-empty {
   padding: 2rem 1rem;
@@ -627,8 +648,9 @@ fieldset.adm-section legend {
   color: #6b4a00;
 }
 .adm-scan-banner[data-kind="err"] {
-  background: #fde7e7;
-  color: #8a1c1c;
+  border-left: 4px solid var(--astra-danger-deep);
+  background: color-mix(in srgb, var(--astra-danger-deep) 12%, white);
+  color: var(--astra-danger-deep);
 }
 .adm-btn--big {
   min-height: 52px;

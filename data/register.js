@@ -49,7 +49,7 @@ export const registerCopy = {
   addMember: "+ Add a member",
   removeMember: (n) => `Remove member ${n}`,
   choose: "Choose…",
-  holdNote: "Your details are saved as Unpaid. Next you choose how to pay: by UPI QR now, or cash at the desk.",
+  holdNote: "Your details are saved as Unpaid. Next you choose how to pay: online, by UPI QR, or cash at the desk.",
   holdSeat: "Continue to payment", // the note above says the details are saved first
   holdSeatHold: "Hold to continue to payment", // the HoldButton label: press and hold to save
   holdTapHint: "Press and hold the button until it fills to save your details.",
@@ -57,6 +57,12 @@ export const registerCopy = {
   reference: "Reference",
   amount: "Amount",
   slideHint: "Slide the button to the end, or press Enter on it", // the SlideCommit label (keyboard: Enter also works)
+  // Razorpay Checkout ("Pay online", only when the server has Razorpay keys).
+  payNote: "You pay on Razorpay's secure window: UPI, card or net banking. We never see your card or UPI PIN. Your registration shows as Paid as soon as the payment goes through.",
+  slideToPay: (amount) => `Slide to pay ${amount}`,
+  slideAgain: "Slide to try again",
+  payCancelled: "Payment not completed. Your registration is saved as Unpaid: you can pay now or later from this page.",
+  payFailed: "That payment did not go through. No money was taken for it. You can try again.",
   testSlide: "Slide: simulate success",
   phoneAgain: "Mobile number you registered with",
   testRibbon: "TEST MODE",
@@ -75,7 +81,7 @@ export const registerCopy = {
   statusLabel: "Status",
   reason: "Note",
   doneNote: "Payment verified. You are registered. Keep this receipt: show the QR at the desk on the day. Check your status any time with your reference code and mobile number.",
-  processingNote: "Payment details received. An organiser checks your transaction ID against the bank statement, and your registration shows as Paid once it is approved. Check your status any time with your reference code and mobile number.",
+  processingNote: "Payment received. If you paid online it shows as Paid within a few minutes. If you sent a UPI transaction ID, an organiser checks it against the bank statement and your registration shows as Paid once it is approved. Check your status any time with your reference code and mobile number.",
   checkStatus: "Check status",
   another: "Register for another program",
   lookupTitle: "Check registration status",
@@ -84,6 +90,8 @@ export const registerCopy = {
   fixErrors: "Please fix the highlighted fields.",
   // Two ways to pay (pay step) and the cash pass.
   payHow: "How will you pay?",
+  wayOnline: "Pay online now",
+  wayOnlineNote: "UPI, card or net banking on Razorpay. You are Paid at once.",
   wayUpi: "Pay by UPI QR",
   wayUpiNote: "Scan the QR with any UPI app, then send us the transaction ID. An organiser verifies it.",
   wayCash: "Cash at the desk",
@@ -102,6 +110,7 @@ export const registerCopy = {
   payUpiInstead: "Pay by UPI QR instead",
   paidCash: "Cash at desk",
   paidUpi: "UPI QR",
+  paidOnline: "Online (Razorpay)",
   // The UPI QR (pay step): the college QR image, the exact amount, then the UTR form.
   qrAlt: "UPI QR code for the ASTRA 2027 registration fee",
   qrMissing: "The QR could not be loaded. Pay to the UPI ID shown below, or choose cash at the desk.",

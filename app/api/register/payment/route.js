@@ -6,8 +6,12 @@
 //    an admin scans the QR pass and saves the cash payment (/admin/scan).
 //  - QR screen auto-refresh (JSON): { action: "pass", reference, phone } -> { status, paymentMethod }.
 //  - TEST MODE (JSON): { action: "simulate", reference, phone, outcome } (no money moves).
+//  - Razorpay (JSON, only when its keys are set): { action: "order", reference, phone } -> what Razorpay
+//    Checkout needs (the fee comes from the database, never from the browser);
+//    { action: "verify", reference, orderId, paymentId, signature } -> Paid after the signature and the
+//    amount are checked (the webhook, /api/payments/razorpay, does the same if this never arrives).
 import { db, rpc } from "@/lib/server/db";
-import { paymentProvider } from "@/lib/server/payments";
+import { onlinePayment, paymentProvider } from "@/lib/server/payments";
 import { payActionSchema, paymentSchema, codeFor } from "@/lib/server/validate";
 import { ipOf, json } from "@/lib/server/request";
 import { backupLater } from "@/lib/server/sheetsBackup";
@@ -68,6 +72,17 @@ export async function POST(request) {
     const res = await provider.confirmPayment(client, { reference: v.reference, phone: v.phone, simulate: v.outcome });
     if (res.ok) backupLater(res.reference, "Paid online (test)");
     return res.ok ? json(res) : json({ ok: false, error: res.error }, status(res.error));
+  }
+  if (v.action === "order" || v.action === "verify") {
+    const online = onlinePayment();
+    if (!online) return json({ ok: false, error: "unavailable" }, 503);
+    if (v.action === "order") {
+      const res = await online.createOrder(client, { reference: v.reference, phone: v.phone });
+      return res.ok ? json(res) : json({ ok: false, error: res.error }, status(res.error));
+    }
+    const res = await online.verifyCheckout(client, v);
+    if (res.ok && res.reference && !res.already) backupLater(res.reference, "Paid online");
+    return res.ok ? json({ ok: true, reference: res.reference, status: res.status }) : json({ ok: false, error: res.error }, status(res.error));
   }
   return json({ ok: false, error: "invalid" }, 400);
 }

@@ -33,7 +33,7 @@ export default function StatusLookup({ collapsible = false }) {
         </div>
       </form>
       <div aria-live="polite">
-        {result && !result.ok && <p className="reg-error">{messageFor(result.error)}</p>}
+        {result && !result.ok && <p className="reg-error" role="alert">{messageFor(result.error)}</p>}
         {result?.ok && (
           <dl className="reg-facts">
             <div><dt>{COPY.reference}</dt><dd className="reg-mono">{result.reference}</dd></div>

@@ -81,7 +81,7 @@ async function Scan({ searchParams }) {
           ) : r.status === "pending_payment" ? (
             <p className="adm-scan-banner" data-kind="due">Unpaid · collect {fmtMoney(r.amount_paise)} in cash</p>
           ) : (
-            <p className="adm-scan-banner" data-kind="err">This registration is {r.status}: it cannot be paid or checked in here.</p>
+            <p className="adm-scan-banner" data-kind="err" role="alert">This registration is {r.status}: it cannot be paid or checked in here.</p>
           )}
 
           <dl className="adm-dl">
