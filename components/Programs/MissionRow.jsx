@@ -2,36 +2,57 @@
 
 /**
  * The home page's PROGRAMS (2026-12-17; replaces the sticky mission index on home, which showed six
- * featured missions and moved one row per screen of scroll). Every mission's card in one sideways
- * row, in the site order (lib/programOrder.js ORDERED):
- *  - touch: a native sideways swipe (CSS scroll-snap), the page's up / down scroll is never held;
- *  - mouse: drag the row, or the arrow buttons; a vertical wheel scrolls the page on;
- *  - a card press opens that mission's registration panel (as the index rows did);
- *  - the last card is "All N missions" (/programs, with the page transition).
+ * featured missions and moved one row per screen of scroll). Every mission, in the site order
+ * (lib/programOrder.js ORDERED). The page's up / down scroll is NEVER held here.
+ *
+ *  - Live 3D page (WebGL2, no reduced motion): the curved MISSION GALLERY as before
+ *    (components/Programs/MissionGallery.jsx: the cards on an arc, gliding, rippling, light rays;
+ *    they glide in the first time the section shows). It follows THIS row's position, not the page
+ *    scroll: a sideways swipe (touch), a mouse drag, the arrows or the arrow keys step one mission.
+ *    The centre mission's number, squad, name (rising in) and facts sit under the centre card.
+ *  - Otherwise (static page, reduced motion, no WebGL2): a native sideways row of the cards
+ *    (CSS scroll-snap: swipe on touch, drag or arrows with a mouse).
+ *  The row of buttons is always in the page: in gallery mode it is visually hidden but keeps
+ *  screen readers and Tab working (focusing a mission brings its card to the centre).
+ *  A card press opens that mission's registration panel (as the index rows did). No "All N
+ *  missions" button here (2026-12-17): every mission is in the gallery; /programs stays in the menu.
  * It also publishes the story's scroll map (lib/journey.js): the 3D scene holds black behind this
- * section and the old index's leash / finale gate stay off.
- * DOM only: no canvas, no pinning. Transform / opacity for the progress bar.
+ * section, and the old index's leash / finale gate stay off.
  */
 import { useEffect, useRef, useState } from "react";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
-import Link from "next/link";
 import { programs, TBA } from "@/data/programs";
 import { ORDERED, TOTAL, numberOf, listName } from "@/lib/programOrder";
-import { programsCopy as COPY, indexCopy as ICOPY } from "@/data/story";
-import { missionRow as MR, prefersReducedMotion } from "@/lib/motion";
+import { programsCopy as COPY, indexCopy as ICOPY, detailCopy as DCOPY } from "@/data/story";
+import { missionRow as MR, missionIndex as MI, prefersReducedMotion } from "@/lib/motion";
 import { setLayout, setIndexStart, finaleGate, indexLeash } from "@/lib/journey";
 import { routeHeld } from "@/lib/route";
 import { openRegisterPage } from "@/lib/registerRoute";
-import { leaveTo } from "@/lib/pageTransition";
 import { prizeRows } from "@/lib/prizes";
 import { catVar } from "@/lib/category";
 import { motifOf, MOTIF_WEB } from "@/lib/programMotif";
 import ProgramPoster from "./ProgramPoster";
 import MotifWeb from "./MotifWeb";
+import MissionGallery from "./MissionGallery";
+import StrokeText from "@/components/StrokeText";
 import "./MissionRow.css";
 
 const pad = (n) => String(n).padStart(2, "0");
 const FINE_POINTER = "(hover: hover) and (pointer: fine)";
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+let webgl2 = null; // asked once (each ask makes a GPU context)
+const hasWebGL2 = () => {
+  if (webgl2 === null) {
+    try {
+      const gl = document.createElement("canvas").getContext("webgl2");
+      webgl2 = !!gl;
+      gl?.getExtension("WEBGL_lose_context")?.loseContext();
+    } catch {
+      webgl2 = false;
+    }
+  }
+  return webgl2;
+};
 
 /** "Entry ₹100 · 1st ₹2,000": data/programs.js only; unknown values read TBA. */
 const factsLine = (p) => {
@@ -39,28 +60,50 @@ const factsLine = (p) => {
   return `${COPY.entry} ${p.fee && p.fee !== TBA ? p.fee : TBA} · ${prize ? `${prize.place} ${prize.amount}` : COPY.prizeTba}`;
 };
 
-/** "All 19 missions": a plain click plays the page transition; a new-tab click stays a normal link. */
-function onAllClick(e) {
-  if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-  e.preventDefault();
-  leaveTo(e.currentTarget.getAttribute("href"), { firstId: ORDERED[0]?.id, label: ICOPY.all(TOTAL) });
-}
+/** StrokeText gate: the name has risen out of its mask and the cards are in, so the outline never draws unseen. */
+const nameRisen = (el) => {
+  if (el.closest(".mrow")?.querySelector(".mgallery")?.dataset.ready !== "true") return false;
+  const name = el.querySelector(".index-name-in");
+  if (!name) return true;
+  const a = name.getBoundingClientRect();
+  return a.height > 0 && Math.abs(a.top - el.getBoundingClientRect().top) < a.height * 0.05;
+};
+
+const LIST = ORDERED.filter((p) => programs.some((q) => q.id === p.id));
+const IDS = LIST.map((p) => p.id);
+const N = LIST.length;
 
 export default function MissionRow() {
   const root = useRef(null);
   const track = useRef(null);
+  const stage = useRef(null);
   const bar = useRef(null);
   const draggedAt = useRef(0);
+  // What the gallery reads every frame (MissionGallery `track`): position in cards, finger pull, shown.
+  const follow = useRef({ pos: 0, drag: 0, on: false });
   const [mouse, setMouse] = useState(false);
+  const [gallery, setGallery] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [active, setActive] = useState(0);
   const [edge, setEdge] = useState({ start: true, end: false });
-  const list = ORDERED.filter((p) => programs.some((q) => q.id === p.id));
+  const curved = gallery && !failed;
 
   useEffect(() => {
     const mq = window.matchMedia(FINE_POINTER);
-    const on = () => setMouse(mq.matches);
-    on();
-    mq.addEventListener("change", on);
-    return () => mq.removeEventListener("change", on);
+    const html = document.documentElement;
+    const check = () => {
+      setMouse(mq.matches);
+      // The curved gallery only where the live 3D page runs (as the old index decided it).
+      setGallery(html.dataset.world === "live" && !prefersReducedMotion() && MI.gallery.on && hasWebGL2());
+    };
+    check();
+    mq.addEventListener("change", check);
+    const mo = new MutationObserver(check);
+    mo.observe(html, { attributes: true, attributeFilter: ["data-world"] });
+    return () => {
+      mq.removeEventListener("change", check);
+      mo.disconnect();
+    };
   }, []);
 
   // The story's scroll map: this section holds the scene (lib/journey.js), from its top to its bottom.
@@ -78,8 +121,74 @@ export default function MissionRow() {
     return () => st.kill();
   }, []);
 
+  /* ------------------------------------------------------------ gallery mode */
+
+  // The gallery follows the active mission; the progress bar too.
+  useEffect(() => {
+    follow.current.pos = active;
+    if (curved && bar.current) bar.current.style.transform = `scaleX(${((active + 1) / N).toFixed(4)})`;
+  }, [active, curved]);
+
+  // The cards glide in the first time the section is well on screen.
+  useEffect(() => {
+    if (!curved) return undefined;
+    const el = stage.current;
+    const io = new IntersectionObserver(([e]) => {
+      if (e.isIntersecting) follow.current.on = true;
+    }, { threshold: 0.25 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [curved]);
+
+  const stepBy = (dir) => setActive((k) => clamp(k + dir, 0, N - 1));
+
+  // Touch: a sideways swipe on the stage steps one mission (the cards follow the finger, at most one
+  // card); an up / down swipe is the page's (touch-action: pan-y), the browser then cancels this.
+  useEffect(() => {
+    if (!curved) return undefined;
+    const el = stage.current;
+    let press = null;
+    const down = (e) => {
+      if (e.pointerType === "mouse") return; // the gallery handles the mouse (tap / drag)
+      press = { x: e.clientX, y: e.clientY, id: e.pointerId };
+    };
+    const move = (e) => {
+      if (!press || e.pointerId !== press.id) return;
+      const dx = e.clientX - press.x;
+      const dy = e.clientY - press.y;
+      if (Math.abs(dx) > Math.abs(dy)) follow.current.drag = dx;
+    };
+    const end = (e) => {
+      if (!press || e.pointerId !== press.id) return;
+      const dx = e.clientX - press.x;
+      const dy = e.clientY - press.y;
+      press = null;
+      follow.current.drag = 0;
+      if (e.type === "pointerup" && Math.abs(dx) >= MI.swipe && Math.abs(dx) > Math.abs(dy) * MI.swipeRatio) stepBy(dx < 0 ? 1 : -1);
+    };
+    el.addEventListener("pointerdown", down);
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerup", end);
+    el.addEventListener("pointercancel", end);
+    return () => {
+      el.removeEventListener("pointerdown", down);
+      el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerup", end);
+      el.removeEventListener("pointercancel", end);
+    };
+  }, [curved]);
+
+  // A card tap / click opens THAT mission (as the old gallery did).
+  const pick = (k) => {
+    const btn = track.current?.querySelector(`.mrow-card[data-id="${IDS[k]}"]`);
+    openRegisterPage(IDS[k], btn || stage.current);
+  };
+
+  /* -------------------------------------------------------------- row mode */
+
   // The progress bar and the arrows' ends follow the row's own sideways scroll.
   useEffect(() => {
+    if (curved) return undefined;
     const t = track.current;
     let raf = 0;
     const read = () => {
@@ -102,10 +211,11 @@ export default function MissionRow() {
       t.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
     };
-  }, []);
+  }, [curved]);
 
   // Mouse: drag the row sideways (touch already swipes natively). Snap is off while dragging.
   useEffect(() => {
+    if (curved) return undefined;
     const t = track.current;
     let press = null;
     const down = (e) => {
@@ -143,9 +253,9 @@ export default function MissionRow() {
       t.removeEventListener("pointerup", up);
       t.removeEventListener("pointercancel", up);
     };
-  }, []);
+  }, [curved]);
 
-  const step = (dir) => {
+  const scrollRow = (dir) => {
     const t = track.current;
     const card = t.querySelector(".mrow-item");
     const gap = parseFloat(getComputedStyle(t).columnGap) || 0;
@@ -153,13 +263,29 @@ export default function MissionRow() {
     t.scrollBy({ left: dir * w * MR.arrowCards, behavior: prefersReducedMotion() ? "auto" : "smooth" });
   };
 
+  const arrow = (dir) => (curved ? stepBy(dir) : scrollRow(dir));
+
   const open = (e, id) => {
     if (e.timeStamp - draggedAt.current < MR.dragClickMs) return; // that press dragged the row (same clock as performance.now)
     openRegisterPage(id, e.currentTarget);
   };
 
+  // Gallery mode: arrow keys anywhere in the section step; Tab onto a (hidden) card centres it.
+  const onKeyDown = (e) => {
+    if (!curved || e.target.closest?.("input, textarea")) return;
+    if (e.key === "ArrowRight") stepBy(1);
+    else if (e.key === "ArrowLeft") stepBy(-1);
+    else return;
+    e.preventDefault();
+  };
+  const onFocusCard = (k) => curved && setActive(k);
+
+  const now = LIST[active];
+  const atStart = curved ? active === 0 : edge.start;
+  const atEnd = curved ? active === N - 1 : edge.end;
+
   return (
-    <section id="programs" ref={root} className="mrow" aria-labelledby="mrow-title">
+    <section id="programs" ref={root} className={`mrow${curved ? " mrow--gallery" : ""}`} aria-labelledby="mrow-title" onKeyDown={onKeyDown}>
       <header className="mrow-head">
         <p className="mrow-label">
           <span className="programs-dot" aria-hidden="true" />
@@ -175,9 +301,37 @@ export default function MissionRow() {
         <p className="mrow-sub">{mouse ? ICOPY.sublineMouse : ICOPY.subline}</p>
       </header>
 
+      {curved && (
+        <div ref={stage} className="mrow-stage">
+          <MissionGallery ids={IDS} track={follow} onPick={pick} onStep={stepBy} onFail={() => setFailed(true)} />
+          {/* Touch: the old index's quiet hint under the centre card. */}
+          <p className="mindex-swipe-hint mrow-hint">{DCOPY.swipeHint}</p>
+          {/* The centre mission at the foot of the stage, as the old index showed it: number, squad,
+              the name rising out of its mask with its outline drawing on (StrokeText, once per
+              mission), the facts line. */}
+          <div className="mrow-now" aria-hidden="true" style={{ "--squad": catVar(now.squad) }}>
+            <span className="index-meta">
+              <span className="index-num">
+                {pad(numberOf(now.id))} / {pad(TOTAL)}
+              </span>
+              <span className="index-tag">
+                <span className="index-tag-dot" />
+                {now.squad}
+              </span>
+            </span>
+            <StrokeText key={now.id} className="index-name mrow-now-name" text={listName(now)} drawKey={`row:${now.id}`} gate={nameRisen}>
+              <span className="index-name-in">{listName(now)}</span>
+            </StrokeText>
+            <span key={`f-${now.id}`} className="index-facts mrow-now-facts">
+              {factsLine(now)}
+            </span>
+          </div>
+        </div>
+      )}
+
       <div className="mrow-rail">
         <ol ref={track} className="mrow-track" aria-label={ICOPY.rowLabel}>
-          {list.map((p) => (
+          {LIST.map((p, k) => (
             <li key={p.id} className="mrow-item" style={{ "--squad": catVar(p.squad) }}>
               <button
                 type="button"
@@ -185,42 +339,41 @@ export default function MissionRow() {
                 data-id={p.id}
                 aria-label={`${p.name}, ${p.squad}, mission ${numberOf(p.id)} of ${TOTAL}. ${factsLine(p)}. ${COPY.open}`}
                 onClick={(e) => open(e, p.id)}
+                onFocus={() => onFocusCard(k)}
               >
-                <span className="mrow-poster" aria-hidden="true">
-                  {p.poster ? (
-                    <span className="pposter pposter--image">
-                      {/* eslint-disable-next-line @next/next/no-img-element -- a fixed 3:4 poster, served as WebP already */}
-                      <img className="card-poster" src={p.poster} alt="" draggable={false} loading="lazy" decoding="async" width={810} height={1080} />
-                      {motifOf(p) === MOTIF_WEB && <MotifWeb />}
+                {!curved && (
+                  <>
+                    <span className="mrow-poster" aria-hidden="true">
+                      {p.poster ? (
+                        <span className="pposter pposter--image">
+                          {/* eslint-disable-next-line @next/next/no-img-element -- a fixed 3:4 poster, served as WebP already */}
+                          <img className="card-poster" src={p.poster} alt="" draggable={false} loading="lazy" decoding="async" width={810} height={1080} />
+                          {motifOf(p) === MOTIF_WEB && <MotifWeb />}
+                        </span>
+                      ) : (
+                        <ProgramPoster p={p} />
+                      )}
                     </span>
-                  ) : (
-                    <ProgramPoster p={p} />
-                  )}
-                </span>
-                <span className="mrow-meta" aria-hidden="true">
-                  <span className="mrow-num">
-                    {pad(numberOf(p.id))} / {pad(TOTAL)}
-                  </span>
-                  <span className="mrow-tag">
-                    <span className="mrow-tag-dot" />
-                    {p.squad}
-                  </span>
-                </span>
-                <span className="mrow-name" aria-hidden="true">
-                  {listName(p)}
-                </span>
-                <span className="mrow-facts" aria-hidden="true">
-                  {factsLine(p)}
-                </span>
+                    <span className="mrow-meta" aria-hidden="true">
+                      <span className="mrow-num">
+                        {pad(numberOf(p.id))} / {pad(TOTAL)}
+                      </span>
+                      <span className="mrow-tag">
+                        <span className="mrow-tag-dot" />
+                        {p.squad}
+                      </span>
+                    </span>
+                    <span className="mrow-name" aria-hidden="true">
+                      {listName(p)}
+                    </span>
+                    <span className="mrow-facts" aria-hidden="true">
+                      {factsLine(p)}
+                    </span>
+                  </>
+                )}
               </button>
             </li>
           ))}
-          <li className="mrow-item mrow-item--all">
-            <Link href="/programs" className="mrow-all" onClick={onAllClick}>
-              <span>{ICOPY.all(TOTAL)}</span>
-              <span aria-hidden="true">→</span>
-            </Link>
-          </li>
         </ol>
       </div>
 
@@ -228,12 +381,12 @@ export default function MissionRow() {
         <div className="mrow-progress" aria-hidden="true">
           <span ref={bar} className="mrow-progress-bar" />
         </div>
-        {mouse && (
+        {(mouse || curved) && (
           <div className="mrow-arrows">
-            <button type="button" className="mrow-arrow" aria-label={ICOPY.prev} disabled={edge.start} onClick={() => step(-1)}>
+            <button type="button" className="mrow-arrow" aria-label={ICOPY.prev} disabled={atStart} onClick={() => arrow(-1)}>
               ←
             </button>
-            <button type="button" className="mrow-arrow" aria-label={ICOPY.next} disabled={edge.end} onClick={() => step(1)}>
+            <button type="button" className="mrow-arrow" aria-label={ICOPY.next} disabled={atEnd} onClick={() => arrow(1)}>
               →
             </button>
           </div>

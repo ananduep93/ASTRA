@@ -200,12 +200,16 @@ function link(gl, vertex = VERTEX, fragment = FRAGMENT) {
   return { program, u };
 }
 
-export default function MissionGallery({ ids, onPick, onStep, onFail, className = "mgallery" }) {
+/**
+ * track (optional, 2026-12-17): where to read the position from instead of indexState: a ref to
+ * { pos, drag, on } kept current by its owner (the home programs row, components/Programs/MissionRow.jsx).
+ */
+export default function MissionGallery({ ids, onPick, onStep, onFail, track = null, className = "mgallery" }) {
   const rootRef = useRef(null);
   const canvasRef = useRef(null);
-  const cb = useRef({ onPick, onStep, onFail });
+  const cb = useRef({ onPick, onStep, onFail, track });
   useEffect(() => {
-    cb.current = { onPick, onStep, onFail };
+    cb.current = { onPick, onStep, onFail, track };
   });
 
   useEffect(() => {
@@ -489,13 +493,15 @@ export default function MissionGallery({ ids, onPick, onStep, onFail, className 
       last = now;
       if (!visible || document.hidden) return;
       // The list's position (rows, float) -> the gallery's target; it glides after it.
-      const pos = clamp(indexState.pos || 0, 0, count - 1);
+      const src = cb.current.track?.current || indexState;
+      const pos = clamp(src.pos || 0, 0, count - 1);
       // A finger pulling sideways (MissionIndex, touch) drags the cards with it, at most one card.
-      const drag = clamp(indexState.drag || 0, -st.spacing, st.spacing);
+      const drag = clamp(src.drag || 0, -st.spacing, st.spacing);
       const target = pos * st.spacing - drag;
       // The first time the list shows, the cards glide in. On home that starts with the hero -> index
       // transition itself (exitState "out"), so they arrive with the rising deck, not after it.
-      if ((indexState.on || (exitState.enabled && exitState.state === "out")) && !st.introOn) {
+      const showing = cb.current.track?.current ? cb.current.track.current.on : indexState.on || (exitState.enabled && exitState.state === "out");
+      if (showing && !st.introOn) {
         st.introOn = true;
         if (!reduce && st.intro >= 1) st.intro = 0;
         if (!last || st.scroll === 0) st.scroll = target;

@@ -177,42 +177,6 @@
   white-space: nowrap;
 }
 
-/* The last stop: "All 19 missions ->". */
-.mrow-item--all {
-  display: flex;
-  align-items: center;
-  width: auto;
-  padding-inline: var(--astra-space-sm) var(--astra-space-gutter);
-}
-.mrow-all {
-  display: inline-flex;
-  min-height: 48px;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.6rem 1.1rem;
-  border: 1px solid var(--astra-accent);
-  border-radius: 2px;
-  color: var(--astra-white);
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  white-space: nowrap;
-  text-transform: uppercase;
-}
-.mrow-all:hover {
-  background: color-mix(in srgb, var(--astra-accent) 14%, transparent);
-}
-.mrow-all:focus-visible {
-  outline: 2px solid var(--astra-accent);
-  outline-offset: 4px;
-}
-.mrow-all span[aria-hidden="true"] {
-  display: inline-block;
-  transition: transform var(--astra-dur-fast) var(--astra-ease-out);
-}
-.mrow-all:hover span[aria-hidden="true"] {
-  transform: translateX(4px);
-}
-
 /* Under the row: how far along it is, and (mouse) the arrows. */
 .mrow-foot {
   display: flex;
@@ -264,8 +228,140 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .mrow-poster,
-  .mrow-all span[aria-hidden="true"] {
+  .mrow-poster {
     transition: none;
   }
+}
+
+/* ---------------------------------------------------------------- the curved gallery (live page)
+   components/Programs/MissionGallery.jsx draws the cards in its own canvas over the whole stage; the
+   centre mission's facts sit under the centre card (--mg-card-bottom, written by the gallery). */
+.mrow-stage {
+  position: relative;
+  /* Phones: the title, the card, the hint and the name fit one screen. */
+  height: clamp(28rem, calc(100svh - 17rem), 46rem);
+  touch-action: pan-y; /* up / down is the page's; sideways swipes step the gallery */
+}
+/* Laptop: as the old index (screen recording 2026-12-17): the title scrolls past, then the cards fill
+   one whole screen with the centre mission's name at the bottom left, the arrows bottom right.
+   Nothing is pinned: the section scrolls past like any other. */
+@media (min-width: 900px) {
+  .mrow--gallery {
+    padding-bottom: 0;
+  }
+  .mrow--gallery .mrow-stage {
+    height: 100svh;
+    min-height: 36rem;
+    max-height: 64rem;
+  }
+  .mrow--gallery .mrow-now {
+    right: 30rem;
+    bottom: var(--astra-space-lg);
+  }
+  .mrow--gallery .mrow-foot {
+    position: absolute;
+    z-index: 2;
+    right: var(--astra-space-gutter);
+    bottom: calc(var(--astra-space-lg) + 0.5rem);
+    width: 24rem;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+  }
+}
+
+.mrow-stage .mgallery {
+  z-index: 0;
+}
+/* A soft dark floor under the name, so it reads over the cards (as the old index). */
+.mrow-stage::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 40%;
+  background: linear-gradient(transparent, color-mix(in srgb, var(--astra-black) 88%, transparent) 70%);
+  pointer-events: none;
+}
+.mrow-stage .mrow-hint {
+  z-index: 2;
+  top: calc(var(--mg-card-bottom, 70%) + 12px);
+  bottom: auto;
+}
+.mrow-now {
+  position: absolute;
+  z-index: 2;
+  right: var(--astra-space-gutter);
+  bottom: var(--astra-space-md);
+  left: var(--astra-space-gutter);
+  display: grid;
+  gap: 0.5rem;
+  pointer-events: none;
+}
+.mrow-now .index-name-in {
+  font-size: clamp(2rem, 10vw, 3.25rem);
+  animation: mrow-rise var(--astra-dur-slow) var(--astra-ease-expo) both;
+}
+@media (min-width: 900px) {
+  .mrow-now .index-name-in {
+    font-size: clamp(2.5rem, 4.5vw, 4.5rem);
+  }
+}
+.mrow-now-facts {
+  animation: mrow-fade var(--astra-dur-base) var(--astra-ease-out) both;
+  animation-delay: 0.08s;
+}
+@keyframes mrow-rise {
+  from {
+    transform: translateY(105%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+@keyframes mrow-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mrow-now .index-name-in,
+  .mrow-now-facts {
+    animation: none;
+  }
+}
+/* The real buttons stay in the page for screen readers and Tab, out of sight. */
+.mrow--gallery .mrow-rail {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.mrow--gallery .mrow-foot {
+  max-width: 34rem;
+  margin-inline: auto;
+}
+
+/* No title block over the gallery (2026-12-17): the cards start at the section's top. The heading
+   stays in the page for screen readers and the section's aria-labelledby, out of sight. */
+.mrow--gallery .mrow-head {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.mrow--gallery .mrow-stage {
+  height: 100svh;
+  min-height: 34rem;
+  max-height: 64rem;
 }
