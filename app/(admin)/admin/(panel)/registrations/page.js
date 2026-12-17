@@ -109,7 +109,7 @@ async function List({ searchParams }) {
                     <th>Team</th>
                     <th>Amount</th>
                     <th>{sortLink("status", "Payment")}</th>
-                    <th className="adm-c-hide">Razorpay payment ID</th>
+                    <th className="adm-c-hide">UTR / payment ID</th>
                     <th className="adm-c-hide">Paid at</th>
                     <th>{sortLink("created", "Registered")}</th>
                     <th>Checked in</th>
@@ -133,7 +133,7 @@ async function List({ searchParams }) {
                       <td data-label="Team">{r.is_team ? `${r.team_name || "Team"} (+${Array.isArray(r.team_members) ? r.team_members.length : 0})` : "Solo"}</td>
                       <td data-label="Amount">{fmtMoney(r.amount_paise)}</td>
                       <td className="adm-c-badge"><Badge status={r.status} /></td>
-                      <td className="adm-mono adm-c-hide">{r.provider_payment_id || "–"}</td>
+                      <td className="adm-mono adm-c-hide">{r.utr || r.provider_payment_id || "–"}</td>
                       <td className="adm-c-hide">{r.paid_at ? fmtDate(r.paid_at) : "–"}</td>
                       <td data-label="Registered">{fmtDate(r.created_at)}</td>
                       <td data-label="Checked in">{r.checked_in_at ? "✓ Yes" : "No"}</td>
@@ -208,14 +208,14 @@ async function Detail({ a, id, here, closeHref }) {
         </dl>
       ) : r.payment_provider === "razorpay" || r.provider_order_id ? (
         <dl className="adm-dl">
-          <dt>Method</dt><dd>Razorpay{r.payment_mode ? ` · ${r.payment_mode}` : ""}</dd>
+          <dt>Method</dt><dd>Razorpay (before Dec 2026){r.payment_mode ? ` · ${r.payment_mode}` : ""}</dd>
           <dt>Order ID</dt><dd className="adm-mono">{r.provider_order_id ?? "—"}</dd>
           <dt>Payment ID</dt><dd className="adm-mono">{r.provider_payment_id ?? "Not paid yet"}</dd>
           {r.paid_at && (<><dt>Paid</dt><dd>{fmtDate(r.paid_at)}</dd></>)}
         </dl>
       ) : r.utr ? (
         <dl className="adm-dl">
-          <dt>Method</dt><dd>{r.payment_method === "upi_qr" ? "UPI QR (old)" : r.payment_method === "test" ? "TEST payment (no money)" : r.payment_method}</dd>
+          <dt>Method</dt><dd>{r.payment_method === "upi_qr" ? "UPI QR" : r.payment_method === "test" ? "TEST payment (no money)" : r.payment_method}</dd>
           <dt>UTR</dt><dd className="adm-mono">{r.utr}</dd>
           <dt>Paid from</dt><dd className="adm-mono">{r.payer_upi_id}</dd>
           <dt>Payer name</dt><dd>{r.payer_name}</dd>

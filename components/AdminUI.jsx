@@ -9,9 +9,9 @@ export const fmtMoney = (paise) => (paise == null ? "–" : rupeesText(paise));
 export const STATUS_WORDS = {
   pending_payment: "Unpaid",
   confirmed: "Paid",
-  // Older statuses (before the Razorpay flow), still shown for old rows:
+  payment_submitted: "UPI, to check", // the student sent the UTR; an organiser verifies it in /admin/payments
+  // Older status (before the simple Unpaid -> Paid flow), still shown for old rows:
   held: "Unpaid (old hold)",
-  payment_submitted: "UPI, to check",
   rejected: "Rejected",
   expired: "Expired",
   cancelled: "Cancelled",

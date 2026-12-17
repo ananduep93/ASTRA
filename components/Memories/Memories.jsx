@@ -10,14 +10,16 @@
  *  - Desktop (mouse, WebGL2, no reduced motion): each reel is drawn with the decay effect (DecayVideo).
  *  - Touch: plain videos (torn-edge mask) in a swipeable row. Reduced motion: no autoplay, no effects;
  *    the video's own controls.
- *  - The 2026 mission posters: the bent poster carousel on every screen with WebGL2 (drag / swipe /
- *    arrow keys; the old mouse trail sat empty until the mouse moved). Without it: a swipeable strip.
+ *  - The ASTRA 2026 photos: a 3D ring you look at from inside (CircularCarousel, CSS 3D, no WebGL;
+ *    drag / swipe / arrow keys; it replaced the bent WebGL carousel on 2026-12-17). Before the page
+ *    is interactive (server HTML): a swipeable strip.
  */
 import { useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import DecayVideo, { decayAvailable } from "./DecayVideo";
-import FlexCarousel, { carouselAvailable } from "./FlexCarousel";
+import CircularCarousel from "./CircularCarousel";
+import { colors } from "@/lib/theme";
 import "./Memories.css";
 import { reels, memoryPosters, memoriesCopy as COPY } from "@/data/memories";
 import { memories as MEM, REDUCED_MOTION_QUERY } from "@/lib/motion";
@@ -364,7 +366,7 @@ export default function Memories({ part = "photos" }) {
     };
   }, []);
   // Effects only where they work and are wanted; decided after hydration (the server renders plain videos).
-  const [{ fx, mode, flex }, setEnv] = useState({ fx: false, mode: null, flex: false });
+  const [{ fx, mode, flex, phone }, setEnv] = useState({ fx: false, mode: null, flex: false, phone: false });
   useEffect(() => {
     const reduced = window.matchMedia(REDUCED_MOTION_QUERY).matches;
     const fine = window.matchMedia(FINE_POINTER).matches;
@@ -372,11 +374,12 @@ export default function Memories({ part = "photos" }) {
     setEnv({
       fx: fine && !reduced && decayAvailable(),
       mode: reduced ? "still" : fine ? "hover" : "tap",
-      flex: carouselAvailable(), // the bent poster carousel, desktop and touch (reduced motion: no intro, still draggable)
+      flex: true, // the photo ring: CSS 3D works everywhere (reduced motion: no intro or drift, still draggable)
+      phone: !fine,
     });
   }, []);
 
-  // The carousel (its own GPU context, 15 posters to upload) is only built once the visitor gets
+  // The photo ring (10 photos to decode, ~80 3D layers) is only built once the visitor gets
   // near it, never as home mounts or comes back: that work used to land inside page changes.
   const photos = useRef(null);
   const [near, setNear] = useState(false);
@@ -431,23 +434,23 @@ export default function Memories({ part = "photos" }) {
           ))}
         </div>
         )}
-        {/* The ASTRA 2026 photos (data/memories.js): the bent carousel; without WebGL2 a swipeable row. */}
+        {/* The ASTRA 2026 photos (data/memories.js): the 3D ring; in the server HTML a swipeable row. */}
         {part === "photos" && (
         <div ref={photos} className="memories-photos">
           <p className="memories-hint">{flex ? (mode === "hover" ? COPY.drag : COPY.swipe) : COPY.photos}</p>
           {flex ? (
             <div className="memories-carousel-box">
-              {near && <FlexCarousel
+              {near && <CircularCarousel
                 items={memoryPosters}
-                preset="liquid"
-                intro="rise"
-                fit="landscape"
-                cardHeight={MEM.carousel.cardHeight}
-                gap={MEM.carousel.gap}
-                radius={MEM.carousel.radius}
-                squeeze={MEM.carousel.squeeze}
-                captureWheel={false}
-                focusOnClick
+                preset={MEM.ring.preset}
+                intro={MEM.ring.intro}
+                cardWidth={MEM.ring.cardWidth}
+                aspectRatio={MEM.ring.aspectRatio}
+                speed={MEM.ring.speed}
+                tilt={MEM.ring.tilt}
+                perspective={MEM.ring.perspective}
+                segments={phone ? MEM.ring.segmentsPhone : MEM.ring.segments}
+                fadeColor={colors.pitch}
                 captions
                 ariaLabel={COPY.carousel}
               />}

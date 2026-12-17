@@ -1,12 +1,11 @@
-// One continuous story: the emblem dots form ASTRA 2027, a transmission goes out; the first
-// scroll plays the hero -> index transition (the hero page tilts away, its dots flow into the
-// first program's shape), the mission index (six featured missions, then "All 15 missions" to
-// /programs) follows while the scene holds, then how to join, the 2026 posters,
+// One continuous story: the emblem dots form ASTRA 2027, a transmission goes out; the hero simply
+// scrolls away with the page (2026-12-17: no transition), then the programs row (every mission's
+// card, swiped sideways; the page scroll is never held) while the scene holds, then how to join, the 2026 photos,
 // the 2026 reels, then the off-white footer with the ASTRA 2027 wordmark. The 3D canvas, the menu and the register sheet live in the shared
 // layout (app/(site)/(world)/layout.js); this page provides the real text, the buttons and the scroll length.
 import HeroTitle from "@/components/Hero/HeroTitle";
 import Transmission from "@/components/Story/Transmission";
-import MissionIndex from "@/components/Programs/MissionIndex";
+import MissionRow from "@/components/Programs/MissionRow";
 import CardsOverlay from "@/components/Programs/CardsOverlay";
 import Hud from "@/components/HUD/Hud";
 import ScrollReadout from "@/components/Debug/ScrollReadout";
@@ -23,11 +22,13 @@ export default function Home() {
       {/* The hero -> index gate (renders nothing; its effect starts once this page has hydrated). */}
       <HeroExit />
       <main>
-        {/* The hero: a fixed sheet over the index (no scroll room); the first scroll plays the
-            hero -> index transition (components/Story/HeroExit.jsx, lib/heroExit.js). */}
+        {/* The hero: a fixed sheet that scrolls away with the page over its room (.hero-room;
+            components/Story/HeroExit.jsx, lib/heroExit.js mode "scroll"). */}
         <HeroTitle />
         <Transmission />
-        <MissionIndex />
+        <div className="hero-room" aria-hidden="true" />
+        {/* Every mission's card in one sideways row (the old sticky index: MissionIndex.jsx). */}
+        <MissionRow />
         {/* How to join (register), right after the missions. */}
         <Briefing part="join" />
         {/* "Last year at ASTRA": the 2026 posters. */}

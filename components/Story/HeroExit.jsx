@@ -10,7 +10,8 @@
  */
 import { useEffect } from "react";
 import gsap from "gsap";
-import { exitState, startGate, stepExit, seekExit, playOut, playIn, snapHero, snapIndex } from "@/lib/heroExit";
+import { exitState, startGate, stepExit, seekExit, playOut, playIn, snapHero, snapIndex, followScroll } from "@/lib/heroExit";
+import { scrollState } from "@/lib/scrollStore";
 import { prefersReducedMotion, missionIndex as MI } from "@/lib/motion";
 import { programs } from "@/data/programs";
 
@@ -19,7 +20,11 @@ import { programs } from "@/data/programs";
 // Cards mode (missionIndex.cards): there is no dot shape to fly into either.
 const FIRST_IS_POSTER = MI.cards || !!programs.find((p) => p.id === exitState.firstId)?.poster;
 
+// 2026-12-17: the hero scrolls away with the page (no transition). ?transition=gate: the old gate.
+const GATE = () => new URLSearchParams(window.location.search).get("transition") === "gate";
+
 const modeNow = () => {
+  if (!GATE()) return { mode: "scroll", live: document.documentElement.dataset.world === "live" };
   if (prefersReducedMotion()) return "fade";
   const q = new URLSearchParams(window.location.search).get("transition");
   const live = document.documentElement.dataset.world === "live";
@@ -82,6 +87,15 @@ export default function HeroExit() {
       }
     };
     gsap.ticker.add(tick, false, true); // prioritized: before Lenis and the canvas this frame
+    // Mode "scroll": after Lenis (not prioritized), so the hero moves by THIS frame's scroll, in step
+    // with the page under it. The tick above then writes the pose (next frame: same value, no change).
+    const room = document.querySelector(".hero-room");
+    const follow = () => {
+      if (exitState.mode !== "scroll") return;
+      followScroll(scrollState.scroll ?? window.scrollY, room?.offsetHeight || window.innerHeight);
+      tick(0, 0);
+    };
+    gsap.ticker.add(follow);
 
     // Tests / debug (?debug=1).
     if (new URLSearchParams(window.location.search).get("debug") === "1") {
@@ -96,6 +110,7 @@ export default function HeroExit() {
     }
     return () => {
       gsap.ticker.remove(tick);
+      gsap.ticker.remove(follow);
       stop();
       delete html.dataset.hero;
       delete html.dataset.heroRise;

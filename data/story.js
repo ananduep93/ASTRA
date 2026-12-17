@@ -21,8 +21,12 @@ export const programsCopy = {
 /* The mission index (home flow): the featured programs, then a button to all of them. */
 export const indexCopy = {
   label: "Mission index", // EDITABLE
-  subline: "Scroll the roster. Tap a mission to register.", // EDITABLE
+  subline: "Swipe the roster. Tap a mission to register.", // EDITABLE
+  sublineMouse: "Drag the roster. Click a mission to register.", // EDITABLE (mouse screens)
   listLabel: "Featured missions",
+  rowLabel: "All missions", // screen readers: the home row of every mission card
+  prev: "Previous missions", // the row's arrow buttons (mouse screens)
+  next: "Next missions",
   all: (n) => `All ${n} missions`, // the button after the last row (to /programs)
   browse: "Browse as cards", // opens the cards overlay
 };

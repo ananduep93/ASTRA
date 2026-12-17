@@ -1,0 +1,367 @@
+/* The home page's programs row (MissionRow.jsx). Theme values only (--astra-*). Opaque: it covers
+   the 3D scene as it scrolls up over the hero's room. */
+.mrow {
+  position: relative;
+  z-index: 3;
+  padding-bottom: var(--astra-space-lg);
+  overflow: hidden;
+  color: var(--astra-white);
+  background: var(--astra-pitch);
+}
+.mrow::before {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--astra-accent) 70%, transparent), transparent);
+  content: "";
+}
+.mrow-head {
+  padding: calc(var(--hud-clear, 4.5rem) + var(--astra-space-md)) var(--astra-space-gutter) var(--astra-space-md);
+}
+.mrow-label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.mrow-title {
+  margin-top: var(--astra-space-sm);
+  font-family: var(--astra-font-display);
+  font-size: min(var(--astra-text-h1), 13.5vw);
+  font-weight: 800;
+  line-height: var(--astra-lh-display);
+  text-transform: uppercase;
+  outline: none;
+}
+.mrow-line {
+  display: block;
+}
+.mrow-sub {
+  max-width: 34ch;
+  margin-top: var(--astra-space-sm);
+  color: color-mix(in srgb, var(--astra-white) 82%, transparent);
+  font-size: max(1rem, var(--astra-text-small));
+  line-height: 1.45;
+}
+
+/* The row: native sideways scroll with snap (a swipe on touch). The page scroll is never held. */
+.mrow-track {
+  display: flex;
+  column-gap: clamp(0.875rem, 2.5vw, 1.5rem);
+  margin: 0;
+  padding: var(--astra-space-sm) var(--astra-space-gutter) var(--astra-space-md);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  list-style: none;
+  scroll-padding-inline: var(--astra-space-gutter);
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  touch-action: pan-x pan-y;
+}
+.mrow-track::-webkit-scrollbar {
+  display: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .mrow-track {
+    cursor: grab;
+  }
+  .mrow-track[data-dragging] {
+    cursor: grabbing;
+    scroll-snap-type: none;
+  }
+  .mrow-track[data-dragging] .mrow-card {
+    pointer-events: none;
+  }
+}
+.mrow-item {
+  flex: none;
+  width: min(68vw, 17rem);
+  scroll-snap-align: start;
+}
+@media (min-width: 900px) {
+  /* Laptop: the header and a full card fit in one screen. */
+  .mrow-head {
+    padding-top: calc(var(--hud-clear, 4.5rem) + var(--astra-space-sm));
+  }
+  .mrow-title {
+    font-size: clamp(3rem, min(7vw, 11svh), 7rem);
+  }
+  .mrow-item {
+    width: clamp(13rem, min(19vw, 32svh), 19rem);
+  }
+}
+
+.mrow-card {
+  display: grid;
+  width: 100%;
+  gap: 0.5rem;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  text-align: left;
+  background: none;
+  cursor: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+.mrow-poster {
+  position: relative;
+  display: block;
+  aspect-ratio: 3 / 4;
+  --on: 1;
+  transition: transform var(--astra-dur-base) var(--astra-ease-out);
+}
+.mrow-poster .pposter {
+  user-select: none;
+}
+.mrow-poster img {
+  -webkit-user-drag: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .mrow-card:hover .mrow-poster {
+    transform: translateY(-6px);
+  }
+}
+.mrow-card:focus-visible {
+  outline: 2px solid var(--astra-accent);
+  outline-offset: 4px;
+}
+.mrow-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.mrow-num {
+  color: var(--astra-accent);
+}
+.mrow-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.15rem 0.5rem;
+  border: 1px solid color-mix(in srgb, var(--astra-accent) 55%, transparent);
+  border-radius: 2px;
+  white-space: nowrap;
+}
+.mrow-tag-dot {
+  width: 7px;
+  height: 7px;
+  background: var(--squad);
+}
+.mrow-name {
+  font-family: var(--astra-font-display);
+  font-size: clamp(1.5rem, 6vw, 2rem);
+  font-weight: 800;
+  line-height: 0.95;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+.mrow-facts {
+  overflow: hidden;
+  color: color-mix(in srgb, var(--astra-white) 72%, transparent);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* Under the row: how far along it is, and (mouse) the arrows. */
+.mrow-foot {
+  display: flex;
+  align-items: center;
+  gap: var(--astra-space-md);
+  padding: 0 var(--astra-space-gutter);
+}
+.mrow-progress {
+  position: relative;
+  flex: 1;
+  height: 2px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--astra-white) 14%, transparent);
+}
+.mrow-progress-bar {
+  position: absolute;
+  inset: 0;
+  background: var(--astra-accent);
+  transform: scaleX(0.04);
+  transform-origin: 0 50%;
+}
+.mrow-arrows {
+  display: flex;
+  gap: 0.5rem;
+}
+.mrow-arrow {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--astra-white) 30%, transparent);
+  border-radius: 2px;
+  color: var(--astra-white);
+  font-size: 1.1rem;
+  background: none;
+  cursor: pointer;
+  transition: opacity var(--astra-dur-fast) var(--astra-ease-out);
+}
+.mrow-arrow:hover:not(:disabled) {
+  border-color: var(--astra-accent);
+}
+.mrow-arrow:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.mrow-arrow:focus-visible {
+  outline: 2px solid var(--astra-accent);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mrow-poster {
+    transition: none;
+  }
+}
+
+/* ---------------------------------------------------------------- the curved gallery (live page)
+   components/Programs/MissionGallery.jsx draws the cards in its own canvas over the whole stage; the
+   centre mission's facts sit under the centre card (--mg-card-bottom, written by the gallery). */
+.mrow-stage {
+  position: relative;
+  /* Phones: the title, the card, the hint and the name fit one screen. */
+  height: clamp(28rem, calc(100svh - 17rem), 46rem);
+  touch-action: pan-y; /* up / down is the page's; sideways swipes step the gallery */
+}
+/* Laptop: as the old index (screen recording 2026-12-17): the title scrolls past, then the cards fill
+   one whole screen with the centre mission's name at the bottom left, the arrows bottom right.
+   Nothing is pinned: the section scrolls past like any other. */
+@media (min-width: 900px) {
+  .mrow--gallery {
+    padding-bottom: 0;
+  }
+  .mrow--gallery .mrow-stage {
+    height: 100svh;
+    min-height: 36rem;
+    max-height: 64rem;
+  }
+  .mrow--gallery .mrow-now {
+    right: 30rem;
+    bottom: var(--astra-space-lg);
+  }
+  .mrow--gallery .mrow-foot {
+    position: absolute;
+    z-index: 2;
+    right: var(--astra-space-gutter);
+    bottom: calc(var(--astra-space-lg) + 0.5rem);
+    width: 24rem;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+  }
+}
+
+.mrow-stage .mgallery {
+  z-index: 0;
+}
+/* A soft dark floor under the name, so it reads over the cards (as the old index). */
+.mrow-stage::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 40%;
+  background: linear-gradient(transparent, color-mix(in srgb, var(--astra-black) 88%, transparent) 70%);
+  pointer-events: none;
+}
+.mrow-stage .mrow-hint {
+  z-index: 2;
+  top: calc(var(--mg-card-bottom, 70%) + 12px);
+  bottom: auto;
+}
+.mrow-now {
+  position: absolute;
+  z-index: 2;
+  right: var(--astra-space-gutter);
+  bottom: var(--astra-space-md);
+  left: var(--astra-space-gutter);
+  display: grid;
+  gap: 0.5rem;
+  pointer-events: none;
+}
+.mrow-now .index-name-in {
+  font-size: clamp(2rem, 10vw, 3.25rem);
+  animation: mrow-rise var(--astra-dur-slow) var(--astra-ease-expo) both;
+}
+@media (min-width: 900px) {
+  .mrow-now .index-name-in {
+    font-size: clamp(2.5rem, 4.5vw, 4.5rem);
+  }
+}
+.mrow-now-facts {
+  animation: mrow-fade var(--astra-dur-base) var(--astra-ease-out) both;
+  animation-delay: 0.08s;
+}
+@keyframes mrow-rise {
+  from {
+    transform: translateY(105%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+@keyframes mrow-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mrow-now .index-name-in,
+  .mrow-now-facts {
+    animation: none;
+  }
+}
+/* The real buttons stay in the page for screen readers and Tab, out of sight. */
+.mrow--gallery .mrow-rail {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.mrow--gallery .mrow-foot {
+  max-width: 34rem;
+  margin-inline: auto;
+}
+
+/* No title block over the gallery (2026-12-17): the cards start at the section's top. The heading
+   stays in the page for screen readers and the section's aria-labelledby, out of sight. */
+.mrow--gallery .mrow-head {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.mrow--gallery .mrow-stage {
+  height: 100svh;
+  min-height: 34rem;
+  max-height: 64rem;
+}
