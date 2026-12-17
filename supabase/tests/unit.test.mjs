@@ -4,6 +4,8 @@ import { isTestMode } from "../../lib/server/testMode.js";
 import { readFilters, registrationsQuery } from "../../lib/server/adminQueries.js";
 import { buildRegisterSchema, payActionSchema, paymentSchema, codeFor } from "../../lib/server/validate.js";
 import { rowFor } from "../../lib/server/sheetsRow.js";
+import { hmacOk } from "../../lib/server/payments/razorpay.js";
+import crypto from "node:crypto";
 import { programs } from "../../data/programs.js";
 
 let pass = 0, fail = 0;
@@ -69,10 +71,22 @@ ok(why({ payer_name: "A" }) === "invalid_payer", "a one-letter payer name is rej
 ok(why({ phone: "12345" }) === "invalid_phone", "a bad phone is rejected");
 ok(why({ reference: "AST27-0O1I1L" }) === "not_found", "a reference with look-alike characters is rejected");
 
+console.log("\n# razorpay signatures");
+const sig = (msg, key) => crypto.createHmac("sha256", key).update(msg).digest("hex");
+ok(hmacOk("order_A1b2C3d4|pay_Z9y8X7w6", sig("order_A1b2C3d4|pay_Z9y8X7w6", "k1"), "k1"), "a correct checkout signature passes");
+ok(!hmacOk("order_A1b2C3d4|pay_Z9y8X7w6", sig("order_A1b2C3d4|pay_Z9y8X7w6", "k2"), "k1"), "a signature made with another secret fails");
+ok(!hmacOk("order_A1b2C3d4|pay_OTHER123", sig("order_A1b2C3d4|pay_Z9y8X7w6", "k1"), "k1"), "a signature for another payment fails");
+ok(!hmacOk("x", "zz", "k1") && !hmacOk("x", sig("x", "k1"), ""), "junk signature or missing secret fails");
+ok(hmacOk('{"event":"payment.captured"}', sig('{"event":"payment.captured"}', "wh"), "wh"), "webhook body signature passes");
+ok(!hmacOk('{"event":"payment.captured" }', sig('{"event":"payment.captured"}', "wh"), "wh"), "a changed webhook body fails");
+
 console.log("\n# payment actions");
 const pa = (b) => payActionSchema.safeParse(b).success;
-ok(!pa({ action: "order", reference: "AST27-ABCDEF", phone: "9876543210" }), "no gateway: the order action is gone");
-ok(!pa({ action: "verify", reference: "AST27-ABCDEF", phone: "9876543210", orderId: "abc12345" }), "no gateway: the verify action is gone");
+ok(pa({ action: "order", reference: "AST27-ABCDEF", phone: "9876543210" }), "Razorpay order action ok");
+ok(!pa({ action: "order", reference: "AST27-ABCDEF", phone: "9876543210", amount: 100 }), "an amount from the browser is rejected (the fee comes from the database)");
+ok(pa({ action: "verify", reference: "ast27-abcdef", orderId: "order_A1b2C3d4", paymentId: "pay_Z9y8X7w6", signature: "a".repeat(64) }), "verify action ok");
+ok(!pa({ action: "verify", reference: "AST27-ABCDEF", orderId: "order_A1b2C3d4", paymentId: "pay_Z9y8X7w6" }), "verify without a signature rejected");
+ok(!pa({ action: "verify", reference: "AST27-ABCDEF", orderId: "order_A1b2C3d4", paymentId: "pay_Z9y8X7w6", signature: "zz" }), "a malformed signature rejected");
 ok(!pa({ action: "cash", reference: "AST27-ABCDEF", phone: "12345" }), "bad phone rejected");
 ok(!pa({ action: "refund", reference: "AST27-ABCDEF" }), "unknown action rejected");
 

@@ -133,7 +133,8 @@ export default function AdminScanner() {
           </button>
         )}
       </div>
-      <p className="adm-sub" role="status">
+      {/* Camera problems are errors: the red alert box; the normal hint stays a plain status line. */}
+      <p {...(["unsupported", "blocked", "denied", "busy", "nocam", "error"].includes(state) ? { className: "adm-notice", "data-kind": "err", role: "alert" } : { className: "adm-sub", role: "status" })}>
         {state === "on" && "Point the camera at the student's QR."}
         {state === "unsupported" && "This browser can't open the camera here. Open your phone's camera app, point it at the QR and tap the link, or type the reference below."}
         {state === "blocked" && "This page was opened without camera access. Press Reload page, then Start camera again."}

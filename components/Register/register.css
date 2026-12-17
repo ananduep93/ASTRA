@@ -78,7 +78,9 @@
 :root:not([data-page="register"]) .reg-screen {
   display: none; /* the page behind is back (Next may keep this page mounted, hidden) */
 }
-:root[data-page="register"].reg-open body > :not(.reg-screen, .reg-cover) {
+/* Everything else at the top of <body> is hidden while registering, except Razorpay Checkout's own
+   window (checkout.js appends .razorpay-container to <body>): hiding it left "Please wait" forever. */
+:root[data-page="register"].reg-open body > :not(.reg-screen, .reg-cover, .razorpay-container) {
   visibility: hidden;
 }
 .reg-screen-bar {
@@ -253,12 +255,41 @@
   font-size: var(--astra-text-small);
   opacity: 0.85;
 }
+/* Every error is a red alert box (role="alert", announced at once): red frame, red "!" mark, a dark
+   red tint, the message itself in white (CLAUDE.md: red is never body text on black). */
 .reg-error {
+  position: relative;
   margin-top: var(--astra-space-xs);
-  padding: 0.75rem 1rem;
-  border-left: 3px solid var(--astra-accent);
-  background: color-mix(in srgb, var(--astra-white) 8%, transparent);
+  padding: 0.8rem 1rem 0.8rem 2.9rem;
+  border: 1px solid color-mix(in srgb, var(--astra-danger) 70%, transparent);
+  border-left-width: 4px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--astra-danger) 16%, var(--astra-black));
+  color: var(--astra-white);
   font-size: var(--astra-text-small);
+  animation: reg-error-in var(--astra-dur-fast, 0.25s) ease-out;
+}
+.reg-error::before {
+  content: "!";
+  position: absolute;
+  top: 0.75rem;
+  left: 0.9rem;
+  display: grid;
+  place-items: center;
+  width: 1.35rem;
+  height: 1.35rem;
+  border-radius: 50%;
+  background: var(--astra-danger);
+  color: var(--astra-black);
+  font-weight: 800;
+  font-size: 0.85rem;
+  line-height: 1;
+}
+@keyframes reg-error-in {
+  from { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reg-error { animation: none; }
 }
 .reg-field {
   display: grid;
@@ -296,8 +327,9 @@
 }
 .reg-field input:user-invalid,
 .reg-field input[aria-invalid="true"] {
-  border-color: var(--astra-white);
-  border-style: dashed;
+  border-color: var(--astra-danger);
+  border-style: solid;
+  box-shadow: 0 0 0 1px var(--astra-danger);
 }
 .reg-picks {
   display: grid;
