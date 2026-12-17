@@ -29,7 +29,7 @@ function paidVia(r) {
   if (r.payment_method === "cash") return "Cash at the desk";
   if (r.payment_provider === "razorpay") return `Online (Razorpay${r.payment_mode ? ` · ${r.payment_mode}` : ""})`;
   if (r.payment_method === "test") return "TEST payment (no money)";
-  if (r.payment_method === "upi_qr") return "UPI (old flow)";
+  if (r.payment_method === "upi_qr") return r.status === "confirmed" ? "UPI QR" : "UPI QR (not verified yet)";
   return "—";
 }
 

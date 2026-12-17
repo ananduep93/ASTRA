@@ -1273,3 +1273,24 @@
 .reg-actions--slide .reg-btn--ghost {
   align-self: flex-start;
 }
+
+/* UPI QR (pay step): the college QR on a white card so any UPI app can scan it. */
+.reg-upi-form {
+  margin-top: 0;
+}
+.reg-upi {
+  justify-self: start;
+  max-width: 100%;
+  padding: 0.75rem;
+  background: var(--astra-white);
+}
+.reg-upi img {
+  display: block;
+  width: min(280px, 100%);
+  height: auto;
+}
+.reg-upi .reg-note {
+  max-width: 280px;
+  color: var(--astra-black);
+  opacity: 1;
+}

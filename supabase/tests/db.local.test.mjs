@@ -63,8 +63,8 @@ for (const role of ["anon", "authenticated"]) {
     ok(!!(await tryq("select public.create_registration('{}'::jsonb)")).err, `${role}: cannot call create_registration`);
     ok(!!(await tryq("select public.get_public_programs()")).err, `${role}: cannot call get_public_programs`);
     ok(!!(await tryq("select public.admin_review_payment(gen_random_uuid(), true, null)")).err, `${role}: cannot call admin functions`);
-    ok(!!(await tryq("select public.confirm_gateway_payment('order_AAAAAAAA1', 'x', 'pay_AAAAAAAA1', 1, null)")).err, `${role}: cannot mark a payment paid`);
-    ok(!!(await tryq("select public.set_gateway_order('x', 'x', 'order_AAAAAAAA1', 1)")).err, `${role}: cannot set an order`);
+    ok(!!(await tryq("select public.submit_upi_payment('x', 'x', '123456789012', 'a@b', 'Name')")).err, `${role}: cannot send a UTR`);
+    ok(!!(await tryq("select public.admin_collect_cash(gen_random_uuid())")).err, `${role}: cannot collect cash`);
     ok(!!(await tryq("update public.registrations set status = 'confirmed'")).err, `${role}: cannot update registrations`);
   });
 }
@@ -98,31 +98,16 @@ const tampered = await register(reg({ phone: "9700000008", program_slug: "test-o
 ok(tampered.ok && tampered.amount_paise === 10000 && tampered.status === "pending_payment", "fee / status in the request ignored (new = Unpaid)");
 ok(!("held_until" in tampered), "no seat hold any more");
 
-console.log("\n# Razorpay: order, payment, repeats (seats = paid only)");
-const order = (ref, phone, id, amt) => server(async () => (await one("select public.set_gateway_order($1,$2,$3,$4) r", [ref, phone, id, amt])).r);
-const confirm = (orderId, receipt, payId, amt, mode = "upi") => server(async () => (await one("select public.confirm_gateway_payment($1,$2,$3,$4,$5) r", [orderId, receipt, payId, amt, mode])).r);
+console.log("\n# no payment gateway; seats = PAID registrations only");
+for (const fn of ["set_gateway_order(text,text,text,integer)", "get_payable_registration(text,text)", "confirm_gateway_payment(text,text,text,integer,text)"]) {
+  ok(!(await one("select to_regprocedure($1) p", ["public." + fn])).p, "gateway function removed: " + fn.split("(")[0]);
+}
 const r1 = await register(reg({ phone: "9876543201" }));
 const r2 = await register(reg({ phone: "9876543202" }));
 ok(r1.ok && r2.ok && r1.status === "pending_payment", "capacity 1: two UNPAID registrations are both fine (seats count paid only)");
 ok(/^AST27-[2-9A-HJ-NP-Z]{6}$/.test(r1.reference), `reference ${r1.reference}`);
-ok((await order(r1.reference, "9999999999", "order_AAAAAAAA1", 10000)).error === "not_found", "wrong phone cannot create an order");
-ok((await order(r1.reference, "9876543201", "order_AAAAAAAA1", 1)).error === "invalid", "order amount must equal the fee from the database");
-ok((await order(r1.reference, "9876543201", "bad", 10000)).error === "invalid", "order id format checked");
-ok((await order(r1.reference, "9876543201", "order_AAAAAAAA1", 10000)).ok, "order stored");
-ok((await order(r1.reference, "9876543201", "order_AAAAAAAA2", 10000)).ok, "retry: a new order replaces it");
-ok((await confirm("order_AAAAAAAA2", r1.reference, "pay_BBBBBBBB1", 500)).error === "amount_mismatch", "paid amount != fee: refused");
-const mm = await one("select status, admin_notes from public.registrations where reference=$1", [r1.reference]);
-ok(mm.status === "pending_payment" && /does not match/.test(mm.admin_notes), "mismatch: stays Unpaid, note for the admin");
-const c1 = await confirm("order_AAAAAAAA1", r1.reference, "pay_BBBBBBBB2", 10000, "upi");
-ok(c1.ok && c1.status === "confirmed", "payment of an older order of the same registration (found by receipt) = Paid");
-const pr1 = await one("select status, provider_payment_id, provider_order_id, payment_provider, payment_mode, paid_at from public.registrations where reference=$1", [r1.reference]);
-ok(pr1.provider_payment_id === "pay_BBBBBBBB2" && pr1.provider_order_id === "order_AAAAAAAA1" && pr1.payment_provider === "razorpay" && pr1.payment_mode === "upi" && pr1.paid_at, "payment ids, mode and time stored");
-ok((await confirm("order_AAAAAAAA1", r1.reference, "pay_BBBBBBBB2", 10000)).already === true, "same payment twice (webhook + checkout) = already done");
-const c3 = await confirm("order_AAAAAAAA2", r1.reference, "pay_BBBBBBBB3", 10000);
-ok(c3.ok && c3.already && /refund/.test((await one("select admin_notes from public.registrations where reference=$1", [r1.reference])).admin_notes), "a second payment for a Paid registration: kept Paid once, refund note");
-ok((await order(r1.reference, "9876543201", "order_AAAAAAAA3", 10000)).error === "already_paid", "no new order once Paid");
-ok((await confirm("order_ZZZZZZZZ9", "AST27-ZZZZZZ", "pay_CCCCCCCC1", 10000)).error === "not_found", "unknown order -> not_found");
-ok((await order(r2.reference, "9876543202", "order_AAAAAAAA4", 10000)).error === "sold_out", "the one seat is paid: no order for the other unpaid one");
+// r1 gets Paid. (The UTR and the admin approval are tested in the UPI and admin sections below; a direct update stands in here.)
+await db.query("update public.registrations set status='confirmed', payment_method='cash', payment_provider='cash', paid_at=now() where reference=$1", [r1.reference]);
 ok((await register(reg({ phone: "9876543203" }))).error === "sold_out", "full program refuses new registrations");
 ok((await register(reg({ phone: "9876543201" }))).error === "duplicate", "Paid: the same phone + program cannot register again");
 
@@ -137,17 +122,20 @@ ok((await one("select count(*)::int c from public.registrations where phone='900
 const row = await one("select team_members, team_name, is_team, program_name, student_id, course, year from public.registrations where reference=$1", [a.reference]);
 ok(row.team_members[0].phone === "9000000002" && row.team_name === "Team A2" && row.is_team && row.program_name === "Test Team", "one wide row: team jsonb normalised, program name copied");
 
-console.log("\n# old UPI QR path (rows made before 2026-12-09 still work in /admin)");
-await db.query("update public.registrations set status='held', held_until=now()+interval '15 minutes' where reference = any($1)", [[a.reference, r2.reference]]);
+console.log("\n# UPI QR: send the UTR from an Unpaid registration, an admin verifies");
 const pay = (ref, phone, utr, upi = "anu@okaxis", name = "Anu Test") => server(async () => (await one("select public.submit_upi_payment($1,$2,$3,$4,$5) r", [ref, phone, utr, upi, name])).r);
 ok((await pay(a.reference, "9999999999", "123456789012")).error === "not_found", "wrong phone cannot pay");
 ok((await pay(a.reference, "9000000001", "12")).error === "invalid_utr", "bad UTR");
+ok((await pay(a.reference, "9000000001", "123456789012", "no-at-sign")).error === "invalid_upi", "bad payer UPI id");
+ok((await pay(a.reference, "9000000001", "123456789012", "anu@okaxis", "A")).error === "invalid_payer", "bad payer name");
 const p1 = await pay(a.reference, "9000000001", "123456789012");
-ok(p1.ok && p1.status === "payment_submitted", "payment submitted");
+ok(p1.ok && p1.status === "payment_submitted", "UTR sent from an Unpaid registration: Awaiting verification");
+const sub = await one("select status, payment_method, payment_provider, payment_mode, utr, payer_upi_id, payer_name, paid_at from public.registrations where reference=$1", [a.reference]);
+ok(sub.payment_method === "upi_qr" && sub.payment_provider === "upi_qr" && sub.payment_mode === "upi" && sub.utr === "123456789012" && sub.payer_upi_id === "anu@okaxis" && sub.payer_name === "Anu Test" && sub.paid_at, "UTR, payer and time stored on the row");
+ok((await pay(a.reference, "9000000001", "123456789012")).ok, "sending it again is harmless");
 ok((await pay(r2.reference, "9876543202", "123456789012")).error === "utr_used", "UTR reuse blocked");
 ok((await server(async () => (await one("select public.set_payment_screenshot($1, 'x/y.png') r", [p1.id])).r)) === true, "screenshot path set once");
-await db.exec(`update public.registrations set held_until = now() - interval '1 minute' where status = 'held'`);
-ok((await pay(r2.reference, "9876543202", "999988887777")).error === "expired", "an old run-out hold -> expired");
+ok((await pay(r2.reference, "9876543202", "999988887777")).ok, "a registration of a full program can still send its UTR (the admin decides; no seat is held)");
 
 console.log("\n# lookup + rate limit");
 const look = (ref, phone) => server(async () => (await one("select public.lookup_registration($1,$2) r", [ref, phone])).r);
@@ -171,6 +159,8 @@ ok((await server(async () => (await one("select public.admin_review_payment($1,t
 ok((await review("sa", false)).error === "reason_required", "reject needs a reason");
 ok((await review("sa", true)).ok, "super_admin approves");
 ok((await review("sa", true)).error === "already_reviewed", "cannot approve twice");
+const r2row = await one("select id from public.registrations where reference=$1", [r2.reference]);
+ok((await asAdmin("sa", "select public.admin_review_payment($1,true,null) r", [r2row.id])).error === "sold_out", "approving a payment for a full program is refused (never oversell)");
 ok((await look(a.reference, "9000000001")).status === "confirmed", "participant sees confirmed");
 const audit = await one("select actor, action, ip, before->>'status' b, after->>'status' a from public.audit_log where action='payment.approve'");
 ok(audit?.actor === ids.sa && audit.b === "payment_submitted" && audit.a === "confirmed" && audit.ip === "198.51.100.7", "audit: actor, before/after, ip");
@@ -192,7 +182,7 @@ ok((await register(reg({ phone: "9600000001", program_slug: "photography" }))).e
 const t1 = await register(reg({ phone: "9600000001", program_slug: "photography", test: "true" }));
 ok(t1.ok && t1.is_test === true && t1.amount_paise === 10000, "test flag: closed program accepted, is_test, draft fee charged");
 ok((await register(reg({ phone: "9600000001", program_slug: "photography", test: "true" }))).reference === t1.reference, "test mode keeps one registration per phone + program (resubmit)");
-ok((await order(t1.reference, "9600000001", "order_TTTTTTTT1", 10000)).error === "wrong_status", "no Razorpay order for a test row");
+ok((await pay(t1.reference, "9600000001", "123456789013")).error === "wrong_status", "no UPI payment for a test row");
 const tpay = (ref, phone, success) => server(async () => (await one("select public.submit_test_payment($1,$2,$3) r", [ref, phone, success])).r);
 ok((await tpay(t1.reference, "9600000001", false)).error === "payment_failed", "simulated failure: nothing recorded");
 ok((await one("select status from public.registrations where reference=$1", [t1.reference])).status === "pending_payment", "after failure it stays Unpaid");
@@ -200,7 +190,7 @@ const ts = await tpay(t1.reference, "9600000001", true);
 ok(ts.ok && ts.status === "confirmed", "simulated success: Paid");
 const trow = await one("select status, payment_method, payment_provider, is_test from public.registrations where reference=$1", [t1.reference]);
 ok(trow.status === "confirmed" && trow.payment_method === "test" && trow.payment_provider === "test" && trow.is_test, "test payment columns stored");
-ok((await tpay(a.reference, "9000000001", true)).error === "not_found", "test payment refused on a real row");
+ok((await tpay(r2.reference, "9876543202", true)).error === "not_found", "test payment refused on a real row");
 ok(!!(await tryq("update public.registrations set payment_method='test' where reference=$1", [a.reference])).err, "constraint: a real row can never carry a test payment");
 const team = await register(reg({ phone: "9600000002", program_slug: "face-painting", test: "true", team_name: "Painters", team_members: [{ name: "Member Two" }] }));
 ok(team.ok, "test mode: team program with unconfirmed size accepted (size not enforced while NULL)");

@@ -13,6 +13,7 @@ import gsap from "gsap";
 import { scrollCueCopy } from "@/data/site";
 import { scrollCue as C, ease } from "@/lib/motion";
 import { introStatus } from "@/lib/intro";
+import { exitState } from "@/lib/heroExit";
 import { overlayUi } from "@/lib/missionIndex";
 import { onHome } from "@/lib/route";
 import Countdown from "@/components/Briefing/Countdown";
@@ -20,7 +21,8 @@ import Countdown from "@/components/Briefing/Countdown";
 /** The hero is on screen at rest (lib/heroExit.js writes html[data-hero]; without it: the page top). */
 const heroAtRest = () => {
   const hero = document.documentElement.dataset.hero;
-  return hero ? hero === "hero" : window.scrollY <= C.goneAfter;
+  // Mode "scroll" (2026-12-17): the hero stays "hero" while it scrolls away, so also ask how far it went.
+  return hero ? hero === "hero" && exitState.p * exitState.room <= C.goneAfter : window.scrollY <= C.goneAfter;
 };
 /** The headline is there to read: the intro has finished (its scroll lock lifted) or was skipped. */
 const introOver = () => !!introStatus.lock || introStatus.state === "done" || introStatus.state === "skipped";

@@ -54,7 +54,7 @@ async function Home({ searchParams }) {
       </div>
       {t.awaiting > 0 && (
         <p className="adm-sub" style={{ marginTop: "0.75rem" }}>
-          {t.awaiting} old UPI payment(s) still to check. <Link href="/admin/payments">Check them →</Link>
+          {t.awaiting} UPI payment(s) waiting for verification. <Link href="/admin/payments">Check them →</Link>
         </p>
       )}
 

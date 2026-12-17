@@ -8,7 +8,7 @@ import { readFilters, registrationsQuery, csvCell } from "@/lib/server/adminQuer
 
 const COLUMNS = [
   "reference", "program_name", "paid", "status", "student_name", "phone", "email", "college_name", "student_id", "course", "year",
-  "is_team", "team_name", "team_members", "amount_rupees", "payment_method", "razorpay_order_id", "razorpay_payment_id", "payment_mode",
+  "is_team", "team_name", "team_members", "amount_rupees", "payment_method", "provider_order_id", "provider_payment_id", "payment_mode",
   "utr", "payer_upi_id", "payer_name", "paid_at_ist", "verified_at_ist", "reject_reason", "extra", "admin_notes", "checked_in_at_ist", "created_at_ist",
 ];
 

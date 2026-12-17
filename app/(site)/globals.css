@@ -158,6 +158,15 @@ html[data-world="live"] .hero-title-wrap {
   pointer-events: none;
   transform-origin: 0% 100%;
 }
+/* The hero's room in the page (2026-12-17): the hero is a fixed sheet that scrolls away with the
+   page (lib/heroExit.js mode "scroll"), so the programs start one screen down. Without JavaScript
+   the hero is in the flow and takes its own room. */
+.hero-room {
+  height: 0;
+}
+:root[data-intro] .hero-room {
+  height: 100svh;
+}
 :root:root:root[data-intro]:not([data-world="live"]) .hero-stage {
   background: var(--astra-black);
 }

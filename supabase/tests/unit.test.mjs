@@ -2,10 +2,8 @@
 // (node --conditions=react-server so the "server-only" guard resolves the way it does on the server)
 import { isTestMode } from "../../lib/server/testMode.js";
 import { readFilters, registrationsQuery } from "../../lib/server/adminQueries.js";
-import { buildRegisterSchema, payActionSchema } from "../../lib/server/validate.js";
-import { hmacOk } from "../../lib/server/payments/razorpay.js";
+import { buildRegisterSchema, payActionSchema, paymentSchema, codeFor } from "../../lib/server/validate.js";
 import { rowFor } from "../../lib/server/sheetsRow.js";
-import crypto from "node:crypto";
 import { programs } from "../../data/programs.js";
 
 let pass = 0, fail = 0;
@@ -59,21 +57,23 @@ for (const slug of ["reverse-marketing", "shark-tank", "best-social-worker", "ma
 }
 ok(buildRegisterSchema("photography").safeParse(body("photography", { extra: { alt_phone: "" } })).success, "an existing program still validates as before");
 
-console.log("\n# razorpay signatures");
-const sig = (msg, key) => crypto.createHmac("sha256", key).update(msg).digest("hex");
-ok(hmacOk("order_A1b2C3d4|pay_Z9y8X7w6", sig("order_A1b2C3d4|pay_Z9y8X7w6", "k1"), "k1"), "a correct checkout signature passes");
-ok(!hmacOk("order_A1b2C3d4|pay_Z9y8X7w6", sig("order_A1b2C3d4|pay_Z9y8X7w6", "k2"), "k1"), "a signature made with another secret fails");
-ok(!hmacOk("order_A1b2C3d4|pay_OTHER123", sig("order_A1b2C3d4|pay_Z9y8X7w6", "k1"), "k1"), "a signature for another payment fails");
-ok(!hmacOk("x", "zz", "k1") && !hmacOk("x", sig("x", "k1"), ""), "junk signature or missing secret fails");
-ok(hmacOk('{"event":"payment.captured"}', sig('{"event":"payment.captured"}', "wh"), "wh"), "webhook body signature passes");
-ok(!hmacOk('{"event":"payment.captured" }', sig('{"event":"payment.captured"}', "wh"), "wh"), "a changed webhook body fails");
+console.log("\n# UPI QR payment form (UTR)");
+const good = { reference: "ast27-abcdef", phone: "98765 43210", utr: "4123 4567 8901", payer_upi_id: "Anu@OkAxis", payer_name: "Anu Test" };
+const pf = paymentSchema.safeParse(good);
+ok(pf.success && pf.data.reference === "AST27-ABCDEF" && pf.data.utr === "412345678901" && pf.data.payer_upi_id === "anu@okaxis", "a valid UTR form passes and is normalised (spaces out, upper-case UTR, lower-case UPI id)");
+const why = (over) => { const r = paymentSchema.safeParse({ ...good, ...over }); return r.success ? "ok" : codeFor(r.error); };
+ok(why({ utr: "123" }) === "invalid_utr", "a short UTR is rejected");
+ok(why({ utr: "12345678901!" }) === "invalid_utr", "a UTR with symbols is rejected");
+ok(why({ payer_upi_id: "no-at-sign" }) === "invalid_upi", "a UPI id without @ is rejected");
+ok(why({ payer_name: "A" }) === "invalid_payer", "a one-letter payer name is rejected");
+ok(why({ phone: "12345" }) === "invalid_phone", "a bad phone is rejected");
+ok(why({ reference: "AST27-0O1I1L" }) === "not_found", "a reference with look-alike characters is rejected");
 
 console.log("\n# payment actions");
 const pa = (b) => payActionSchema.safeParse(b).success;
-ok(pa({ action: "order", reference: "AST27-ABCDEF", phone: "9876543210" }), "order action ok");
-ok(pa({ action: "verify", reference: "ast27-abcdef", orderId: "order_A1b2C3d4", paymentId: "pay_Z9y8X7w6", signature: "a".repeat(64) }), "verify action ok");
-ok(!pa({ action: "verify", reference: "AST27-ABCDEF", orderId: "order_A1b2C3d4", paymentId: "pay_Z9y8X7w6", signature: "a".repeat(64), amount: 1 }), "extra keys (like an amount) are rejected");
-ok(!pa({ action: "order", reference: "AST27-ABCDEF", phone: "12345" }), "bad phone rejected");
+ok(!pa({ action: "order", reference: "AST27-ABCDEF", phone: "9876543210" }), "no gateway: the order action is gone");
+ok(!pa({ action: "verify", reference: "AST27-ABCDEF", phone: "9876543210", orderId: "abc12345" }), "no gateway: the verify action is gone");
+ok(!pa({ action: "cash", reference: "AST27-ABCDEF", phone: "12345" }), "bad phone rejected");
 ok(!pa({ action: "refund", reference: "AST27-ABCDEF" }), "unknown action rejected");
 
 ok(pa({ action: "cash", reference: "AST27-ABCDEF", phone: "9876543210" }), "cash action ok");
@@ -93,7 +93,9 @@ ok(row[1] === "Paid cash" && row[2] === "AST27-ABCDEF" && row[3] === "Asha K" &&
 ok(row[6] === "Paid" && row[7] === "Cash at desk" && row[8] === "150.00", "paid / payment way / amount");
 ok(row[13] === "Ravi M 9876543211; Neha P", "team members joined");
 ok(rowFor({ ...reg, status: "pending_payment", payment_method: null, payment_provider: null }, "Registered")[6] === "Unpaid", "unpaid shows Unpaid");
-ok(rowFor({ ...reg, status: "confirmed", payment_method: "gateway", payment_provider: "razorpay", payment_mode: "upi" }, "Paid online")[7] === "Online (Razorpay, upi)", "online payment named");
+ok(rowFor({ ...reg, status: "confirmed", payment_method: "gateway", payment_provider: "razorpay", payment_mode: "upi" }, "Paid online")[7] === "Online (Razorpay, upi)", "an old Razorpay payment is still named");
+ok(rowFor({ ...reg, status: "confirmed", payment_method: "upi_qr", payment_provider: "upi_qr", payment_mode: "upi" }, "Verified")[7] === "UPI QR", "a verified UPI QR payment named");
+ok(rowFor({ ...reg, status: "payment_submitted", payment_method: "upi_qr", payment_provider: "upi_qr", payment_mode: "upi" }, "UPI payment submitted")[7] === "UPI QR (awaiting verification)", "a UPI QR payment waiting for an admin says so");
 ok(!JSON.stringify(row).includes("@"), "no email in the backup row");
 
 console.log(`\n${pass} passed, ${fail} failed`);
