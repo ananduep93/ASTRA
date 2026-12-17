@@ -33,6 +33,7 @@ import SlideCommit from "@/components/SlideCommit/SlideCommit";
 import PassQR from "./PassQR";
 
 const QR_SRC = "/payments/upi-qr.png"; // the college UPI QR (the server also sends the path)
+const SHOW_UPI_QR = false; // "Pay by UPI QR" choice on the pay step. Off: Razorpay takes UPI. true brings it back.
 const CHECKOUT_JS = "https://checkout.razorpay.com/v1/checkout.js"; // Razorpay Standard Checkout
 // Valid under the browser's "v" regex flag (a bare "-" inside [...] is not).
 export const PHONE_PATTERN = String.raw`(\+?91|0)?[\s\-]*[6-9]([\s\-]*[0-9]){9}\s*`;
@@ -505,7 +506,10 @@ function PayStep({ pending, onDone, setError }) {
   const [way, setWay] = useState(null); // "online" | "upi" | "cash": how the student will pay
   const [note, setNote] = useState(null); // Razorpay: cancelled / failed, shown under the choice
   const order = useRef(null); // the Razorpay order (memory only, never stored)
+  // "Pay online" (Razorpay) when the server offers it. In TEST MODE the same choice shows the
+  // simulate buttons instead: no real gateway for test registrations (lib/server/payments).
   const online = Boolean(pending.online) && !isTest;
+  const showOnline = online || isTest;
 
   // Warm the script up once "Pay online" is picked, so the window opens fast.
   useEffect(() => {
@@ -636,12 +640,13 @@ function PayStep({ pending, onDone, setError }) {
       {!pending.phone && (
         <Field label={COPY.phoneAgain} value={phone} onChange={(e) => setPhone(e.target.value)} type="tel" inputMode="tel" autoComplete="tel-national" required pattern={PHONE_PATTERN} maxLength={20} />
       )}
-      {/* How to pay: online (Razorpay, when set up), the UPI QR now, or cash at the desk on the day. */}
+      {/* How to pay: online (Razorpay: UPI, card, net banking) or cash at the desk on the day.
+          The UPI QR choice is off (SHOW_UPI_QR); its form and the admin UTR check still work. */}
       <fieldset className="reg-ways">
         <legend className="reg-label">{COPY.payHow}</legend>
         {[
-          online && ["online", COPY.wayOnline, COPY.wayOnlineNote],
-          ["upi", COPY.wayUpi, COPY.wayUpiNote],
+          showOnline && ["online", COPY.wayOnline, COPY.wayOnlineNote],
+          SHOW_UPI_QR && ["upi", COPY.wayUpi, COPY.wayUpiNote],
           ["cash", COPY.wayCash, COPY.wayCashNote],
         ].filter(Boolean).map(([id, label, hint]) => (
           <label key={id} className="reg-way" data-on={way === id ? "" : undefined}>
@@ -661,7 +666,7 @@ function PayStep({ pending, onDone, setError }) {
           </div>
         </>
       )}
-      {way === "upi" && isTest && (
+      {way === "online" && isTest && (
         <>
           <div className="reg-testpay" role="region" aria-label={COPY.testPayTitle}>
             <p className="reg-testpay-title">{COPY.testPayTitle}</p>
