@@ -130,8 +130,6 @@ when others then
   return jsonb_build_object('ok', false, 'error', 'server');
 end $$;
 
--- ------------------------------------------------------------ TEST payment (test mode only)
-
 -- ------------------------------------------------------------ permissions: server only
 do $$
 declare f text;
