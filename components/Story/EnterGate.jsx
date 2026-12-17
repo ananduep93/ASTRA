@@ -26,7 +26,10 @@ export default function EnterGate() {
     const el = btn.current;
     const label = el.querySelector(".enter-gate-text");
     const split = SplitText.create(label, { type: "words,chars", mask: "chars", wordsClass: "enter-gate-word" });
-    gsap.set(split.chars, { yPercent: 110 });
+    // The letters' start (yPercent 110) is set in show(), not here (speed, 2026-12-17): the pill is
+    // [hidden] now, and GSAP reading a transform on a hidden element forces a layout (and moves the
+    // element into <html> and back) per letter, ~22 forced layouts while the page was starting.
+    // Nothing shows the letters before show() (the pill stays hidden), so the look is unchanged.
     let state = "hidden"; // hidden -> shown -> gone
     let since = 0;
     let tl = null;
@@ -37,7 +40,8 @@ export default function EnterGate() {
       tl = gsap
         .timeline()
         .fromTo(el, { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: G.rise, ease: ease.expo })
-        .to(split.chars, { yPercent: 0, duration: G.rise, ease: ease.expo, stagger: 0.03 }, 0.08);
+        // fromTo renders its start at once (immediateRender), so the letters sit in their mask before the first frame.
+        .fromTo(split.chars, { yPercent: 110 }, { yPercent: 0, duration: G.rise, ease: ease.expo, stagger: 0.03 }, 0.08);
       // Focused (it is the only thing to do) without the keyboard ring: the ring is for keyboard users.
       el.focus({ preventScroll: true, focusVisible: false });
     };
