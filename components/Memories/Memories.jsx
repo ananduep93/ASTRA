@@ -19,7 +19,7 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import DecayVideo, { decayAvailable } from "./DecayVideo";
 import FlexCarousel, { carouselAvailable } from "./FlexCarousel";
 import "./Memories.css";
-import { reels, memoryImages, memoryPosters, memoriesCopy as COPY } from "@/data/memories";
+import { reels, memoryPosters, memoriesCopy as COPY } from "@/data/memories";
 import { memories as MEM, REDUCED_MOTION_QUERY } from "@/lib/motion";
 import { memoriesUi } from "@/lib/siteUi";
 
@@ -431,7 +431,7 @@ export default function Memories({ part = "photos" }) {
           ))}
         </div>
         )}
-        {/* The 2026 mission posters: the bent carousel; without WebGL2 a swipeable row. */}
+        {/* The ASTRA 2026 photos (data/memories.js): the bent carousel; without WebGL2 a swipeable row. */}
         {part === "photos" && (
         <div ref={photos} className="memories-photos">
           <p className="memories-hint">{flex ? (mode === "hover" ? COPY.drag : COPY.swipe) : COPY.photos}</p>
@@ -454,8 +454,12 @@ export default function Memories({ part = "photos" }) {
             </div>
           ) : (
             <ul className="memories-strip">
-              {memoryImages.map((src) => (
-                <li key={src} className="memories-strip-img" style={{ backgroundImage: `url(${src})` }} />
+              {/* <img loading="lazy">, not a CSS background (2026-12-17): this strip is in the server HTML,
+                  and background images all downloaded at page start, competing with the 3D scripts. */}
+              {memoryPosters.map((p) => (
+                <li key={p.src} className="memories-strip-img">
+                  <img src={p.src} alt={p.alt} loading="lazy" decoding="async" draggable={false} />
+                </li>
               ))}
             </ul>
           )}
