@@ -17,6 +17,7 @@ import { getLenis, snapSmooth } from "@/lib/scrollStore";
 import { arrive } from "@/lib/pageTransition";
 import { coverArrive } from "@/lib/registerRoute";
 import { preloadLivePrograms } from "@/lib/livePrograms";
+import { startWarmup } from "@/lib/warmup";
 
 export default function RouteSync() {
   const pathname = usePathname();
@@ -36,6 +37,9 @@ export default function RouteSync() {
     const id = idle(() => {
       router.prefetch("/register");
       preloadLivePrograms();
+      // Pictures, reels, cards and the map ahead of time (lib/warmup.js). On a first visit home the
+      // intro has usually started this already; this covers loads with no intro (runs once).
+      startWarmup();
     }, { timeout: 4000 });
     return () => {
       cancel(id);

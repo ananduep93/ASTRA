@@ -255,6 +255,13 @@
   width: min(60vw, 14rem);
   aspect-ratio: 16 / 9;
   border-radius: 12px;
-  background: var(--astra-panel) center / cover no-repeat;
+  overflow: hidden;
+  background: var(--astra-panel);
   scroll-snap-align: center;
+}
+.memories-strip-img img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
