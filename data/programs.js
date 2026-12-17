@@ -50,7 +50,7 @@ const program = (id, name, squad, d = {}) => ({
 export const programs = [
   program("photography", "Photography", "Arts", {
     time: "11:00 AM", venue: "College premises", contact: "73061 15610", team: "Individual",
-    fee: "₹100", prizeFirst: "₹2,000", prizeSecond: "₹1,000", poster: true, // web motif off (2026-12-16): it drew a box around the cut-out
+    fee: "₹1", prizeFirst: "₹2,000", prizeSecond: "₹1,000", poster: true, // web motif off (2026-12-16): it drew a box around the cut-out
     rules: [
       "Open to all registered students.",
       "Only one photograph per participant.",
@@ -61,7 +61,7 @@ export const programs = [
   }),
   program("face-painting", "Face Painting", "Arts", {
     time: "11:30 AM", venue: "College premises", contact: "88484 49718", team: "Team", poster: true,
-    fee: "₹100", prizeFirst: "₹2,000", prizeSecond: "₹1,000",
+    fee: "₹1", prizeFirst: "₹2,000", prizeSecond: "₹1,000",
     rules: [
       "Face painting must follow the given theme.",
       "Teams must bring their own props and equipment.",
@@ -71,7 +71,7 @@ export const programs = [
   }),
   program("theme-dance", "Theme Dance", "Arts", {
     time: "10:00 AM", venue: "Bosco Auditorium", contact: "79072 88406", team: "5 to 8 members", poster: true,
-    fee: "₹600",
+    fee: "₹1",
     rules: [
       "Theme: Dreams of Youth. It is a group event of 5 to 8 members.",
       "Time limit: 8 to 10 minutes.",
@@ -82,7 +82,7 @@ export const programs = [
   }),
   program("fashion-show-group", "Fashion Show Group", "Arts", {
     time: "4:00 PM", venue: "Bosco Auditorium", contact: "88487 79684", team: "4 to 6 members", hostedBy: "Department of Social Work", poster: true,
-    fee: "₹600", prizeFirst: "₹5,000", prizeSecond: "₹3,000",
+    fee: "₹1", prizeFirst: "₹5,000", prizeSecond: "₹3,000",
     rules: [
       "Minimum 4 and maximum 6 participants per team.",
       "Time limit: 15 minutes per team.",
@@ -92,7 +92,7 @@ export const programs = [
   }),
   program("fashion-show-single", "Fashion Show Single", "Arts", {
     time: "3:00 PM", venue: "Bosco Auditorium", contact: "88487 79684", team: "Individual", poster: true,
-    fee: "₹100",
+    fee: "₹1",
     rules: [
       "This is an individual event.",
       "Time limit: 5 minutes per participant.",
@@ -102,7 +102,7 @@ export const programs = [
   }),
   program("reel-making", "Reel Making", "Arts", {
     time: "11:00 AM", venue: "College premises", contact: "88485 31810", team: "Up to 2 members", poster: true,
-    fee: "₹200",
+    fee: "₹1",
     rules: [
       "Open to all registered students.",
       "Individual or a group of up to 2 members.",
@@ -114,7 +114,7 @@ export const programs = [
   }),
   program("rj-hunt", "RJ Hunt", "Fun", {
     time: "10:00 AM", venue: "BCom 1st year classroom", contact: "85471 72892", team: "Individual", poster: true,
-    fee: "₹100",
+    fee: "₹1",
     rules: [
       "Open to all registered participants.",
       "Individual participation only.",
@@ -127,7 +127,7 @@ export const programs = [
   }),
   program("logo-design", "Logo Design", "Tech", {
     time: "11:30 AM", venue: "Computer Lab", contact: "90486 74526", team: "Individual", poster: true,
-    fee: "₹100",
+    fee: "₹1",
     rules: [
       "Open to all registered students.",
       "Individual participation only.",
@@ -137,7 +137,7 @@ export const programs = [
   }),
   program("coding-competition", "Coding Competition", "Tech", {
     time: "11:30 AM", venue: "Computer Lab", contact: "88917 85680", team: "Individual", poster: true,
-    fee: "₹100",
+    fee: "₹1",
     rules: [
       "Open to all registered students.",
       "Individual participation.",
@@ -150,7 +150,7 @@ export const programs = [
   }),
   program("e-sports", "E-Sports (BGMI, E-Football)", "Gaming", {
     time: "BGMI 10:00 AM · E-Football 2:00 PM", venue: "Savio Hall", contact: "79071 91089", team: "Team or solo", poster: true,
-    fee: "₹200",
+    fee: "₹1",
     rules: [
       "Any cheating (hacking, scripts, exploiting game bugs, GFX tools, cracked versions) is strictly prohibited.",
       "Laptops are not allowed for gaming.",
@@ -159,7 +159,7 @@ export const programs = [
   }),
   program("mini-militia", "Mini Militia", "Gaming", {
     time: "11:30 AM", venue: "BCA 1st year classroom", contact: "85940 40535", team: "Individual", poster: true,
-    fee: "₹200",
+    fee: "₹1",
     rules: [
       "Played on Mini Militia Classic only.",
       "Install the game before the match.",
@@ -172,7 +172,7 @@ export const programs = [
   }),
   program("best-manager", "Best Manager", "Business", {
     time: "10:30 AM", venue: "Rua Hall", contact: "97476 04750", team: "Individual", hostedBy: "Department of Commerce", poster: true,
-    fee: "₹100", prizeFirst: "₹2,000", prizeSecond: null, // 1st prize only
+    fee: "₹1", prizeFirst: "₹2,000", prizeSecond: null, // 1st prize only
     rules: [
       "Individual participation.",
       "Bring your own laptop, pen drive and the software you need for your presentation.",
@@ -183,7 +183,7 @@ export const programs = [
   }),
   program("business-quiz", "Business Quiz", "Business", {
     time: "2:00 PM", venue: "Rua Hall", contact: "75929 18250", team: "2 members, same college", hostedBy: "Department of Commerce", poster: true,
-    fee: "₹100", prizeFirst: "₹2,000", prizeSecond: "₹1,000",
+    fee: "₹1", prizeFirst: "₹2,000", prizeSecond: "₹1,000",
     rules: [
       "Each team has two members from the same college.",
       "Carry a valid college ID card for verification.",
@@ -195,7 +195,7 @@ export const programs = [
   }),
   program("corporate-walk", "Corporate Walk", "Business", {
     time: "2:00 PM", venue: "Bosco Auditorium", contact: "79024 97520", team: "5 to 10 members",
-    fee: "₹700", prizeFirst: "₹5,000", prizeSecond: "₹2,000", poster: true,
+    fee: "₹1", prizeFirst: "₹5,000", prizeSecond: "₹2,000", poster: true,
     rules: [
       "Minimum 5 participants per team.",
       "Maximum 10 participants per team.",
@@ -204,7 +204,7 @@ export const programs = [
     ],
   }),
   program("scavenger-hunt", "Scavenger Hunt", "Fun", {
-    fee: "₹600", prizeFirst: "₹7,000", prizeSecond: "₹5,000", poster: true,
+    fee: "₹1", prizeFirst: "₹7,000", prizeSecond: "₹5,000", poster: true,
   }),
   // Added 2026-12-08 (ASTRA 2027 only). Fee, team size, rules, date and venue: TBA.
   program("reverse-marketing", "Reverse Marketing", "Business", {
