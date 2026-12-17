@@ -49,7 +49,7 @@ export const registerCopy = {
   addMember: "+ Add a member",
   removeMember: (n) => `Remove member ${n}`,
   choose: "Choose…",
-  holdNote: "Your details are saved as Unpaid. Next you choose how to pay: online, by UPI QR, or cash at the desk.",
+  holdNote: "Your details are saved as Unpaid. Next you choose how to pay: online (UPI, card or net banking) or cash at the desk.",
   holdSeat: "Continue to payment", // the note above says the details are saved first
   holdSeatHold: "Hold to continue to payment", // the HoldButton label: press and hold to save
   holdTapHint: "Press and hold the button until it fills to save your details.",
@@ -107,7 +107,7 @@ export const registerCopy = {
   cashWaiting: "Waiting for the desk… this page turns into your receipt as soon as they save your payment.",
   cashCheckHint: "Already paid at the desk? Press Check again.",
   checkAgain: "Check again",
-  payUpiInstead: "Pay by UPI QR instead",
+  payUpiInstead: "Pay online instead",
   paidCash: "Cash at desk",
   paidUpi: "UPI QR",
   paidOnline: "Online (Razorpay)",
