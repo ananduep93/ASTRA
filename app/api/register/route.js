@@ -55,7 +55,7 @@ export async function POST(request) {
       // Only this server can ask for a test registration, and only in test mode (never in production).
       ...(isTestMode() ? { test: "true" } : {}),
     },
-  });
+  }, { retryNetwork: true }); // safe: the idempotency_key makes a repeat the same registration
   if (!res?.ok) return json({ ok: false, error: res?.error ?? "server" }, res?.error === "rate_limited" ? 429 : 400);
 
   backupLater(res.reference, res.resubmitted ? "Details updated" : "Registered");
