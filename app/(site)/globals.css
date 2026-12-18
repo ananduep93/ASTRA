@@ -613,7 +613,9 @@ html[data-world="live"] .hero-title-wrap {
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
-.reg-pill[aria-disabled="true"] .reg-k::after {
+/* The separator and the phone rule below only apply when "Opens soon" (.reg-v) is there: while the
+   status is still loading the pill shows just "Register", which must never be hidden. */
+.reg-pill[aria-disabled="true"]:has(.reg-v) .reg-k::after {
   margin-left: 0.5rem;
   content: "\00B7";
 }
@@ -622,7 +624,7 @@ html[data-world="live"] .hero-title-wrap {
 }
 /* Phones: only "Opens soon" (the screen-reader label still says Register). */
 @media (max-width: 639px) {
-  .reg-pill--nav[aria-disabled="true"] .reg-k {
+  .reg-pill--nav[aria-disabled="true"]:has(.reg-v) .reg-k {
     display: none;
   }
 }
