@@ -1,0 +1,86 @@
+/* MaskedHeading (components/Motion/MaskedHeading.jsx). Font, size and colour come from the caller's
+   class; this file only stacks the layers. */
+.masked-heading {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  -webkit-font-smoothing: antialiased;
+}
+/* The heading for screen readers (the drawn layers are aria-hidden). */
+.masked-heading__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* The real text: it sets the size and line breaks. Plain white until the letters are measured
+   (server HTML, no JS), then invisible under the windowed letters. */
+.masked-heading__measure {
+  display: block;
+}
+.masked-heading[data-ready="true"] .masked-heading__measure {
+  color: transparent;
+}
+.masked-heading__word {
+  display: inline-block;
+  white-space: pre;
+}
+.masked-heading__word:not(:last-child)::after {
+  content: " ";
+}
+.masked-heading__baseline {
+  display: inline-block;
+  width: 0;
+  height: 0;
+}
+.masked-heading__defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+/* The picture, cut to the letter shapes. overflow: hidden keeps it inside the heading's box, so a
+   letter waiting below its line shows nothing: it rises out from behind the line. */
+.masked-heading__clip {
+  position: absolute;
+  inset: 0;
+  display: none;
+  overflow: hidden;
+  pointer-events: none;
+}
+.masked-heading[data-ready="true"] .masked-heading__clip {
+  display: block;
+}
+.masked-heading__media {
+  position: absolute;
+  inset: 0;
+  display: block;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  will-change: transform;
+}
+.masked-heading__source {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+/* A thin outline of every letter: there before the picture arrives, so the heading reads at once. */
+.masked-heading__outline {
+  position: absolute;
+  inset: 0;
+  display: none;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  fill: none;
+  stroke-width: 1px;
+  stroke-linejoin: round;
+}
+.masked-heading[data-ready="true"] .masked-heading__outline {
+  display: block;
+}

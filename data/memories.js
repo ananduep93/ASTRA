@@ -16,17 +16,24 @@ export const memoriesCopy = {
   // Over the reels, under "About ASTRA" (added 2026-12-18).
   reelsKicker: "ASTRA 2026",
   reelsTitle: "ASTRA on Reels",
+  // Seen through the letters of "ASTRA on Reels": a still from reel 2. (The reel itself playing in
+  // the letters was tried 2026-12-18: a fourth video decoding beside the three reels, for no visible
+  // gain while scrolling; MaskedHeading still supports mediaType="video".)
+  reelsTitleImage: "/reels/reel-2.webp",
   reelsHintHover: "Hover a reel to hear it", // mouse: a reel under the pointer plays with sound
   reelsHintTap: "Tap a reel for sound", // touch: the button on each reel
 };
 
 /**
- * "About ASTRA": between the 2026 photos and the reels (text given by the organisers 2026-12-18).
- * A statement, not a big title (so it never looks like "ASTRA on Reels" under it): `lead` is set
- * bright, `rest` softer; together they are the organisers' sentence word for word.
+ * "About ASTRA": its own screen between the 2026 photos and the reels (text given by the organisers
+ * 2026-12-18). `lead` is set bright, `rest` softer; together they are the organisers' sentence word
+ * for word.
  */
 export const aboutCopy = {
+  kicker: "ASTRA 2027",
   title: "About ASTRA",
+  image: "/memories/astra-2026-07.webp", // seen through the title's letters: the 2026 stage
+  squads: "The squads", // over the sliding strip of squad names
   lead: "ASTRA 2027 is an intercollegiate arts and technology festival presented by Don Bosco College, Mampetta,",
   rest: "bringing together creative minds, passionate performers, innovators and future leaders.",
   // The facts row under it: confirmed values only (data/site.js facts; the count is data/programs.js).

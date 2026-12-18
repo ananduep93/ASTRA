@@ -35,6 +35,8 @@ export default function Home() {
         <Memories part="photos" />
         {/* The mission briefing (countdown, numbers, run sheet, venue) is off the page for now
             (2026-12-16); it comes back with <Briefing part="details" /> here. */}
+        {/* "About ASTRA": the statement, the facts and the squads, on its own screen. */}
+        <Memories part="about" />
         {/* "Last year at ASTRA": the 2026 reels. */}
         <Memories part="reels" />
         {/* Then the off-white footer rises over it (the wipe). */}

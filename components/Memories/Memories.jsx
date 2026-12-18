@@ -23,7 +23,7 @@ import { colors } from "@/lib/theme";
 import "./Memories.css";
 import { reels, memoryPosters, memoriesCopy as COPY, aboutCopy as ABOUT } from "@/data/memories";
 import { site, orTBA } from "@/data/site";
-import { programs } from "@/data/programs";
+import { programs, SQUADS } from "@/data/programs";
 
 // The About facts row: confirmed values only ("TBA" while a fact is empty).
 const fact = (label) => orTBA(site.facts.find((f) => f.label === label)?.value);
@@ -32,7 +32,38 @@ const ABOUT_FACTS = [
   { label: ABOUT.facts.venue, value: fact("Venue") },
   { label: ABOUT.facts.programs, value: String(programs.length) },
 ];
+// The organisers' sentence, word for word: the lead bright, the rest softer.
+const ABOUT_PARTS = [
+  { text: ABOUT.lead, className: "memories-about-lead" },
+  { text: ABOUT.rest },
+];
+
+/**
+ * The squads strip under "About ASTRA": the squad names (data/programs.js SQUADS) sliding sideways
+ * on a loop (CSS transform, MEM.marqueeLoop seconds; still under reduced motion). The list is drawn
+ * twice so the loop has no seam; the copy is hidden from screen readers.
+ */
+function SquadStrip() {
+  const row = (copy) => (
+    <ul className="squad-strip-row" aria-hidden={copy ? "true" : undefined}>
+      {SQUADS.map((s) => (
+        <li key={s}>{s}</li>
+      ))}
+    </ul>
+  );
+  return (
+    <div className="squad-strip" style={{ "--strip-loop": `${MEM.marqueeLoop}s` }}>
+      <p className="squad-strip-label">{ABOUT.squads}</p>
+      <div className="squad-strip-track">
+        {row(false)}
+        {row(true)}
+      </div>
+    </div>
+  );
+}
 import { memories as MEM, REDUCED_MOTION_QUERY } from "@/lib/motion";
+import MaskedHeading from "@/components/Motion/MaskedHeading";
+import ScrollReveal from "@/components/Motion/ScrollReveal";
 import { memoriesUi } from "@/lib/siteUi";
 
 const FINE_POINTER = "(hover: hover) and (pointer: fine)";
@@ -424,7 +455,7 @@ export default function Memories({ part = "photos" }) {
     <section
       ref={section}
       className={`memories memories--${part}`}
-      aria-labelledby={part === "photos" ? "memories-title" : "about-title"}
+      aria-labelledby={part === "photos" ? "memories-title" : part === "about" ? "about-title" : "reels-title"}
     >
       <div className="memories-inner">
         {/* The heading shows once, over the posters; the reels further down carry no second copy. */}
@@ -436,17 +467,20 @@ export default function Memories({ part = "photos" }) {
           </h2>
         </div>
         )}
-        {/* The reels card opens with "About ASTRA" (the handover reveals it as .memories-head), then
-            the reels under their own title: photos -> about -> reels stay one continuous dark card. */}
-        {part === "reels" && (
-        <div className="memories-head memories-about">
-          <h2 id="about-title" className="memories-kicker memories-about-label">
-            {ABOUT.title}
-          </h2>
+        {/* "About ASTRA": its own full screen between the photos and the reels (2026-12-18), so the
+            statement and the reels never share one view. The title's letters are windows onto a 2026
+            photo; the sentence brightens word by word as you scroll; the facts; then the squads strip. */}
+        {part === "about" && (
+        <div className="memories-about">
+          <p className="memories-kicker">{ABOUT.kicker}</p>
+          <MaskedHeading
+            id="about-title"
+            className="memories-masked"
+            text={ABOUT.title}
+            src={ABOUT.image}
+          />
           <div className="memories-about-body">
-            <p className="memories-about-text">
-              <span className="memories-about-lead">{ABOUT.lead}</span> {ABOUT.rest}
-            </p>
+            <ScrollReveal className="memories-about-text" parts={ABOUT_PARTS} />
             <dl className="memories-about-facts">
               {ABOUT_FACTS.map((f) => (
                 <div key={f.label}>
@@ -458,10 +492,16 @@ export default function Memories({ part = "photos" }) {
           </div>
         </div>
         )}
+        {part === "about" && <SquadStrip />}
         {part === "reels" && (
         <div className="memories-reels-head">
           <p className="memories-kicker">{COPY.reelsKicker}</p>
-          <h2 className="memories-title">{COPY.reelsTitle}</h2>
+          <MaskedHeading
+            id="reels-title"
+            className="memories-masked"
+            text={COPY.reelsTitle}
+            src={COPY.reelsTitleImage}
+          />
           {mode && mode !== "still" && (
             <p className="memories-hint">{mode === "hover" ? COPY.reelsHintHover : COPY.reelsHintTap}</p>
           )}
