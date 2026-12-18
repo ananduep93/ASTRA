@@ -251,6 +251,11 @@ const vertexShader = /* glsl */ `
   uniform float uDissolve;    // 0..1 the emblem dots breaking away
   uniform float uDrift, uTurb, uPulse, uEdgeFirst;
   uniform float uIntroTime;   // the intro clock (seekable), drives the dissolve flow
+  uniform float uSpark;       // share of dots flashing with the intro's electric charge (0 = none)
+  uniform float uSparkRate, uSparkSize;
+  uniform float uSurge;       // the charge's surge across the finished text: band centre, 0..1 of the width (-9 = off)
+  uniform float uSurgeW, uSurgeShare;
+  varying float vSpark;
   uniform float uEmblemPx;    // dot size (device px) while on the emblem: covers it like the solid image
   uniform float uEmblemLevel; // dot brightness while on the emblem: the image's level
   uniform float uEmblemEdge;  // dot's solid core radius on the emblem (0.12 = the soft letter dot, 0.5 = a hard disc)
@@ -380,6 +385,23 @@ const vertexShader = /* glsl */ `
     float rFull = 0.5 * uEmblemPx * uEmblemScale;
     float rDot = clamp(aEdge * uEdgeDepthPx * uEmblemScale + uEdgeOver, 0.75, rFull);
     px = mix(px, 2.0 * rDot, onEmblem) * (1.0 + 0.15 * pulse);
+    // ELECTRIC CHARGE (intro only): random dots flash and re-pick uSparkRate times a second (jumpy,
+    // like current jumping between them); then a surge runs across the finished text.
+    vSpark = 0.0;
+    if (uSpark > 0.0 || uSurge > -1.0) {
+      float tick = floor(uIntroTime * uSparkRate);
+      float h = fract(sin(aSeed * 917.3 + tick * 12.9898) * 43758.5453);
+      vSpark = step(1.0 - uSpark, h) * (0.55 + 0.45 * fract(h * 37.0));
+      if (uSurge > -1.0) {
+        vec4 clipP = projectionMatrix * mvPosition;
+        float sx = clipP.x / clipP.w * 0.5 + 0.5; // 0..1 across the screen
+        float band = exp(-pow((sx - uSurge) / uSurgeW, 2.0));
+        vSpark = max(vSpark, band * step(1.0 - uSurgeShare, h) + band * 0.35);
+      }
+      vSpark *= max(isLetter, onEmblem); // only dots that are seen (star dots only while on the emblem)
+      vSpark = clamp(vSpark, 0.0, 1.0);
+      px *= 1.0 + uSparkSize * vSpark;
+    }
     gl_PointSize = clamp(px, 1.0, uMaxPx);
     vSize = gl_PointSize;
     gl_Position = projectionMatrix * mvPosition;
@@ -419,6 +441,8 @@ const fragmentShader = /* glsl */ `
   uniform vec3 uShapeCol;
   uniform float uEmblemEdge;
   uniform vec3 uBackScreen; // the backdrop under the emblem (screen values); zero outside the emblem intro
+  uniform vec3 uSparkCol;   // the electric charge's colour (the accent, lifted towards white)
+  varying float vSpark;
   ${bgMaskGLSL}
 
   void main() {
@@ -434,6 +458,7 @@ const fragmentShader = /* glsl */ `
     vec3 col = mix(uLight, uDark, bgWhite(gl_FragCoord.xy));
     col = mix(col, uRedColor, vRed * uRedMix * (1.0 - vShape)) * vLevel + vGlow;
     col = mix(col, uShapeCol, vShape); // on arrival: the index dots' colour
+    col = mix(col, uSparkCol * 1.6, vSpark * (1.0 - vShape)); // the electric flash: bright emerald
     gl_FragColor = vec4(col, a);
     #include <colorspace_fragment>
     // The image layer adds its light onto the backdrop (screen values), so the image reads backdrop + light.
@@ -495,6 +520,13 @@ export default function HeroParticles({ count, detailCount = count }) {
           uEdgeOver: { value: 1 },
           uGlowCol: { value: new THREE.Color(0, 0, 0) },
           uBackScreen: { value: new THREE.Vector3() },
+          uSpark: { value: 0 },
+          uSparkRate: { value: EI.electric.sparkRate },
+          uSparkSize: { value: EI.electric.sparkSize },
+          uSurge: { value: -9 },
+          uSurgeW: { value: EI.electric.surgeWidth },
+          uSurgeShare: { value: EI.electric.surgeShare },
+          uSparkCol: { value: new THREE.Color(colors.accentHover) }, // vivid emerald: reads against the white dots
           uEmblemHalfH: { value: 0.23 },
           uEmblemAspect: { value: emblemMeta.aspect },
           uExit: { value: 0 },
@@ -751,6 +783,8 @@ export default function HeroParticles({ count, detailCount = count }) {
       u.uEmblemMix.value = 1;
       u.uEmblemScale.value = fr.scale;
       u.uDissolve.value = fr.dissolve;
+      u.uSpark.value = fr.spark;
+      u.uSurge.value = fr.surge;
       u.uIntroTime.value = introStatus.t;
       u.uStagger.value = EI.path.stagger;
       u.uCurl.value = EI.path.curl;
@@ -775,6 +809,8 @@ export default function HeroParticles({ count, detailCount = count }) {
       form = running ? Math.max(timeIntro, rangeLinear(p, tl.hold)) : 0;
       u.uAlpha.value = !running ? 0 : it.replay ? 1 : Math.min(1, elapsed / (it.skip ? hero.intro.skipFadeIn : hero.intro.fadeIn));
       u.uEmblemMix.value = 0;
+      u.uSpark.value = 0;
+      u.uSurge.value = -9;
       u.uGlowCol.value.setRGB(0, 0, 0);
       u.uBackScreen.value.set(0, 0, 0);
       u.uStagger.value = hero.path.stagger;
