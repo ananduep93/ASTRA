@@ -1,0 +1,90 @@
+/* Policy pages (components/Legal/LegalPage.jsx). Built on the reg-page shell (register.css);
+   colours and fonts from the theme vars. Body text white on black, the accent only for marks. */
+.legal-updated {
+  margin-top: 0.75rem;
+  font-size: var(--astra-text-small);
+  color: color-mix(in srgb, var(--astra-white) 70%, transparent);
+}
+.legal-body,
+.legal-nav {
+  width: 100%;
+  max-width: 44rem;
+  margin-inline: auto;
+}
+.legal-body {
+  margin-top: var(--astra-space-lg);
+  font-family: var(--astra-font-body);
+  font-size: 1.0625rem;
+  line-height: var(--astra-lh-body);
+  overflow-wrap: anywhere; /* long emails and codes never push the page sideways at 360px */
+}
+.legal-intro {
+  font-size: 1.1875rem;
+}
+.legal-section {
+  margin-top: var(--astra-space-md);
+  padding-top: var(--astra-space-sm);
+  border-top: 1px solid color-mix(in srgb, var(--astra-white) 15%, transparent);
+}
+.legal-section p + p {
+  margin-top: 0.75rem;
+}
+.legal-h {
+  margin-bottom: 0.6rem;
+  font-family: var(--astra-font-display);
+  font-size: var(--astra-text-h3, 1.5rem);
+  line-height: var(--astra-lh-heading);
+  text-transform: uppercase;
+}
+.legal-list {
+  display: grid;
+  gap: 0.4rem;
+  margin-top: 0.6rem;
+  padding-left: 1.2rem;
+  list-style: none;
+}
+.legal-list li {
+  position: relative;
+}
+.legal-list li::before {
+  position: absolute;
+  top: 0.62em;
+  left: -1.1rem;
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 50%;
+  background: var(--astra-accent);
+  content: "";
+}
+.legal-nav {
+  margin-top: var(--astra-space-lg);
+  padding-top: var(--astra-space-sm);
+  border-top: 1px solid color-mix(in srgb, var(--astra-white) 15%, transparent);
+}
+.legal-nav ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  list-style: none;
+}
+.legal-nav a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  color: var(--astra-white);
+  font-size: var(--astra-text-small);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-underline-offset: 0.3em;
+}
+.legal-nav a[aria-current="page"] {
+  text-decoration: underline;
+  text-decoration-color: var(--astra-accent);
+}
+.legal-nav a:hover {
+  color: var(--astra-accent);
+}
+.legal-nav a:focus-visible {
+  outline: 2px solid var(--astra-accent);
+  outline-offset: 3px;
+}

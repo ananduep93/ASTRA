@@ -38,6 +38,8 @@ import { scrollState, getLenis, startTrip } from "@/lib/scrollStore";
 import { stateReveal, isJump } from "@/lib/reveal";
 import { footerUi, menuUi } from "@/lib/siteUi";
 import RegisterPill from "@/components/Nav/RegisterPill";
+import Link from "next/link";
+import { legalLinks, legalCopy } from "@/data/legal";
 import FooterMap from "./FooterMap";
 import FooterWordmark from "./FooterWordmark";
 import { routeHeld } from "@/lib/route";
@@ -380,6 +382,16 @@ export default function Footer() {
 
           <div className="footer-bottom">
             <p>{site.credits}</p>
+            {/* Contact, terms, privacy, refunds, delivery (data/legal.js): Razorpay checks these links. */}
+            <nav className="footer-legal" aria-label={legalCopy.nav}>
+              <ul>
+                {legalLinks.map((l) => (
+                  <li key={l.href}>
+                    <Link href={l.href}>{l.label}</Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
             <button type="button" className="footer-top" onClick={backToTop}>
               {COPY.backToTop}
               <span aria-hidden="true">↑</span>

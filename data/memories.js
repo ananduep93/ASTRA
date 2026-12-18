@@ -13,6 +13,14 @@ export const memoriesCopy = {
   carousel: "ASTRA 2026 photos",
   play: "Play with sound",
   pause: "Pause",
+  // Over the reels, under "About ASTRA" (added 2026-12-18).
+  reelsTitle: "ASTRA on Reels",
+};
+
+/** "About ASTRA": between the 2026 photos and the reels (text given by the organisers 2026-12-18). */
+export const aboutCopy = {
+  title: "About ASTRA",
+  text: "ASTRA 2027 is an intercollegiate arts and technology festival presented by Don Bosco College, Mampetta, bringing together creative minds, passionate performers, innovators and future leaders.",
 };
 
 export const reels = [

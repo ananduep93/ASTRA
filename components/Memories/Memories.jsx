@@ -21,7 +21,7 @@ import DecayVideo, { decayAvailable } from "./DecayVideo";
 import CircularCarousel from "./CircularCarousel";
 import { colors } from "@/lib/theme";
 import "./Memories.css";
-import { reels, memoryPosters, memoriesCopy as COPY } from "@/data/memories";
+import { reels, memoryPosters, memoriesCopy as COPY, aboutCopy as ABOUT } from "@/data/memories";
 import { memories as MEM, REDUCED_MOTION_QUERY } from "@/lib/motion";
 import { memoriesUi } from "@/lib/siteUi";
 
@@ -414,8 +414,7 @@ export default function Memories({ part = "photos" }) {
     <section
       ref={section}
       className={`memories memories--${part}`}
-      aria-labelledby={part === "photos" ? "memories-title" : undefined}
-      aria-label={part === "reels" ? COPY.title : undefined}
+      aria-labelledby={part === "photos" ? "memories-title" : "about-title"}
     >
       <div className="memories-inner">
         {/* The heading shows once, over the posters; the reels further down carry no second copy. */}
@@ -426,6 +425,19 @@ export default function Memories({ part = "photos" }) {
             {COPY.title}
           </h2>
         </div>
+        )}
+        {/* The reels card opens with "About ASTRA" (the handover reveals it as .memories-head), then
+            the reels under their own title: photos -> about -> reels stay one continuous dark card. */}
+        {part === "reels" && (
+        <div className="memories-head memories-about">
+          <h2 id="about-title" className="memories-title">
+            {ABOUT.title}
+          </h2>
+          <p className="memories-about-text">{ABOUT.text}</p>
+        </div>
+        )}
+        {part === "reels" && (
+        <h2 className="memories-title memories-reels-title">{COPY.reelsTitle}</h2>
         )}
         {part === "reels" && (
         <div className="memories-reels">

@@ -1640,6 +1640,23 @@ button.squad-row:focus-visible .squad-name {
   border-top: 1px solid color-mix(in srgb, currentColor 15%, transparent);
   font-size: 0.875rem;
 }
+.footer-legal ul {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 1.1rem;
+  list-style: none;
+}
+.footer-legal a {
+  display: inline-flex;
+  min-height: 44px; /* tap target */
+  align-items: center;
+  color: inherit;
+  text-underline-offset: 0.25em;
+}
+.footer-legal a:hover {
+  text-decoration-color: var(--astra-accent-deep);
+}
 .footer-top {
   display: inline-flex;
   min-height: 44px;

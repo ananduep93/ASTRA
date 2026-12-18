@@ -61,6 +61,16 @@
   letter-spacing: 0.02em;
   color: color-mix(in srgb, var(--astra-white) 82%, transparent); /* was 60%: too faint on the posters' glow */
 }
+/* "About ASTRA" at the top of the reels card, then the "ASTRA on Reels" title. */
+.memories-about-text {
+  max-width: 46rem;
+  margin: clamp(1rem, 2.5vw, 1.5rem) 0 0;
+  font: 400 clamp(1.0625rem, 1.6vw, 1.375rem) / 1.55 var(--astra-font-body);
+  color: color-mix(in srgb, var(--astra-white) 86%, transparent);
+}
+.memories-reels-title {
+  margin-top: clamp(2rem, 6vw, 4.5rem);
+}
 .memories-reels {
   display: flex;
   justify-content: center;

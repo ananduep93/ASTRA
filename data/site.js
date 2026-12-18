@@ -52,6 +52,10 @@ export const site = {
     { label: "Phone", value: "", href: "" },
   ],
 
+  // The college's full postal address, for the policy pages (data/legal.js; Razorpay checks it).
+  // Shown as "TBA" while empty. Fill in only once confirmed.
+  address: "",
+
   // Hidden while empty. Example: { label: "Instagram", href: "https://instagram.com/..." }
   socials: [
     { label: "Instagram", href: "" },
