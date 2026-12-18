@@ -22,6 +22,16 @@ import CircularCarousel from "./CircularCarousel";
 import { colors } from "@/lib/theme";
 import "./Memories.css";
 import { reels, memoryPosters, memoriesCopy as COPY, aboutCopy as ABOUT } from "@/data/memories";
+import { site, orTBA } from "@/data/site";
+import { programs } from "@/data/programs";
+
+// The About facts row: confirmed values only ("TBA" while a fact is empty).
+const fact = (label) => orTBA(site.facts.find((f) => f.label === label)?.value);
+const ABOUT_FACTS = [
+  { label: ABOUT.facts.date, value: fact("Date") },
+  { label: ABOUT.facts.venue, value: fact("Venue") },
+  { label: ABOUT.facts.programs, value: String(programs.length) },
+];
 import { memories as MEM, REDUCED_MOTION_QUERY } from "@/lib/motion";
 import { memoriesUi } from "@/lib/siteUi";
 
@@ -430,14 +440,32 @@ export default function Memories({ part = "photos" }) {
             the reels under their own title: photos -> about -> reels stay one continuous dark card. */}
         {part === "reels" && (
         <div className="memories-head memories-about">
-          <h2 id="about-title" className="memories-title">
+          <h2 id="about-title" className="memories-kicker memories-about-label">
             {ABOUT.title}
           </h2>
-          <p className="memories-about-text">{ABOUT.text}</p>
+          <div className="memories-about-body">
+            <p className="memories-about-text">
+              <span className="memories-about-lead">{ABOUT.lead}</span> {ABOUT.rest}
+            </p>
+            <dl className="memories-about-facts">
+              {ABOUT_FACTS.map((f) => (
+                <div key={f.label}>
+                  <dt>{f.label}</dt>
+                  <dd>{f.value}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
         </div>
         )}
         {part === "reels" && (
-        <h2 className="memories-title memories-reels-title">{COPY.reelsTitle}</h2>
+        <div className="memories-reels-head">
+          <p className="memories-kicker">{COPY.reelsKicker}</p>
+          <h2 className="memories-title">{COPY.reelsTitle}</h2>
+          {mode && mode !== "still" && (
+            <p className="memories-hint">{mode === "hover" ? COPY.reelsHintHover : COPY.reelsHintTap}</p>
+          )}
+        </div>
         )}
         {part === "reels" && (
         <div className="memories-reels">

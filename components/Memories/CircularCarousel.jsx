@@ -304,6 +304,13 @@ const CircularCarousel = ({
     const state = stateRef.current;
     let raf = 0;
     let visible = true;
+    // The last value written per card (render() skips unchanged writes).
+    const written = [];
+    // While the PAGE scrolls the ring holds still (its drift resumes once the page has been still for
+    // MEM.ring.scrollRestMs): a drifting ring restyles and re-layers its ~80 3D strips every frame,
+    // which halved the frame rate scrolling past it (measured 2026-12-18). Dragging and the intro still run.
+    let scrollingUntil = 0;
+    let scrollTimer = 0;
 
     const nearest = (angle) => Math.round(angle / settingsRef.current.step) * settingsRef.current.step;
 
@@ -494,13 +501,21 @@ const CircularCarousel = ({
           if (s.layout.billboard) transform += ` rotateY(${-(base + angle)}deg)`;
         }
         if (mod.lift) transform += s.axis === "x" ? ` translateX(${mod.lift}px)` : ` translateY(${mod.lift}px)`;
-        card.style.transform = transform;
+        // Write only what changed (2026-12-18): every style write restyles the card's ~36 elements, and
+        // after the intro the card transforms never change, the visibility rarely, the fade slowly.
+        // (A new element at this index, e.g. after the photo list changes, starts with a fresh record.)
+        if (written[index]?.el !== card) written[index] = { el: card, transform: "", visibility: null, depth: "" };
+        const last = written[index];
+        if (transform !== last.transform) card.style.transform = last.transform = transform;
 
         const world = wrap(base + angle);
         const facing = Math.cos(world * TO_RAD);
-        if (s.layout.inward) card.style.visibility = Math.abs(world) > 86 ? "hidden" : "";
-        const fade = s.depthFade * Math.pow((1 - facing) / 2, 1.25);
-        card.style.setProperty("--cc-depth", fade.toFixed(3));
+        if (s.layout.inward) {
+          const visibility = Math.abs(world) > 86 ? "hidden" : "";
+          if (visibility !== last.visibility) card.style.visibility = last.visibility = visibility;
+        }
+        const depth = (s.depthFade * Math.pow((1 - facing) / 2, 1.25)).toFixed(2);
+        if (depth !== last.depth) card.style.setProperty("--cc-depth", (last.depth = depth));
       }
 
       const index = ((Math.round(-state.angle / s.step) % s.count) + s.count) % s.count || 0;
@@ -514,6 +529,11 @@ const CircularCarousel = ({
     const frame = (now) => {
       raf = 0;
       const s = settingsRef.current;
+      if (now < scrollingUntil && !state.drag && !state.intro && state.target === null) {
+        // Page scrolling: sleep (no style writes); onScroll wakes it when the page is still again.
+        state.last = 0;
+        return;
+      }
       const dt = state.last ? Math.min((now - state.last) / 1000, 0.05) : 1 / 60;
       state.last = now;
       const busy = advance(s, dt, now);
@@ -574,6 +594,13 @@ const CircularCarousel = ({
     };
     root.addEventListener("wheel", onWheel, { passive: false });
     document.addEventListener("visibilitychange", onVisibility);
+    const onScroll = () => {
+      if (!visible) return;
+      scrollingUntil = performance.now() + MEM.ring.scrollRestMs;
+      clearTimeout(scrollTimer);
+      scrollTimer = setTimeout(wake, MEM.ring.scrollRestMs + 16);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
 
     measure();
     render(settingsRef.current, performance.now());
@@ -584,7 +611,9 @@ const CircularCarousel = ({
       resize.disconnect();
       io.disconnect();
       clearTimeout(state.wheelTimer);
+      clearTimeout(scrollTimer);
       root.removeEventListener("wheel", onWheel);
+      window.removeEventListener("scroll", onScroll);
       document.removeEventListener("visibilitychange", onVisibility);
     };
   }, []);

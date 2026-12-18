@@ -14,13 +14,23 @@ export const memoriesCopy = {
   play: "Play with sound",
   pause: "Pause",
   // Over the reels, under "About ASTRA" (added 2026-12-18).
+  reelsKicker: "ASTRA 2026",
   reelsTitle: "ASTRA on Reels",
+  reelsHintHover: "Hover a reel to hear it", // mouse: a reel under the pointer plays with sound
+  reelsHintTap: "Tap a reel for sound", // touch: the button on each reel
 };
 
-/** "About ASTRA": between the 2026 photos and the reels (text given by the organisers 2026-12-18). */
+/**
+ * "About ASTRA": between the 2026 photos and the reels (text given by the organisers 2026-12-18).
+ * A statement, not a big title (so it never looks like "ASTRA on Reels" under it): `lead` is set
+ * bright, `rest` softer; together they are the organisers' sentence word for word.
+ */
 export const aboutCopy = {
   title: "About ASTRA",
-  text: "ASTRA 2027 is an intercollegiate arts and technology festival presented by Don Bosco College, Mampetta, bringing together creative minds, passionate performers, innovators and future leaders.",
+  lead: "ASTRA 2027 is an intercollegiate arts and technology festival presented by Don Bosco College, Mampetta,",
+  rest: "bringing together creative minds, passionate performers, innovators and future leaders.",
+  // The facts row under it: confirmed values only (data/site.js facts; the count is data/programs.js).
+  facts: { date: "Date", venue: "Venue", programs: "Programs" },
 };
 
 export const reels = [
