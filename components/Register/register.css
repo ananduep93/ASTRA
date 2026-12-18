@@ -331,6 +331,39 @@
   border-style: solid;
   box-shadow: 0 0 0 1px var(--astra-danger);
 }
+/* Quick picks under a field (Year): tap to fill. 44px tall targets, the accent when chosen. */
+.reg-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.reg-quick-chip {
+  min-height: 44px;
+  padding: 0 1rem;
+  border: 1px solid color-mix(in srgb, var(--astra-white) 28%, transparent);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--astra-white);
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color var(--astra-dur-fast) var(--astra-ease-out),
+    border-color var(--astra-dur-fast) var(--astra-ease-out),
+    transform var(--astra-dur-fast) var(--astra-ease-out);
+}
+.reg-quick-chip:active {
+  transform: scale(0.96);
+}
+.reg-quick-chip[aria-pressed="true"] {
+  border-color: var(--astra-accent);
+  background: color-mix(in srgb, var(--astra-accent) 18%, transparent);
+}
+.reg-quick-chip:focus-visible {
+  outline: 2px solid var(--astra-accent);
+  outline-offset: 2px;
+}
 .reg-picks {
   display: grid;
   gap: 0.4rem;

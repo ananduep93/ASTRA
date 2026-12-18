@@ -399,6 +399,8 @@ function DetailsForm({ program, initial, onDone, onError }) {
           inputMode={f.type === "tel" ? "tel" : undefined}
           pattern={f.type === "tel" ? PHONE_PATTERN : undefined}
           invalid={bad === f.key}
+          suggest={f.suggest}
+          chips={f.chips}
         />
       ))}
       {extra.map((f) =>
@@ -877,12 +879,27 @@ function Done({ pending, onAnother }) {
 }
 
 /* ------------------------------------------------------------ fields */
-export function Field({ label, hint, invalid, ...input }) {
+export function Field({ label, hint, invalid, suggest, chips, ...input }) {
   const id = useId();
   return (
     <div className="reg-field">
       <label htmlFor={id}>{label}</label>
-      <input id={id} aria-invalid={invalid || undefined} aria-describedby={hint ? `${id}-hint` : undefined} {...input} />
+      <input id={id} aria-invalid={invalid || undefined} aria-describedby={hint ? `${id}-hint` : undefined} list={suggest ? `${id}-list` : undefined} {...input} />
+      {suggest && (
+        <datalist id={`${id}-list`}>
+          {suggest.map((s) => <option key={s} value={s} />)}
+        </datalist>
+      )}
+      {chips && (
+        // Quick picks: one tap fills the box above (same onChange as typing).
+        <div className="reg-quick" role="group" aria-label={`${label}: quick picks`}>
+          {chips.map((c) => (
+            <button key={c} type="button" className="reg-quick-chip" aria-pressed={input.value === c} onClick={() => input.onChange?.({ target: { value: c } })}>
+              {c}
+            </button>
+          ))}
+        </div>
+      )}
       {hint && <p id={`${id}-hint`} className="reg-hint">{hint}</p>}
     </div>
   );

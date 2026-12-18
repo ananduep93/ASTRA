@@ -26,8 +26,12 @@ export const BASE_FIELDS = [
   { key: "phone", label: "Mobile number", type: "tel", required: true, autoComplete: "tel-national", hint: "10-digit Indian mobile. You need it to check your status." },
   { key: "email", label: "Email", type: "email", required: true, max: 254, autoComplete: "email" },
   { key: "college_name", label: "College", type: "text", required: true, min: 2, max: 160, autoComplete: "organization" },
-  { key: "course", label: "Course", type: "text", required: true, min: 1, max: 60, placeholder: "e.g. BCom" },
-  { key: "year", label: "Year", type: "text", required: true, min: 1, max: 20, placeholder: "e.g. 2nd year" },
+  // suggest: the phone's keyboard offers these as you type (a <datalist>); anything else can still be typed.
+  { key: "course", label: "Course", type: "text", required: true, min: 1, max: 60, placeholder: "e.g. BCom", autoComplete: "off",
+    suggest: ["BCom", "BBA", "BCA", "BSc", "BA", "BVoc", "MCom", "MBA", "MCA", "MSc", "MA"] },
+  // chips: one tap fills the box; the box stays for anything else (e.g. "5th year").
+  { key: "year", label: "Year", type: "text", required: true, min: 1, max: 20, placeholder: "e.g. 2nd year",
+    chips: ["1st year", "2nd year", "3rd year", "PG"] },
 ];
 
 /** On every 2026 form, so on every 2027 form. Stored in registrations.extra. */

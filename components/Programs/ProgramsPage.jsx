@@ -9,8 +9,11 @@
  * /programs/<slug> (components/Programs/ProgramDetail.jsx, path mode); `initialId` comes from a
  * direct load of that URL. The 3D canvas behind is the shared one (app/(site)/(world)/layout.js).
  */
-import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from "react";
+
+const noSub = () => () => {};
 import Link from "next/link";
+import { createPortal } from "react-dom";
 import { SQUADS, programsBySquad } from "@/data/programs";
 import { ORDERED } from "@/lib/programOrder";
 import { catSlug } from "@/lib/category";
@@ -33,6 +36,8 @@ const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayout
 
 export default function ProgramsPage() {
   const [cat, setCat] = useState(null);
+  // true in the browser, false on the server (no effect + setState round trip).
+  const mounted = useSyncExternalStore(noSub, () => true, () => false);
 
   // The URL's filter, before the first paint (the server renders all of them: the full list for SEO).
   useIsoLayoutEffect(() => {
@@ -84,15 +89,20 @@ export default function ProgramsPage() {
     </div>
   );
 
+  // In the top bar's left corner, level with Register (fixed, like them). Once mounted it is placed
+  // in <body> (a portal), beside the nav: inside the page's layer the glass navbar would cover it.
+  const back = (
+    <Link href="/" className="programs-back" onClick={onBack} data-arrive>
+      <span className="programs-back-arrow" aria-hidden="true">
+        ←
+      </span>
+      {COPY.back}
+    </Link>
+  );
+
   return (
     <>
-      {/* In the top bar's empty left corner, level with Register and the menu (fixed, like them). */}
-      <Link href="/" className="programs-back" onClick={onBack} data-arrive>
-        <span className="programs-back-arrow" aria-hidden="true">
-          ←
-        </span>
-        {COPY.back}
-      </Link>
+      {mounted ? createPortal(back, document.body) : back}
       <main className="programs-page">
         {/* Re-keyed per filter: the index measures its rows once (lib/motion.js missionIndex). */}
         <MissionIndex key={cat ?? "all"} ids={ids} allHref={null} variant="all" bar={bar} listLabel={COPY.listLabel(cat)} />

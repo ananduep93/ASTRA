@@ -535,6 +535,10 @@ html[data-nav-glass] .hud-corner[data-corner="tl"],
 html[data-nav-glass] .hud-corner[data-corner="tr"] {
   visibility: hidden;
 }
+/* /programs: its Back link takes the logo's corner (it sits above the glass, beside the pills). */
+:root[data-page="programs"] .nav-glass-mark {
+  display: none;
+}
 .nav-glass-svg {
   position: absolute;
   width: 0;
