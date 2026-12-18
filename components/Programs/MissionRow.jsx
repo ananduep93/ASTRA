@@ -14,6 +14,10 @@
  *    (CSS scroll-snap: swipe on touch, drag or arrows with a mouse).
  *  The row of buttons is always in the page: in gallery mode it is visually hidden but keeps
  *  screen readers and Tab working (focusing a mission brings its card to the centre).
+ *  DRIFT (gallery mode, 2026-12-18): while the section is on screen the cards glide through the
+ *  missions by themselves (missionRow.drift.speed, back and forth); a finger or mouse on the stage,
+ *  a mouse hovering it, keyboard focus in the section, or any step pauses it (drift.resume seconds
+ *  after the last one). The page scroll never moves it: scrolling simply goes on to the next part.
  *  A card press opens that mission's registration panel (as the index rows did). No "All N
  *  missions" button here (2026-12-17): every mission is in the gallery; /programs stays in the menu.
  * It also publishes the story's scroll map (lib/journey.js): the 3D scene holds black behind this
@@ -87,6 +91,9 @@ export default function MissionRow() {
   const [active, setActive] = useState(0);
   const [edge, setEdge] = useState({ start: true, end: false });
   const curved = gallery && !failed;
+  const activeRef = useRef(0); // the shown mission, for the drift loop
+  const fromDrift = useRef(false); // this active change came from the drift (the position is already set)
+  const lastInput = useRef(0); // performance.now() of the visitor's last step / press
 
   useEffect(() => {
     const mq = window.matchMedia(FINE_POINTER);
@@ -125,7 +132,12 @@ export default function MissionRow() {
 
   // The gallery follows the active mission; the progress bar too.
   useEffect(() => {
-    follow.current.pos = active;
+    activeRef.current = active;
+    if (fromDrift.current) fromDrift.current = false; // the drift moved the cards smoothly: keep its position
+    else {
+      follow.current.pos = active;
+      lastInput.current = performance.now();
+    }
     if (curved && bar.current) bar.current.style.transform = `scaleX(${((active + 1) / N).toFixed(4)})`;
   }, [active, curved]);
 
@@ -140,7 +152,90 @@ export default function MissionRow() {
     return () => io.disconnect();
   }, [curved]);
 
-  const stepBy = (dir) => setActive((k) => clamp(k + dir, 0, N - 1));
+  const stepBy = (dir) => {
+    lastInput.current = performance.now();
+    setActive((k) => clamp(Math.round(follow.current.pos) + dir, 0, N - 1)); // from where the drift has got to
+  };
+
+  // The drift: the cards glide through the missions by themselves (see the header).
+  useEffect(() => {
+    if (!curved) return undefined;
+    const el = stage.current;
+    const sec = root.current;
+    let raf = 0;
+    let last = 0;
+    let dir = 1;
+    let visible = false;
+    let hover = false;
+    let down = false;
+    const tick = (now) => {
+      raf = 0;
+      if (!visible || document.hidden) {
+        last = 0;
+        return; // asleep until it is back on screen / the tab is back
+      }
+      raf = requestAnimationFrame(tick);
+      const dt = last ? Math.min(0.05, (now - last) / 1000) : 0;
+      last = now;
+      const f = follow.current;
+      const focused = sec.contains(document.activeElement) && document.activeElement !== sec;
+      if (!f.on || hover || down || f.drag || focused || now - lastInput.current < MR.drift.resume * 1000) return;
+      let p = f.pos + dir * MR.drift.speed * dt;
+      if (p >= N - 1) {
+        p = N - 1;
+        dir = -1;
+      } else if (p <= 0) {
+        p = 0;
+        dir = 1;
+      }
+      f.pos = p;
+      const k = Math.round(p);
+      if (k !== activeRef.current) {
+        activeRef.current = k;
+        fromDrift.current = true;
+        setActive(k);
+      }
+    };
+    const wake = () => {
+      if (!raf && visible && !document.hidden) raf = requestAnimationFrame(tick);
+    };
+    const io = new IntersectionObserver(([e]) => {
+      visible = e.isIntersecting;
+      wake();
+    }, { threshold: 0.2 });
+    io.observe(el);
+    const input = () => (lastInput.current = performance.now());
+    const onDown = () => {
+      down = true;
+      input();
+    };
+    const onUp = () => {
+      down = false;
+      input();
+    };
+    const onEnter = (e) => e.pointerType === "mouse" && (hover = true);
+    const onLeave = (e) => {
+      if (e.pointerType !== "mouse") return;
+      hover = false;
+      input();
+    };
+    el.addEventListener("pointerdown", onDown);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
+    el.addEventListener("pointerenter", onEnter);
+    el.addEventListener("pointerleave", onLeave);
+    document.addEventListener("visibilitychange", wake);
+    return () => {
+      cancelAnimationFrame(raf);
+      io.disconnect();
+      el.removeEventListener("pointerdown", onDown);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+      el.removeEventListener("pointerenter", onEnter);
+      el.removeEventListener("pointerleave", onLeave);
+      document.removeEventListener("visibilitychange", wake);
+    };
+  }, [curved]);
 
   // Touch: a sideways swipe on the stage steps one mission (the cards follow the finger, at most one
   // card); an up / down swipe is the page's (touch-action: pan-y), the browser then cancels this.
