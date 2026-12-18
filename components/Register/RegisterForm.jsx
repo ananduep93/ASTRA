@@ -6,7 +6,9 @@
  *
  * The browser only talks to our server (/api/register...). Price, seats and status are decided in
  * the database; the server re-checks every field. Draft answers (not phone / email) survive a
- * refresh in sessionStorage; a started payment resumes too (the phone is asked again).
+ * refresh in sessionStorage; a started payment resumes too, with its phone (2026-12-18: kept in this
+ * tab's sessionStorage, gone when the tab closes, so the pay step never asks for it a second time;
+ * the field still shows if it is somehow missing).
  *
  * Payment, two ways (the student picks on the pay step). No payment gateway:
  *  - UPI QR: the college QR image (public/payments/upi-qr.png) is shown with the exact fee. The student pays in
@@ -90,9 +92,7 @@ export default function RegisterForm({ slug, onPick, headingId }) {
   }, [step, onPick]);
 
   function finishPending(p) {
-    const stored = { ...p };
-    delete stored.phone; // the phone stays in memory only
-    write(PENDING, stored);
+    write(PENDING, p); // with the phone (this tab only): the pay step must not ask for it again
     setPending(p);
     go(stepFor(p));
   }
@@ -516,12 +516,10 @@ function PayStep({ pending, onDone, setError }) {
     if (way === "online") loadCheckout();
   }, [way]);
 
-  // Keep the pending registration across a refresh, without the phone number.
+  // Keep the pending registration across a refresh (with the phone, this tab only).
   useEffect(() => {
-    const rest = { ...pending };
-    delete rest.phone;
-    write(PENDING, rest);
-  }, [pending]);
+    write(PENDING, /\d{10}/.test(phone.replace(/\D/g, "")) ? { ...pending, phone } : pending); // a whole number only
+  }, [pending, phone]);
 
   const fail = (code) => {
     setBusy(false);
@@ -741,12 +739,10 @@ function CashPass({ pending, onDone, onOnline, setError }) {
   }, [onDone, setError]);
   const ok = /\d{10}/.test(phone.replace(/\D/g, ""));
 
-  // Keep it across a refresh (without the phone).
+  // Keep it across a refresh (with the phone, this tab only).
   useEffect(() => {
-    const rest = { ...pending };
-    delete rest.phone;
-    write(PENDING, rest);
-  }, [pending]);
+    write(PENDING, /\d{10}/.test(phone.replace(/\D/g, "")) ? { ...pending, phone } : pending); // a whole number only
+  }, [pending, phone]);
 
   // Ask "paid yet?" every few seconds while the page is visible; the desk's save flips it to the receipt.
   useEffect(() => {

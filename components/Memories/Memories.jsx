@@ -23,7 +23,7 @@ import { colors } from "@/lib/theme";
 import "./Memories.css";
 import { reels, memoryPosters, memoriesCopy as COPY, aboutCopy as ABOUT } from "@/data/memories";
 import { site, orTBA } from "@/data/site";
-import { programs, SQUADS } from "@/data/programs";
+import { programs } from "@/data/programs";
 
 // The About facts row: confirmed values only ("TBA" while a fact is empty).
 const fact = (label) => orTBA(site.facts.find((f) => f.label === label)?.value);
@@ -38,29 +38,6 @@ const ABOUT_PARTS = [
   { text: ABOUT.rest },
 ];
 
-/**
- * The squads strip under "About ASTRA": the squad names (data/programs.js SQUADS) sliding sideways
- * on a loop (CSS transform, MEM.marqueeLoop seconds; still under reduced motion). The list is drawn
- * twice so the loop has no seam; the copy is hidden from screen readers.
- */
-function SquadStrip() {
-  const row = (copy) => (
-    <ul className="squad-strip-row" aria-hidden={copy ? "true" : undefined}>
-      {SQUADS.map((s) => (
-        <li key={s}>{s}</li>
-      ))}
-    </ul>
-  );
-  return (
-    <div className="squad-strip" style={{ "--strip-loop": `${MEM.marqueeLoop}s` }}>
-      <p className="squad-strip-label">{ABOUT.squads}</p>
-      <div className="squad-strip-track">
-        {row(false)}
-        {row(true)}
-      </div>
-    </div>
-  );
-}
 import { memories as MEM, REDUCED_MOTION_QUERY } from "@/lib/motion";
 import MaskedHeading from "@/components/Motion/MaskedHeading";
 import ScrollReveal from "@/components/Motion/ScrollReveal";
@@ -119,21 +96,6 @@ function takeSound(v) {
 /** Sound may start without a click only after the visitor has interacted with the page (browser rule). */
 const mayUnmute = () => (navigator.userActivation ? navigator.userActivation.hasBeenActive : true);
 
-// Both icons are rendered; CSS shows one from .reel[data-playing] (no React re-render on play / pause).
-function PlayIcon() {
-  return (
-    <>
-      <svg className="reel-icon-pause" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
-        <rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor" />
-        <rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor" />
-      </svg>
-      <svg className="reel-icon-play" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
-        <path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.6-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z" fill="currentColor" />
-      </svg>
-    </>
-  );
-}
-
 /**
  * One reel. mode (decided after hydration; null on the server):
  *  - "hover" (mouse): reels on screen play muted; the one under the mouse plays with sound and
@@ -158,16 +120,8 @@ function Reel({ reel, decay, mode }) {
     let cancelStart = () => {};
     // Play / pause written straight to the DOM: a React re-render per reel stalled the scroll when
     // several reels started at once (the memories entry).
-    const btn = root.current?.querySelector(".reel-play");
     const sync = () => {
-      // Touch: a reel playing muted on its own still offers "Play with sound" (the play icon).
-      const on = !v.paused && !(mode === "tap" && v.muted);
-      root.current?.setAttribute("data-playing", on ? "true" : "false");
-      root.current?.setAttribute("data-autoplay", mode === "tap" && !v.paused && v.muted ? "true" : "false");
-      if (btn) {
-        btn.setAttribute("aria-pressed", on ? "true" : "false");
-        btn.setAttribute("aria-label", on ? COPY.pause : COPY.play);
-      }
+      root.current?.setAttribute("data-playing", !v.paused ? "true" : "false");
     };
     v.addEventListener("play", sync);
     v.addEventListener("pause", sync);
@@ -250,14 +204,9 @@ function Reel({ reel, decay, mode }) {
     }
   };
 
-  // Tap mode: play with sound / pause. Hover mode: a click on the reel turns its sound on / off
-  // (browsers allow sound on hover only after the visitor has clicked the page once).
-  const toggleTap = () => {
-    const v = video.current;
-    if (!v) return;
-    if (v.paused || v.muted) playLoud(); // paused, or playing muted on its own: sound on
-    else v.pause();
-  };
+  // A tap / click on the reel turns its sound on / off (touch: no button since 2026-12-18; the
+  // reel on screen plays by itself, a swipe hands over to the next, scrolling away stops it).
+  // Browsers allow sound on hover only after the visitor has clicked the page once.
   const toggleSound = () => {
     const v = video.current;
     if (!v) return;
@@ -286,20 +235,9 @@ function Reel({ reel, decay, mode }) {
         playsInline
         preload={mode === "hover" || mode === "tap" ? "metadata" : "none"}
         aria-label={reel.label}
-        onClick={mode === "tap" ? toggleTap : mode === "hover" ? toggleSound : undefined}
+        onClick={mode === "tap" || mode === "hover" ? toggleSound : undefined}
       />
       {decay && <DecayVideo videoRef={video} rootRef={root} />}
-      {mode === "tap" && (
-        <button
-          type="button"
-          className="reel-play"
-          onClick={toggleTap}
-          aria-pressed="false"
-          aria-label={COPY.play}
-        >
-          <PlayIcon />
-        </button>
-      )}
     </figure>
   );
 }
@@ -469,10 +407,9 @@ export default function Memories({ part = "photos" }) {
         )}
         {/* "About ASTRA": its own full screen between the photos and the reels (2026-12-18), so the
             statement and the reels never share one view. The title's letters are windows onto a 2026
-            photo; the sentence brightens word by word as you scroll; the facts; then the squads strip. */}
+            photo; the sentence brightens word by word as you scroll; the facts beside it. */}
         {part === "about" && (
         <div className="memories-about">
-          <p className="memories-kicker">{ABOUT.kicker}</p>
           <MaskedHeading
             id="about-title"
             className="memories-masked"
@@ -492,10 +429,8 @@ export default function Memories({ part = "photos" }) {
           </div>
         </div>
         )}
-        {part === "about" && <SquadStrip />}
         {part === "reels" && (
         <div className="memories-reels-head">
-          <p className="memories-kicker">{COPY.reelsKicker}</p>
           <MaskedHeading
             id="reels-title"
             className="memories-masked"
