@@ -278,6 +278,8 @@ const vertexShader = /* glsl */ `
   uniform float uHand;        // 0..1 the index's own dots take over (cross-fade on the same points)
   uniform float uShapeDy;     // the shape box's offset from its stuck place (world units)
   uniform float uShapeSize;   // the index dots' size, in letter-plane units
+  uniform float uBurst;       // 0..1 the dots breaking apart as the hero scrolls away (heroExit.burst)
+  uniform vec4 uBurstK;       // spread, depth, curl, spark share
 
   varying float vAlpha;
   varying float vShape;
@@ -374,6 +376,19 @@ const vertexShader = /* glsl */ `
     // Still on the sheet: fades with it. In flight: the duplicates fade, and all hand over at the end.
     float riding = 1.0 - smoothstep(0.0, 0.2, fl);
     float exitA = mix(1.0 - uHand, uSheetFade, riding) * mix(1.0, aKeep, smoothstep(0.35, 0.95, fl));
+    // Scroll-away burst: each dot leaves at its own moment, outward + toward the camera on a curl,
+    // flashing (a share of them) as it breaks off, and fading out before it is far.
+    float burstSpark = 0.0;
+    if (uBurst > 0.0) {
+      float bl = clamp((uBurst - aSeed * 0.4) / 0.6, 0.0, 1.0);
+      float be = bl * bl * (3.0 - 2.0 * bl);
+      vec2 dir = normalize(aTarget.xy + vec2(aSeed - 0.5, fract(aSeed * 7.13) - 0.5) * 0.9 + 1e-4);
+      pos.xy += dir * be * uBurstK.x * (0.4 + aSeed) + curl2(aTarget.xy * 1.3 + aSeed * 5.0, uTime * 0.6) * be * uBurstK.z;
+      pos.z += be * uBurstK.y * (0.3 + aSeed);
+      exitA *= 1.0 - smoothstep(0.45, 1.0, bl);
+      float hb = fract(sin(aSeed * 311.7) * 43758.5453);
+      burstSpark = step(1.0 - uBurstK.w, hb) * sin(3.14159265 * min(bl * 1.6, 1.0));
+    }
     vShape = fe;
 
     vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
@@ -402,6 +417,7 @@ const vertexShader = /* glsl */ `
       vSpark = clamp(vSpark, 0.0, 1.0);
       px *= 1.0 + uSparkSize * vSpark;
     }
+    vSpark = max(vSpark, burstSpark * isLetter);
     gl_PointSize = clamp(px, 1.0, uMaxPx);
     vSize = gl_PointSize;
     gl_Position = projectionMatrix * mvPosition;
@@ -539,6 +555,8 @@ export default function HeroParticles({ count, detailCount = count }) {
           uSheetA: { value: 0 },
           uSheetK: { value: 1 },
           uSheetFade: { value: 1 },
+          uBurst: { value: 0 },
+          uBurstK: { value: new THREE.Vector4(HX.burst.spread, HX.burst.depth, HX.burst.curl, HX.burst.spark) },
           uHand: { value: 0 },
           uShapeDy: { value: 0 },
           uShapeSize: { value: journey.field.size * PLANE_K },
@@ -876,6 +894,7 @@ export default function HeroParticles({ count, detailCount = count }) {
       u.uSheetT.value.set(0, 0);
       u.uSheetFade.value = xr.starsIn;
       u.uHand.value = 0;
+      u.uBurst.value = 0;
     } else {
       xr.wasExit = true;
       xr.starsIn = 0;
@@ -891,6 +910,7 @@ export default function HeroParticles({ count, detailCount = count }) {
       u.uSheetT.value.set(sh.x * k, -sh.y * k);
       u.uSheetFade.value = sh.opacity;
       u.uHand.value = ex.flow ? ex.fieldAlpha : 0;
+      u.uBurst.value = ex.burst;
       u.uShapeDy.value = -indexState.offsetY * k;
     }
   });

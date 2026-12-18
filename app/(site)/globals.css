@@ -525,6 +525,100 @@ html[data-world="live"] .hero-title-wrap {
   outline-color: var(--astra-accent-deep);
 }
 
+/* The glass navbar (components/Nav/NavBar.jsx, motion: navGlass): a floating LIQUID-glass capsule
+   behind the logo and the pills once the page leaves the top. In Chromium its rim bends what is
+   behind it like a drop of water (lib/liquidGlass.js, [data-liquid]); elsewhere a frosted blur.
+   A faint tint keeps the logo and pills readable over posters; an emerald rim light; its own logo,
+   level with the HUD's. */
+html[data-nav-glass] .hud-mark,
+html[data-nav-glass] .hud-corner[data-corner="tl"],
+html[data-nav-glass] .hud-corner[data-corner="tr"] {
+  visibility: hidden;
+}
+.nav-glass-svg {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.nav-glass {
+  position: fixed;
+  top: calc(var(--hud-edge-t) - 9px);
+  left: calc(var(--hud-edge-l) - 8px);
+  right: calc(var(--hud-edge-r) - 8px);
+  z-index: 53; /* under the pills (54) */
+  height: 60px;
+  border-radius: 30px; /* = navGlass.liquid.radius */
+  overflow: hidden;
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transform-origin: 50% 50%;
+  background: var(--glass-tint);
+  -webkit-backdrop-filter: blur(14px) saturate(1.6);
+  backdrop-filter: blur(14px) saturate(1.6);
+  box-shadow:
+    inset 0 1px 0 var(--glass-rim),
+    inset 0 -1px 0 var(--glass-rim-low),
+    inset 0 0 14px 2px var(--glass-inner),
+    0 12px 32px -14px rgba(0, 0, 0, 0.55);
+  transition: background-color var(--astra-dur-fast) var(--astra-ease-out);
+}
+/* Chromium: the liquid lens. The tint stays light so the bending shows through. */
+.nav-glass[data-liquid] {
+  -webkit-backdrop-filter: url(#nav-liquid) saturate(1.5);
+  backdrop-filter: url(#nav-liquid) saturate(1.5);
+}
+.nav-glass[data-tone="dark"] {
+  --glass-tint: color-mix(in srgb, var(--astra-black) 50%, transparent);
+  --glass-rim: rgba(255, 255, 255, 0.22);
+  --glass-rim-low: rgba(255, 255, 255, 0.06);
+  --glass-inner: rgba(255, 255, 255, 0.05);
+  --glass-edge: var(--astra-accent);
+  --glass-logo: none;
+}
+.nav-glass[data-tone="light"] {
+  --glass-tint: color-mix(in srgb, var(--astra-white) 55%, transparent);
+  --glass-rim: rgba(255, 255, 255, 0.9);
+  --glass-rim-low: rgba(0, 0, 0, 0.06);
+  --glass-inner: rgba(255, 255, 255, 0.35);
+  --glass-edge: var(--astra-accent-deep);
+  --glass-logo: var(--astra-logo-on-light);
+}
+/* No backdrop blur at all (old browsers): a near-solid capsule instead, still readable. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .nav-glass[data-tone="dark"] {
+    --glass-tint: color-mix(in srgb, var(--astra-black) 92%, transparent);
+  }
+  .nav-glass[data-tone="light"] {
+    --glass-tint: color-mix(in srgb, var(--astra-white) 94%, transparent);
+  }
+}
+.nav-glass-mark {
+  position: absolute;
+  top: 10px; /* = the HUD mark: (--hud-edge-t + 1px) on screen */
+  left: 12px; /* = the HUD mark: (--hud-edge-l + 4px) on screen */
+  width: 52px; /* = .hud --hud-mark-w */
+  height: auto;
+  filter: var(--glass-logo);
+}
+/* The rim light: an emerald glow along the lower rim, brightest in the middle. */
+.nav-glass-edge {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--glass-edge) 70%, transparent);
+  -webkit-mask: linear-gradient(90deg, transparent 8%, #000 35%, #000 65%, transparent 92%);
+  mask: linear-gradient(90deg, transparent 8%, #000 35%, #000 65%, transparent 92%);
+}
+.nav-glass-sheen {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 35%, rgba(255, 255, 255, 0.14) 50%, transparent 65%);
+  transform: translateX(-120%);
+}
+
 /* Register pill in the bar (components/Nav/RegisterPill.jsx). */
 .nav-register {
   position: fixed;

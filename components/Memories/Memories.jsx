@@ -399,7 +399,6 @@ export default function Memories({ part = "photos" }) {
         {/* The heading shows once, over the posters; the reels further down carry no second copy. */}
         {part === "photos" && (
         <div className="memories-head">
-          <p className="memories-kicker">{COPY.kicker}</p>
           <h2 id="memories-title" className="memories-title">
             {COPY.title}
           </h2>

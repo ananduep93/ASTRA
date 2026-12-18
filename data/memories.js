@@ -4,7 +4,6 @@
  * public/reels, with a poster frame at 1 s. The three reels were replaced with new cuts on 2026-12-16.
  */
 export const memoriesCopy = {
-  kicker: "ASTRA 2026",
   title: "Last year at ASTRA",
   hint: "Move across to replay the missions",
   photos: "ASTRA 2026 in photos",
