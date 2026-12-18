@@ -65,11 +65,13 @@ const stepFor = (p) => (p.done ? "done" : p.payWay === "cash" ? "cash" : "pay");
 
 export default function RegisterForm({ slug, onPick, headingId }) {
   const live = useLivePrograms();
-  const program = slug ? live.programs.find((p) => p.id === slug) : null;
   const [pending, setPending] = useState(() => {
     const p = read(PENDING);
     return p && (!slug || p.slug === slug) ? p : null;
   });
+  // Plain /register resuming a saved registration: its program (Back from Pay goes to its details).
+  const programId = slug || (pending && !pending.done ? pending.slug : null);
+  const program = programId ? live.programs.find((p) => p.id === programId) : null;
   const [step, setStep] = useState(() => (pending ? stepFor(pending) : slug ? "info" : "pick"));
   const [error, setError] = useState(null);
   const heading = useRef(null);
@@ -80,16 +82,22 @@ export default function RegisterForm({ slug, onPick, headingId }) {
     requestAnimationFrame(() => heading.current?.focus({ preventScroll: false }));
   };
 
-  // The top Back button (RegisterScreen) steps back here: details -> brief -> program list. Elsewhere it closes the page.
+  // The top Back button (RegisterScreen) steps back one step: cash pass -> payment choice -> details (filled in,
+  // a resubmit updates the same Unpaid registration in the database) -> brief -> program list. Only the first
+  // step (and the receipt) closes the page.
   useEffect(() => {
     registerBack.handler =
-      step === "form" ? () => go("info") : step === "info" && onPick ? () => { onPick(null); go("pick"); } : null;
+      step === "cash" ? () => finishPending({ ...pending, payWay: null })
+      : step === "pay" && program ? () => go("form")
+      : step === "form" ? () => go("info")
+      : step === "info" && onPick ? () => { onPick(null); go("pick"); }
+      : null;
     return () => {
       registerBack.handler = null;
     };
     // go only sets state and focuses the heading: it never needs to re-register
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step, onPick]);
+  }, [step, onPick, pending, program]);
 
   function finishPending(p) {
     write(PENDING, p); // with the phone (this tab only): the pay step must not ask for it again
@@ -145,6 +153,7 @@ export default function RegisterForm({ slug, onPick, headingId }) {
         {step === "form" && program && (
           <DetailsForm
             program={program}
+            initial={pending?.slug === program.id && !pending.done ? pending.form : null}
             onDone={(p) => finishPending(p)}
             onError={(code) => {
               if (code === "sold_out" || code === "closed") {
@@ -292,7 +301,7 @@ function Brief({ live, program, onNext }) {
 }
 
 /* ------------------------------------------------------------ form */
-function DetailsForm({ program, onDone, onError }) {
+function DetailsForm({ program, initial, onDone, onError }) {
   const config = formFor(program.id); // this program's own form (data/registration-forms.js)
   const extra = config.fields ?? [];
   const extraKeys = extra.map((f) => f.key);
@@ -300,6 +309,7 @@ function DetailsForm({ program, onDone, onError }) {
   const minExtra = program.isTeam && program.minTeam != null ? Math.max(0, program.minTeam - 1) : 0;
   const maxExtra = program.isTeam ? (program.maxTeam != null ? Math.max(0, program.maxTeam - 1) : 19) : 0;
   const [form, setForm] = useState(() => {
+    if (initial) return { ...initial, website: "" }; // Back from the pay step: what was sent, to edit
     const d = read(DRAFT(program.id)) ?? {};
     const members = Array.from({ length: Math.max(minExtra, Math.min(maxExtra, d.members?.length ?? 0)) }, (_, i) => ({
       name: d.members?.[i]?.name ?? "",
@@ -364,7 +374,8 @@ function DetailsForm({ program, onDone, onError }) {
       upiPayee: res.payment?.upiPayee ?? null,
       online: Boolean(res.payment?.online), // Razorpay Checkout offered (its keys are set on the server)
       isTest: Boolean(res.isTest),
-      phone: form.phone, // memory only: not written to storage below
+      phone: form.phone, // kept in this tab's sessionStorage only (cleared when the tab closes)
+      form: { ...form, website: "" }, // what was sent: Back from the pay step fills the form with it
       done: res.status !== "pending_payment", // a free program is confirmed at once
       status: res.status,
     });

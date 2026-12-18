@@ -6,7 +6,11 @@
  *  - a faint dark-green fog (two octaves of value noise, drifting slowly),
  *  - a few slow ember specks (one cell grid, fewer rows on phones),
  *  - the crisp emblem image, revealed out of the fog by a noise threshold,
- *  - one narrow light band sweeping across it, and a soft glow breathing behind it.
+ *  - one narrow light band sweeping across it, and a soft glow breathing behind it,
+ *  - ELECTRIC: emerald lightning crackling along the emblem's outline before the dots take over
+ *    (the React Bits ElectricLogo idea, rebuilt here on the emblem's own alpha: a blurred mip level
+ *    gives a smooth outline, animated noise knocks it off the edge, and the shape jumps
+ *    emblemIntro.electric.rate times a second).
  * Every value comes from lib/intro.js introFrame (the one timeline). The emblem box is the
  * SAME box the dots are placed in (HeroParticles: lib/intro.js emblemHeightPx), so the
  * image -> dots swap lands on the same pixels. Hidden (zero cost) outside the intro.
@@ -38,6 +42,7 @@ const fragmentShader = /* glsl */ `
   uniform float uAspect, uEmblemH, uScale;
   uniform float uImage, uEmerge, uFaint, uSweep, uSweepW, uSweepK, uSweepHalo, uLevel, uGlow, uGlowK;
   uniform float uFog, uFogK, uEmbers, uEmberRows, uEmberShare, uDpr, uTime;
+  uniform float uElec, uElecK, uElecArcs, uElecAmp, uElecRate;
   uniform float uRingA, uRingR, uRingW, uRingK, uBlades, uBladeK, uSpin, uWarp, uWarpT, uStreaks, uStreakK, uFlash, uFlashK;
   uniform vec3 uTint, uAccent, uAccentHi, uDeep;
 
@@ -93,6 +98,26 @@ const fragmentShader = /* glsl */ `
       float fadeOut = 1.0 - smoothstep(0.0, 0.045, max(outside.x, outside.y));
       float halo = texture2D(uTex, clamp(uv, 0.0, 1.0), 4.5).a * (1.0 - tex.a) * fadeOut;
       col += uAccentHi * band * uSweepK * uImage * reveal * (tex.a + halo * uSweepHalo);
+    }
+
+    // Electric outline: lightning along the emblem's edge (a little outside the box too).
+    if (uElec > 0.001 && uImage > 0.001 && uv.x >= -0.08 && uv.x <= 1.08 && uv.y >= -0.08 && uv.y <= 1.08) {
+      float tt = floor(uTime * uElecRate); // the arcs jump to a new shape, they do not glide
+      vec2 q = uv * vec2(uAspect, 1.0);
+      vec2 j1 = vec2(fbm(q * 7.0 + tt * 1.73), fbm(q * 7.0 - tt * 2.31 + 11.0)) - 0.5;
+      vec2 j2 = vec2(vnoise(q * 26.0 + tt * 3.1), vnoise(q * 26.0 - tt * 1.3 + 5.0)) - 0.5;
+      vec2 ud = uv + (j1 + 0.4 * j2) * uElecAmp;
+      vec2 inD = step(vec2(0.0), ud) * step(ud, vec2(1.0));
+      float a = texture2D(uTex, clamp(ud, 0.0, 1.0), 2.0).a * inD.x * inD.y;
+      float line = 1.0 - smoothstep(0.0, 0.13, abs(a - 0.3)); // the crackling contour, just outside the edge
+      float aura = smoothstep(0.03, 0.3, a) * (1.0 - a); // its soft glow: only near the edge, none on the logo or far off it
+      vec2 uo = uv + j1 * uElecAmp * 2.4;
+      vec2 inO = step(vec2(0.0), uo) * step(uo, vec2(1.0));
+      float a2 = texture2D(uTex, clamp(uo, 0.0, 1.0), 4.0).a * inO.x * inO.y;
+      float arc = (1.0 - smoothstep(0.0, 0.06, abs(a2 - 0.16))) * step(0.42, vnoise(q * 3.0 + tt * 0.9)); // loose, broken arcs
+      float flick = 0.6 + 0.4 * step(0.3, hash(vec2(tt, 1.7))); // the whole thing stutters
+      vec3 hot = mix(uAccentHi, vec3(1.0), 0.5);
+      col += (hot * line * line * uElecK + uAccentHi * (aura * 0.35 * uElecK + arc * uElecArcs)) * uElec * flick * uImage;
     }
 
     // The glow behind it.
@@ -234,6 +259,11 @@ export default function IntroLayer() {
           uEmberShare: { value: E.embers.share },
           uDpr: { value: 1 },
           uTime: { value: 0 },
+          uElec: { value: 0 },
+          uElecK: { value: E.electric.strength },
+          uElecArcs: { value: E.electric.arcs },
+          uElecAmp: { value: E.electric.amp },
+          uElecRate: { value: E.electric.rate },
           uRingA: { value: 0 },
           uRingR: { value: E.portal.ringFrom },
           uRingW: { value: E.portal.ringWidth },
@@ -368,6 +398,7 @@ export default function IntroLayer() {
     u.uScale.value = fr.scale;
     u.uSweep.value = fr.sweep;
     u.uGlow.value = fr.glow;
+    u.uElec.value = fr.electric;
     u.uFog.value = fr.fog;
     u.uEmbers.value = fr.embers;
     u.uTime.value = introStatus.t;
