@@ -4,7 +4,7 @@
  *   /terms     Terms and conditions
  *   /privacy   Privacy policy
  *   /refunds   Cancellation and refund policy
- *   /shipping  Shipping and delivery policy (no goods are shipped: says how the pass is delivered)
+ * (A /shipping page was removed 2026-12-19 at the organisers' request.)
  * Rendered by components/Legal/LegalPage.jsx. Edit freely.
  *
  * FACTS vs DECISIONS
@@ -41,7 +41,6 @@ export const legalLinks = [
   { href: "/terms", label: "Terms" },
   { href: "/privacy", label: "Privacy" },
   { href: "/refunds", label: "Refunds" },
-  { href: "/shipping", label: "Delivery" },
 ];
 
 /**
@@ -207,31 +206,6 @@ export const legalPages = {
       {
         heading: "How to ask for a refund",
         body: [`Email ${contact.email} or call ${contact.phone} with your reference code (AST27-…) and the mobile number you registered with.`],
-      },
-    ],
-  },
-
-  shipping: {
-    title: "Shipping and delivery policy",
-    description: "How your ASTRA 2027 registration and pass are delivered. No physical goods are shipped.",
-    intro: "ASTRA 2027 sells registrations for festival programs. Nothing is shipped to you.",
-    sections: [
-      {
-        heading: "What you receive",
-        body: [
-          "As soon as you register you get a reference code on screen. Once your payment is confirmed, your QR pass is shown on screen and on the Status page (reference code + mobile number). Take a screenshot of it.",
-          "If you choose to pay in cash, you get a cash pass straight away; your place is confirmed when you pay at the ASTRA registration desk.",
-        ],
-      },
-      {
-        heading: "Where the service is delivered",
-        body: [
-          `The programs take place in person at ${site.facts.find((f) => f.label === "Venue")?.value || TBA} on ${site.facts.find((f) => f.label === "Date")?.value || TBA}.`,
-        ],
-      },
-      {
-        heading: "Did not get your pass?",
-        body: [`Check the Status page first. If it is still missing, contact us at ${contact.email} or ${contact.phone} with your reference code.`],
       },
     ],
   },

@@ -14,10 +14,12 @@ export const memoriesCopy = {
   pause: "Pause",
   // Over the reels, under "About ASTRA" (added 2026-12-18).
   reelsTitle: "ASTRA on Reels",
-  // Seen through the letters of "ASTRA on Reels": a still from reel 2. (The reel itself playing in
-  // the letters was tried 2026-12-18: a fourth video decoding beside the three reels, for no visible
-  // gain while scrolling; MaskedHeading still supports mediaType="video".)
-  reelsTitleImage: "/reels/reel-2.webp",
+  // Seen through the letters of "ASTRA on Reels": the red LED wall behind the 2026 stage (gal008,
+  // cropped above the people, 2400 px WebP, shadows lifted and warmed red so every letter reads; 2026-12-19). It
+  // replaced a 540 px reel still that looked soft. (The reel itself playing in the letters was tried
+  // 2026-12-18: a fourth video decoding beside the reels, for no visible gain; MaskedHeading still
+  // supports mediaType="video".)
+  reelsTitleImage: "/memories/reels-title.webp",
   reelsHintHover: "Hover a reel to hear it", // mouse: a reel under the pointer plays with sound
   reelsHintTap: "Tap a reel for sound", // touch: the button on each reel
 };
@@ -29,7 +31,9 @@ export const memoriesCopy = {
  */
 export const aboutCopy = {
   title: "About ASTRA",
-  image: "/memories/astra-2026-07.webp", // seen through the title's letters: the 2026 stage
+  // Seen through the title's letters: the 2026 dancers in orange under magenta light (gal003,
+  // cropped to the dancers, 2400 px WebP, shadows lifted so no letter goes dark; 2026-12-19).
+  image: "/memories/about-title.webp",
   lead: "ASTRA 2027 is an intercollegiate arts and technology festival presented by Don Bosco College, Mampetta,",
   rest: "bringing together creative minds, passionate performers, innovators and future leaders.",
   // The facts row under it: confirmed values only (data/site.js facts; the count is data/programs.js).

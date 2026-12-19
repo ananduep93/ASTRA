@@ -15,7 +15,7 @@
  *  - Screen readers get the heading text once (the drawn letters are hidden from them).
  * Font, size and case come from the caller's CSS class (the display font, uppercase text).
  */
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import gsap from "gsap";
 import { maskedHeading as MH, ease as EASE, REDUCED_MOTION_QUERY } from "@/lib/motion";
 import "./MaskedHeading.css";
@@ -46,6 +46,9 @@ export default function MaskedHeading({
   const boxesRef = useRef([]);
   const statesRef = useRef([]);
   const lastTransform = useRef("");
+  // The photo loads once the heading is within a screen of view. (Not loading="lazy": inside the
+  // letters' clip-path Chrome's lazy loader can miss that it is on screen and never fetch it.)
+  const [near, setNear] = useState(false);
 
   const clipId = `mh-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   // The text exactly as drawn (the caller's CSS may uppercase the measure span; SVG text does not
@@ -211,6 +214,21 @@ export default function MaskedHeading({
     sync();
   }, [sync, words]);
 
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root || mediaType === "video") return undefined;
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((e) => e.isIntersecting)) return;
+        io.disconnect();
+        setNear(true);
+      },
+      { rootMargin: "100% 0px 100% 0px" }
+    );
+    io.observe(root);
+    return () => io.disconnect();
+  }, [mediaType]);
+
   // The entrance: letters wait below their line (or at zero size) until the heading is on screen.
   useIsoLayout(() => {
     const root = rootRef.current;
@@ -308,7 +326,7 @@ export default function MaskedHeading({
             />
           ) : (
             // eslint-disable-next-line @next/next/no-img-element -- decorative fill inside the letters
-            <img className="masked-heading__source" src={src} alt="" loading="lazy" decoding="async" draggable={false} />
+            <img className="masked-heading__source" src={near ? src : undefined} alt="" decoding="async" draggable={false} />
           )}
         </span>
       </span>

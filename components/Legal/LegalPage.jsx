@@ -1,5 +1,5 @@
 /**
- * One policy page (contact, terms, privacy, refunds, shipping): text from data/legal.js.
+ * One policy page (contact, terms, privacy, refunds): text from data/legal.js.
  * Server component, no client code. Same shell as /status (the reg-page classes), plain readable
  * text, and the other policies linked at the bottom.
  */
