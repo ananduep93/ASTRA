@@ -24,7 +24,7 @@ export default function CinematicIntro() {
       const restoreNav = nav?.inert;
       const motion = matchMedia("(prefers-reduced-motion: reduce)");
       let stop, timer, exit, exitUnlock, ended = false, handedBack = false;
-      // Hand the page back: the programs heading and cards start their rise-in (fresh.css waits for
+      // Hand the page back: the hero's sweep and the programs' entrances start (fresh.css waits for
       // html[data-astra-cinematic] to go).
       const handBack = (focus) => {
         if (handedBack) return;
@@ -36,38 +36,34 @@ export default function CinematicIntro() {
         endIntro();
         if (restoreFocus) document.querySelector("#top")?.focus({ preventScroll: true });
       };
-      // Leaving from the ASTRA 2027 title card (a scroll there, Esc, or the end of the film): the
-      // date and cue drop away, the title lifts and shrinks, and the dark layer rises off the page
-      // like a curtain while the programs rise in underneath. Scrolling stays held until the curtain
-      // has mostly cleared, so the gesture that started it cannot fling the page down out of sight.
+      // The animated exit (2026-12-21, v2). The page now starts with the hero (components/Fresh/
+      // TitleHero.jsx), which draws this same ASTRA 2027 card in the same place. So the exit is a
+      // short crossfade at the top of the page: the film's last frame melts into the hero and the
+      // scroll is handed straight back, so the next scroll moves the page (the programs slide up
+      // over the hero). Scrolling back to the top later shows the hero again.
       const leave = (focus) => {
         const lenis = getLenis();
-        lenis?.stop();
-        // The programs heading is the first thing under the curtain: start from the top.
         if (lenis) lenis.scrollTo(0, { immediate: true, force: true });
         window.scrollTo(0, 0);
-        html.classList.add("fx-locked");
         root.classList.add("is-leaving");
-        const q = (s) => root.querySelectorAll(s);
         const unlock = () => {
           html.classList.remove("fx-locked");
           lenis?.start();
         };
-        exit = gsap
-          .timeline({
-            defaults: { overwrite: "auto" },
-            onComplete: () => {
-              root.classList.remove("is-leaving");
-              gsap.set([root, ...q(".astra-cinematic-stack > *")], { clearProps: "all" });
-              exit = null;
-            },
-          })
-          .to(q(".astra-cinematic-cue, .astra-cinematic-date"), { y: 26, autoAlpha: 0, duration: 0.35, ease: "power2.in", stagger: 0.05 }, 0)
-          .to(q(".astra-cinematic-mark"), { y: -46, autoAlpha: 0, duration: 0.5, ease: "power3.in" }, 0.04)
-          .to(q(".astra-cinematic-title"), { yPercent: -38, scale: 0.9, autoAlpha: 0, duration: 0.75, ease: "power3.in" }, 0.1)
-          .fromTo(root, { clipPath: "inset(0% 0% 0% 0%)" }, { clipPath: "inset(0% 0% 100% 0%)", duration: 1.05, ease: "power4.inOut" }, 0.22)
-          .add(() => handBack(focus), 0.34)
-          .add(unlock, 0.95);
+        handBack(focus);
+        exit = gsap.to(root, {
+          autoAlpha: 0,
+          duration: 0.45,
+          ease: "power1.out",
+          overwrite: "auto",
+          onComplete: () => {
+            root.classList.remove("is-leaving");
+            gsap.set(root, { clearProps: "all" });
+            exit = null;
+          },
+        });
+        // A beat for the swap, then scrolling is live again.
+        gsap.delayedCall(0.12, unlock);
         exitUnlock = unlock;
       };
       const finish = ({ focus = false, distance = 0, leave: animated = false } = {}) => {

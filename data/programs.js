@@ -47,6 +47,10 @@ const program = (id, name, squad, d = {}) => ({
   // A finished poster (3:4) from the organisers: shown instead of the dot shape where it exists.
   // 2026-12-21 redesign: the character posters are off everywhere (SHOW_POSTERS); the dot art shows.
   poster: SHOW_POSTERS && d.poster ? `/programs/posters/${id}.webp` : null,
+  // The character card (Anandu's cut-outs, "program images/char cards" -> scripts/make-posters.py):
+  // the picture on the new site's program cards (2026-12-21). null = no card yet: the cards show
+  // their category shapes instead.
+  card: d.poster ? `/programs/posters/${id}.webp` : null,
   // Optional web motif drawn over the poster (components/Programs/MotifWeb.jsx). null = none.
   motif: d.motif ?? null,
 });

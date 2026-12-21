@@ -33,7 +33,7 @@ function Art({ kind, seed, image }) {
   // one; otherwise the CSS shapes below.
   if (image) {
     return (
-      <span className="fxp-art fxp-art--img" aria-hidden="true">
+      <span className="fxp-art fxp-art--img fxp-art--char" aria-hidden="true">
         <span className="fxp-art-in">
           {/* eslint-disable-next-line @next/next/no-img-element -- 1280 px WebPs, sized by CSS */}
           <img src={image} alt="" loading="lazy" decoding="async" draggable={false} />
@@ -220,7 +220,7 @@ export default function ProgramRun() {
                       <span className="fxp-card-n">{pad(n)}</span>
                       <span className="fxp-card-cat">{CATEGORY_LABEL[p.squad] ?? p.squad}</span>
                     </span>
-                    <Art kind={catSlug(p.squad)} seed={n} image={p.image} />
+                    <Art kind={catSlug(p.squad)} seed={n} image={p.card} />
                     <span className="fxp-card-name" aria-hidden="true">
                       {listName(p)}
                     </span>
