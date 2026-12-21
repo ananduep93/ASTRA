@@ -14,14 +14,16 @@
  *
  * Reduced motion / no JavaScript: the same list with no rise-in (fresh.css).
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { SQUADS, TBA } from "@/data/programs";
 import { ORDERED, listName } from "@/lib/programOrder";
 import { useLivePrograms } from "@/lib/livePrograms";
 import { prizeRows } from "@/lib/prizes";
 import { catSlug } from "@/lib/category";
 import { goTo } from "@/lib/curtain";
+import { getLenis } from "@/lib/scrollStore";
 import { remeasure } from "./engine";
+import { site } from "@/data/site";
 import { COPY, CATEGORY_LABEL } from "./copy";
 
 const pad = (n) => String(n).padStart(2, "0");
@@ -59,6 +61,8 @@ export default function ProgramGrid() {
   const list = useRef(null);
   const { programs, open } = useLivePrograms();
   const [cat, setCat] = useState("all");
+  const chips = useRef(null);
+  const count = useRef(null);
 
   const byId = useMemo(() => new Map(programs.map((p) => [p.id, p])), [programs]);
   const ordered = useMemo(() => ORDERED.map((p) => byId.get(p.id)).filter(Boolean), [byId]);
@@ -74,7 +78,7 @@ export default function ProgramGrid() {
         let k = 0;
         for (const e of entries) {
           if (!e.isIntersecting) continue;
-          e.target.style.transitionDelay = `${Math.min(k++, 6) * 60}ms`;
+          e.target.style.setProperty("--dl", `${Math.min(k++, 8) * 70}ms`);
           e.target.classList.add("is-in");
           io.unobserve(e.target);
         }
@@ -87,6 +91,62 @@ export default function ProgramGrid() {
     return () => io.disconnect();
   }, [shown.length, cat]);
 
+  // The active chip's pill slides to the chip you tap (one shared pill, not one per chip).
+  useEffect(() => {
+    const row = chips.current;
+    if (!row) return undefined;
+    const place = () => {
+      const on = row.querySelector('[aria-pressed="true"]');
+      if (!on) return;
+      row.style.setProperty("--pill-x", `${on.offsetLeft}px`);
+      row.style.setProperty("--pill-w", `${on.offsetWidth}px`);
+      row.style.setProperty("--pill-y", `${on.offsetTop}px`);
+      row.style.setProperty("--pill-h", `${on.offsetHeight}px`);
+      row.dataset.pill = "1";
+    };
+    place();
+    const ro = new ResizeObserver(place);
+    ro.observe(row);
+    return () => ro.disconnect();
+  }, [cat, squads.length]);
+
+  // The heading's number counts up once, when the heading comes on screen.
+  useEffect(() => {
+    const el = count.current;
+    if (!el || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return undefined;
+    const end = ordered.length;
+    let raf = 0;
+    const io = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) return;
+      io.disconnect();
+      const t0 = performance.now();
+      const step = (t) => {
+        const k = Math.min(1, (t - t0) / 1100);
+        el.textContent = String(Math.round(end * (1 - Math.pow(1 - k, 3))));
+        if (k < 1) raf = requestAnimationFrame(step);
+      };
+      raf = requestAnimationFrame(step);
+    });
+    io.observe(el);
+    return () => {
+      io.disconnect();
+      cancelAnimationFrame(raf);
+    };
+  }, [ordered.length]);
+
+  const choose = (sq) => {
+    if (sq === cat) return;
+    setCat(sq);
+    // Keep the chips and the first cards in view when a filter makes the list shorter.
+    const row = chips.current;
+    if (row && row.getBoundingClientRect().top < 0) {
+      const lenis = getLenis();
+      const y = window.scrollY + row.getBoundingClientRect().top - 90;
+      if (lenis) lenis.scrollTo(y, { duration: 0.6 });
+      else window.scrollTo({ top: y, behavior: "smooth" });
+    }
+  };
+
   const pick = (p) => (e) => {
     e.preventDefault();
     goTo(`/register?program=${encodeURIComponent(p.id)}`, listName(p));
@@ -96,17 +156,31 @@ export default function ProgramGrid() {
   return (
     <section id="programs" className="fxg" data-tone="light" aria-labelledby="fxg-title">
       <div className="fxg-inner">
-        <header className="fxg-head">
-          <p className="fx-eyebrow">
-            <i className="fx-dot" /> {COPY.programs.eyebrow} · {total}
+        <header id="top" tabIndex={-1} className="fxg-head">
+          <p className="fx-eyebrow fxg-rise" style={{ "--d": 0 }}>
+            <i className="fx-dot" /> {site.name} · {site.facts[0].value} · {site.college}
           </p>
-          <h2 id="fxg-title" className="fxg-title">
-            <em>{total}</em> {COPY.programs.headline.join(" ")}
+          <h2 id="fxg-title" className="fxg-title" aria-label={`${total} ${COPY.programs.headline.join(" ")}`}>
+            <span className="fxg-w" style={{ "--d": 1 }} aria-hidden="true">
+              <em ref={count}>{total}</em>
+            </span>{" "}
+            {COPY.programs.headline
+              .join(" ")
+              .split(" ")
+              .map((w, i) => (
+                <Fragment key={i}>
+                  <span className="fxg-w" style={{ "--d": i + 2 }} aria-hidden="true">
+                    {w}
+                  </span>{" "}
+                </Fragment>
+              ))}
           </h2>
-          <p className="fxp-lead">{COPY.programs.lead}</p>
+          <p className="fxp-lead fxg-rise" style={{ "--d": 7 }}>
+            {COPY.programs.lead}
+          </p>
         </header>
 
-        <div className="fxg-chips" role="group" aria-label={COPY.programs.filterLabel}>
+        <div ref={chips} className="fxg-chips fxg-rise" style={{ "--d": 8 }} role="group" aria-label={COPY.programs.filterLabel}>
           {["all", ...squads].map((sq) => {
             const n = sq === "all" ? total : ordered.filter((p) => p.squad === sq).length;
             const label = sq === "all" ? COPY.programs.all : CATEGORY_LABEL[sq] ?? sq;
@@ -116,7 +190,7 @@ export default function ProgramGrid() {
                 type="button"
                 className="fxg-chip"
                 aria-pressed={cat === sq}
-                onClick={() => setCat(sq)}
+                onClick={() => choose(sq)}
               >
                 {label} <span>{n}</span>
               </button>
@@ -124,7 +198,7 @@ export default function ProgramGrid() {
           })}
         </div>
 
-        <ul ref={list} className="fxg-list">
+        <ul ref={list} key={cat} className="fxg-list">
           {shown.map((p) => {
             const n = numberOfId.get(p.id);
             const prize = prizeRows(p)[0];
