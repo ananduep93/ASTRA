@@ -58,13 +58,13 @@ export default function NotFoundView() {
         <img src="/brand/astra-mark.webp" alt="ASTRA 2027" width={56} height={56} />
         <p style={s.kicker}>
           <span style={s.dot} aria-hidden="true" />
-          Signal lost
+          Page not found
         </p>
         <h1 style={s.code}>404</h1>
-        <p style={s.text}>This page is not on the map. The mission you are looking for may have moved.</p>
+        <p style={s.text}>This page does not exist. The program you are looking for may have moved.</p>
         <nav style={s.links} aria-label="Where to go">
           <Link href="/" style={s.link}>Home</Link>
-          <Link href="/programs" style={s.link}>All missions</Link>
+          <Link href="/programs" style={s.link}>All programs</Link>
         </nav>
       </div>
     </main>
