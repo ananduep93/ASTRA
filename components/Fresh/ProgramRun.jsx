@@ -115,7 +115,8 @@ export default function ProgramRun() {
     };
 
     const draw = (S) => {
-      if (!live()) return;
+      // A last tick can arrive after the page has left (in-app navigation): nothing to draw into.
+      if (!live() || !counter.current || !bar.current) return;
       const tp = Math.min(1, Math.max(0, (S.raw * (g.run + g.vh)) / g.run));
       const x = -tp * g.run;
       skew += (clamp(S.v * 0.09, -8, 8) - skew) * 0.12;

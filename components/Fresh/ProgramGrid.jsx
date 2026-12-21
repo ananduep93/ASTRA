@@ -5,11 +5,11 @@
  * Anandu: the long sideways run held the page until you had scrolled through all 19, which wastes
  * time. Now the page scrolls on normally:
  *
- *  - a heading, then the roster (2026-12-21, v3): every program as one ruled row, no category
- *    chips (Anandu: not needed). Desktop: number, name, fees, picture, arrow. Phones: picture left.
- *    Each row plays its entrance once on screen: the rule draws, number and name slide up out of a
- *    mask, the picture opens like an iris, the fees and arrow come in from the right.
- *  - A row opens /register for that program behind the page curtain (lib/curtain.js).
+ *  - a heading, then every program as a card (no category chips: Anandu, 2026-12-21). This is
+ *    the /programs page (navbar Programs); the home page shows the sideways run (ProgramRun.jsx);
+ *  - the cards: a compact row each on phones (picture left, name, fee and prize, Register), a
+ *    grid of cards on wider screens. Each card rises in once as it comes on screen (small motion).
+ *  - A card opens /register for that program behind the page curtain (lib/curtain.js).
  *  - Fees and open / closed are live from the admin panel (lib/livePrograms.js); prizes come from
  *    data/programs.js. Unknown values read TBA, never guessed.
  *
@@ -64,28 +64,29 @@ export default function ProgramGrid() {
 
   const byId = useMemo(() => new Map(programs.map((p) => [p.id, p])), [programs]);
   const ordered = useMemo(() => ORDERED.map((p) => byId.get(p.id)).filter(Boolean), [byId]);
+  const numberOfId = useMemo(() => new Map(ordered.map((p, i) => [p.id, i + 1])), [ordered]);
+  const shown = ordered;
 
-  // Each row plays its entrance once, when it comes on screen (rows arriving together go one after
-  // another). The intro must be gone first: fresh.css holds every row while html[data-astra-cinematic].
+  // Rise in once on screen.
   useEffect(() => {
-    const rows = [...list.current.querySelectorAll(".fxo-row:not(.is-in)")];
+    const cards = [...list.current.querySelectorAll(".fxg-card:not(.is-in)")];
     const io = new IntersectionObserver(
       (entries) => {
         let k = 0;
         for (const e of entries) {
           if (!e.isIntersecting) continue;
-          e.target.style.setProperty("--dl", `${Math.min(k++, 6) * 110}ms`);
+          e.target.style.setProperty("--dl", `${Math.min(k++, 8) * 70}ms`);
           e.target.classList.add("is-in");
           io.unobserve(e.target);
         }
       },
-      { rootMargin: "0px 0px -10% 0px" }
+      { rootMargin: "0px 0px -8% 0px" }
     );
-    rows.forEach((r) => io.observe(r));
+    cards.forEach((c) => io.observe(c));
     // The section's height changed: the sections below must re-measure their scroll stretches.
     remeasure();
     return () => io.disconnect();
-  }, [ordered.length]);
+  }, [shown.length]);
 
   // The heading's number counts up once, when the heading comes on screen.
   useEffect(() => {
@@ -144,48 +145,35 @@ export default function ProgramGrid() {
           </p>
         </header>
 
-        {/* The roster: one row per program, ruled like a call sheet. */}
-        <ul ref={list} className="fxo-list">
-          {ordered.map((p, i) => {
+        <ul ref={list} className="fxg-list">
+          {shown.map((p) => {
+            const n = numberOfId.get(p.id);
             const prize = prizeRows(p)[0];
             const fee = p.fee && p.fee !== TBA ? p.fee : TBA;
             const isOpen = open && p.open;
             return (
-              <li key={p.id} className="fxo-row">
+              <li key={p.id}>
                 <a
                   href={`/register?program=${encodeURIComponent(p.id)}`}
-                  className="fxo-link"
+                  className="fxg-card"
                   onClick={pick(p)}
                   aria-label={`${p.name}, ${p.squad}. ${COPY.programs.entry} ${fee}. ${prize ? `${COPY.programs.firstPrize} ${prize.amount}` : COPY.programs.prizeSoon}. ${isOpen ? COPY.programs.register : COPY.programs.soon}`}
                 >
-                  <span className="fxo-rule" aria-hidden="true" />
-                  <span className="fxo-n" aria-hidden="true">
-                    <span className="fxo-mask">
-                      <span className="fxo-up">{pad(i + 1)}</span>
+                  <Art kind={catSlug(p.squad)} seed={n} image={p.image} />
+                  <span className="fxg-body" aria-hidden="true">
+                    <span className="fxg-top">
+                      <span className="fxg-n">{pad(n)}</span>
+                      <span className="fxg-cat">{CATEGORY_LABEL[p.squad] ?? p.squad}</span>
                     </span>
-                  </span>
-                  <span className="fxo-title" aria-hidden="true">
-                    <span className="fxo-mask">
-                      <span className="fxo-up fxo-cat">{CATEGORY_LABEL[p.squad] ?? p.squad}</span>
-                    </span>
-                    <span className="fxo-mask">
-                      <span className="fxo-up fxo-name">{listName(p)}</span>
-                    </span>
-                  </span>
-                  <span className="fxo-facts" aria-hidden="true">
-                    <span>
+                    <span className="fxg-name">{listName(p)}</span>
+                    <span className="fxg-facts">
                       {COPY.programs.entry} <b>{fee}</b>
-                    </span>
-                    <span>
+                      <span className="fxg-sep">·</span>
                       {COPY.programs.firstPrize} <b>{prize ? prize.amount : TBA}</b>
                     </span>
-                  </span>
-                  <span className="fxo-thumb" aria-hidden="true">
-                    <Art kind={catSlug(p.squad)} seed={i + 1} image={p.image} />
-                  </span>
-                  <span className={`fxo-go${isOpen ? "" : " is-soon"}`} aria-hidden="true">
-                    <span className="fxo-go-label">{isOpen ? COPY.programs.register : COPY.programs.soon}</span>
-                    <i>→</i>
+                    <span className={`fxg-go${isOpen ? "" : " is-soon"}`}>
+                      {isOpen ? COPY.programs.register : COPY.programs.soon} <i>→</i>
+                    </span>
                   </span>
                 </a>
               </li>

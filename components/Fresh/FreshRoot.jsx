@@ -11,6 +11,7 @@ import CinematicIntro from "@/components/Story/CinematicIntro";
 import { useCallback, useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import Image from "next/image";
+import { usePathname } from "next/navigation";
 import { getLenis } from "@/lib/scrollStore";
 import { indexLeash } from "@/lib/journey";
 import { routeState } from "@/lib/route";
@@ -19,17 +20,11 @@ import { brand } from "@/lib/theme";
 import { REDUCED_MOTION_QUERY } from "@/lib/motion";
 import { addScene, readY } from "./engine";
 import { COPY } from "./copy";
+import { SEEN, LOADER_ON } from "./early";
 
-const SEEN = "astra:fx-seen";
+// Per page (home and /programs both use this shell): each comes back where you left it.
 const SCROLL = "astra:fx-scroll";
-
-// Before the first paint: the scroll-driven layouts switch on (fx-js), and a repeat visit in this
-// tab (fx-seen: back from /register) skips the loader.
-// 2026-12-21: the loader intro is off (Anandu has a separate intro to add here later). Set this to
-// true to bring the counter loader back.
-const LOADER_ON = false;
-
-const EARLY = `(function(){try{var d=document.documentElement;d.classList.add("fx-js");if(${LOADER_ON ? "" : "true||"}sessionStorage.getItem("${SEEN}")==="1")d.classList.add("fx-seen")}catch(e){}})()`;
+const scrollKey = () => SCROLL + ":" + location.pathname;
 
 function lockScroll(on) {
   const lenis = getLenis();
@@ -197,13 +192,25 @@ function Nav() {
     return off;
   }, []);
 
+  // Home has the sideways run; the navbar's Programs opens the card grid page (/programs).
+  const pathname = usePathname();
+  const onPrograms = pathname === "/programs";
+  const glideTo = (target) => {
+    const lenis = getLenis();
+    if (lenis) lenis.scrollTo(target, { duration: 1.6, easing: (t) => 1 - Math.pow(1 - t, 4) });
+    else if (typeof target === "number") window.scrollTo({ top: target, behavior: "smooth" });
+    else target.scrollIntoView({ behavior: "smooth" });
+  };
   const toPrograms = (e) => {
     e.preventDefault();
-    const target = document.getElementById("programs");
-    const lenis = getLenis();
-    if (!target) return;
-    if (lenis) lenis.scrollTo(target, { duration: 1.6, easing: (t) => 1 - Math.pow(1 - t, 4) });
-    else target.scrollIntoView({ behavior: "smooth" });
+    if (onPrograms) glideTo(0);
+    else goTo("/programs", COPY.nav.programs);
+  };
+  const toHome = (e) => {
+    if (onPrograms) {
+      e.preventDefault();
+      goTo("/", "ASTRA 2027");
+    }
   };
   const toRegister = (e) => {
     e.preventDefault();
@@ -212,15 +219,15 @@ function Nav() {
 
   return (
     <header ref={root} className="fx-nav" data-tone="dark">
-      <a className="fx-nav-brand" href="#top" aria-label="ASTRA 2027, back to the top">
+      <a className="fx-nav-brand" href={onPrograms ? "/" : "#top"} onClick={toHome} aria-label={onPrograms ? "ASTRA 2027 home" : "ASTRA 2027, back to the top"}>
         <Image src={brand.mark} width={brand.markSize[0]} height={brand.markSize[1]} alt="" unoptimized />
         <span>ASTRA<em>’27</em></span>
       </a>
       <nav className="fx-nav-links" aria-label="Main">
-        <a href="#programs" onClick={toPrograms} className="fx-nav-link">
+        <a href="/programs" onClick={toPrograms} className="fx-nav-link" aria-current={onPrograms ? "page" : undefined}>
           {COPY.nav.programs}
         </a>
-        <a href="#memories" className="fx-nav-link fx-nav-link--wide">
+        <a href={onPrograms ? "/#memories" : "#memories"} className="fx-nav-link fx-nav-link--wide">
           {COPY.nav.memories}
         </a>
         <a href="/register" onClick={toRegister} className="fx-nav-cta">
@@ -253,8 +260,8 @@ export default function FreshRoot({ children }) {
     // Back from /register: the place you left.
     let y = 0;
     try {
-      y = +(sessionStorage.getItem(SCROLL) || 0);
-      sessionStorage.removeItem(SCROLL);
+      y = +(sessionStorage.getItem(scrollKey()) || 0);
+      sessionStorage.removeItem(scrollKey());
     } catch {
       /* ignore */
     }
@@ -268,7 +275,7 @@ export default function FreshRoot({ children }) {
     // Remember where you were whenever you leave for another page.
     const save = () => {
       try {
-        sessionStorage.setItem(SCROLL, String(Math.round(readY())));
+        sessionStorage.setItem(scrollKey(), String(Math.round(readY())));
       } catch {
         /* ignore */
       }
@@ -291,7 +298,6 @@ export default function FreshRoot({ children }) {
 
   return (
     <div className="fx" id="fx-root">
-      <script dangerouslySetInnerHTML={{ __html: EARLY }} />
       {/* The cinematic intro (PR #13 by Vivek): plays over the page on the first home visit. */}
       <CinematicIntro />
       <Loader onDone={onLoaded} />
