@@ -1,7 +1,4 @@
-// /register: one program's registration as its own full-screen page (?program=<slug> skips the
-// picker). Inside the world layout, so the canvas, the menu and the page you came from stay mounted:
-// a Register button grows into a cover and this page rises in under it (lib/registerRoute.js);
-// closing goes Back to exactly where you were. Also the no-JavaScript target of every Register link.
+// Direct program links skip the picker and open the corresponding brief.
 import RegisterPage from "@/components/Register/RegisterPage";
 import RegisterScreen from "@/components/Register/RegisterScreen";
 import StatusLookup from "@/components/Register/StatusLookup";

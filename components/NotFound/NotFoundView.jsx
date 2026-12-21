@@ -10,7 +10,7 @@ const s = {
     display: "grid",
     placeItems: "center",
     padding: "24px",
-    background: colors.black,
+    background: "#223cf5",
     color: colors.white,
     fontFamily: fonts.body,
     textAlign: "center",
@@ -33,7 +33,7 @@ const s = {
     alignItems: "center",
     gap: 10,
   },
-  dot: { width: 8, height: 8, background: colors.accent, display: "inline-block" },
+  dot: { width: 8, height: 8, background: "#d2ff32", display: "inline-block" },
   text: { margin: 0, fontSize: 16, lineHeight: 1.5, opacity: 0.8 },
   links: { display: "flex", flexWrap: "wrap", gap: 12, justifyContent: "center", marginTop: 8 },
   link: {
@@ -41,7 +41,8 @@ const s = {
     padding: "0 20px",
     display: "inline-flex",
     alignItems: "center",
-    border: `1px solid ${colors.accent}`,
+    border: "1px solid #d2ff32",
+    borderRadius: 50,
     color: colors.white,
     textDecoration: "none",
     fontSize: 14,
@@ -58,13 +59,13 @@ export default function NotFoundView() {
         <img src="/brand/astra-mark.webp" alt="ASTRA 2027" width={56} height={56} />
         <p style={s.kicker}>
           <span style={s.dot} aria-hidden="true" />
-          Signal lost
+          ASTRA 2027
         </p>
         <h1 style={s.code}>404</h1>
-        <p style={s.text}>This page is not on the map. The mission you are looking for may have moved.</p>
+        <p style={s.text}>We couldn’t find this page. Explore the festival or find a program.</p>
         <nav style={s.links} aria-label="Where to go">
           <Link href="/" style={s.link}>Home</Link>
-          <Link href="/programs" style={s.link}>All missions</Link>
+          <Link href="/programs" style={s.link}>Programs</Link>
         </nav>
       </div>
     </main>

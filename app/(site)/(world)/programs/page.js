@@ -1,13 +1,19 @@
-// /programs: all missions (components/Programs/ProgramsPage.jsx), on the shared canvas.
-import ProgramsPage from "@/components/Programs/ProgramsPage";
-import { PROGRAMS_TITLE, PROGRAMS_DESCRIPTION } from "@/lib/programMeta";
+import Header from "@/components/InMotion/Header";
+import Lineup from "@/components/InMotion/Lineup";
+import { Footer } from "@/components/InMotion/Story";
 
 export const metadata = {
-  title: PROGRAMS_TITLE,
-  description: PROGRAMS_DESCRIPTION,
+  title: "Programs · ASTRA 2027",
+  description: "Find ASTRA 2027 programs, times, rules, prizes and registration details.",
   alternates: { canonical: "/programs" },
 };
 
 export default function Programs() {
-  return <ProgramsPage />;
+  return (
+    <>
+      <Header solid />
+      <main id="top"><Lineup standalone /></main>
+      <Footer />
+    </>
+  );
 }

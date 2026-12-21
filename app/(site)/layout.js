@@ -1,12 +1,7 @@
-// Server component: no "use client" here. All client logic lives in
-// components/Providers.jsx and components/World/*.
 import { display, body } from "@/lib/fonts";
-import Providers from "@/components/Providers";
-import { themeCssVars, colors } from "@/lib/theme";
+import { themeCssVars } from "@/lib/theme";
 import { siteUrl } from "@/lib/siteUrl";
-import { staticCss, noscriptCss } from "@/lib/staticCss";
-import { introScript, introCss } from "@/lib/introCss";
-import "./globals.css";
+import "@/components/InMotion/base.css";
 
 const SHARE_IMAGE = { url: "/opengraph-image.png", width: 1200, height: 630, alt: "ASTRA 2027 emblem" };
 
@@ -25,31 +20,16 @@ export const metadata = {
 };
 
 export const viewport = {
-  themeColor: colors.black,
+  themeColor: "#223cf5",
   width: "device-width",
   initialScale: 1,
 };
 
 export default function RootLayout({ children }) {
   return (
-    // suppressHydrationWarning: the inline intro script below sets html[data-intro] before React hydrates.
-    <html lang="en" className={`${display.variable} ${body.variable}`} suppressHydrationWarning>
-      <head>
-        {/* Before the first paint: which intro plays (full, short on a repeat visit, none after a reload down the page). */}
-        <script dangerouslySetInnerHTML={{ __html: introScript() }} />
-        {/* The first-paint emblem poster (components/Story/IntroPoster.jsx), keyframes from the intro timeline. */}
-        <style dangerouslySetInnerHTML={{ __html: introCss() }} />
-        {/* Theme tokens from lib/theme.js, defined once */}
-        <style dangerouslySetInnerHTML={{ __html: themeCssVars() }} />
-        {/* Static mode (low tier / no WebGL / reduced motion): one rule list, lib/staticCss.js */}
-        <style dangerouslySetInnerHTML={{ __html: staticCss() }} />
-        {/* No JavaScript means no stars: the same static layout. */}
-        <noscript dangerouslySetInnerHTML={{ __html: `<style>${noscriptCss()}.intro-poster{display:none}</style>` }} />
-      </head>
-      <body>
-        {/* The pages sharing the one canvas (/ and /programs) are laid out in app/(site)/(world)/layout.js. */}
-        <Providers>{children}</Providers>
-      </body>
+    <html lang="en" className={`${display.variable} ${body.variable}`} data-scroll-behavior="smooth">
+      <head><style dangerouslySetInnerHTML={{ __html: themeCssVars() }} /></head>
+      <body>{children}</body>
     </html>
   );
 }
