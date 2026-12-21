@@ -1,6 +1,6 @@
 /*
  * The new home (2026-12-21 redesign, "Stage Lights").
- * Ink, warm paper and ONE accent (stage orange); magenta appears only inside the program art.
+ * Ink, warm paper and ONE accent (electric blue, chosen 2026-12-21); pink appears only inside the program art.
  * Display: Bricolage Grotesque (--font-grotesk). Body: Instrument Sans.
  *
  * Two layers of rules:
@@ -23,7 +23,7 @@ html.fx-locked body {
   --ink: var(--astra-black);
   --paper: var(--astra-bone);
   --accent: var(--astra-accent);
-  --art-b: #e8368f; /* the second colour, inside the program art only */
+  --art-b: #ff4fa3; /* the second colour, inside the program art only */
   --magenta: var(--art-b);
   --ink-2: #151416;
   --muted: color-mix(in srgb, var(--paper) 62%, transparent);
@@ -552,6 +552,11 @@ html.fx-cursor .fx-cursor-dot[data-big="true"]::before {
 .fxh-line--alt {
   color: var(--accent);
   padding-left: 0.9em;
+  /* A soft glow and a dark halo keep the blue lines clear over the stage photo, also where
+     the photo itself is blue (the dress on the right). */
+  text-shadow:
+    0 0 0.35em color-mix(in srgb, var(--accent) 45%, transparent),
+    0 0.04em 0.5em rgba(0, 0, 0, 0.55);
 }
 @media (max-width: 700px) {
   .fxh-lines {
@@ -753,7 +758,7 @@ html.fx-cursor .fx-cursor-dot[data-big="true"]::before {
   -webkit-text-stroke: 1px color-mix(in srgb, var(--paper) 55%, transparent);
   pointer-events: none;
 }
-/* Colour orders: v1 swaps orange and magenta, v2 puts paper first. */
+/* Colour orders: v1 swaps the accent and pink, v2 puts paper first. */
 .fxp-art[data-v="1"] {
   --accent: var(--art-b);
   --magenta: var(--astra-accent);
@@ -766,7 +771,7 @@ html.fx-cursor .fx-cursor-dot[data-big="true"]::before {
 .fxp-art[data-v="2"] .fxp-art-num {
   -webkit-text-stroke-color: color-mix(in srgb, #f2ede4 55%, transparent);
 }
-/* arts: a stage light (orange disc), a magenta ring, a small paper moon */
+/* arts: a stage light (accent disc), a pink ring, a small paper moon */
 .fxp-art[data-kind="arts"] .fxp-art-in {
   rotate: var(--r);
 }
@@ -794,7 +799,7 @@ html.fx-cursor .fx-cursor-dot[data-big="true"]::before {
   border-radius: 50%;
   background: var(--paper);
 }
-/* tech: a grid, an orange tile, a magenta scan bar */
+/* tech: a grid, an accent tile, a pink scan bar */
 .fxp-art[data-kind="tech"] .fxp-art-in {
   background-image:
     linear-gradient(color-mix(in srgb, var(--paper) 10%, transparent) 1px, transparent 1px),

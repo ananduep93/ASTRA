@@ -4,7 +4,7 @@
  * ABOUT + FOOTER (2026-12-21 redesign).
  *  - About: the organisers' sentence, word for word, brightening word by word as you scroll
  *    (opacity per word from the scroll; no layout work).
- *  - Footer: a stage-orange sheet slides up; "ASTRA 2027" in huge ink letters rises in letter by
+ *  - Footer: an accent-blue sheet slides up; "ASTRA 2027" in huge ink letters rises in letter by
  *    letter as it arrives (scroll-linked), with the big Register button and the facts: when, where
  *    (Google Maps), the coordinators, the policies Razorpay needs, and Back to top.
  * Facts come from data/site.js only (TBA while empty).

@@ -3,7 +3,7 @@
 /**
  * The page-change curtain (lib/curtain.js). Mounted once in the root layout, so it stays on screen
  * while Next swaps the page (and even the layout) under it:
- *   1. a stage-orange panel wipes up from the bottom edge (clip-path, ~0.7 s), a label rises in it
+ *   1. an accent-blue panel wipes up from the bottom edge (clip-path, ~0.7 s), a label rises in it
  *   2. under full cover: router.push(href)
  *   3. once the new path has rendered (two frames after the path changes): it wipes off the top
  * Reduced motion: no curtain, a plain navigation. A fail-safe lifts it if the page never changes.
