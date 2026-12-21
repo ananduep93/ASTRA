@@ -38,6 +38,17 @@ html.fx-locked body {
   font-family: var(--astra-font-body), sans-serif;
   overflow-x: clip;
 }
+/* Film grain over everything (a still noise tile, no animation: one fixed layer). */
+.fx::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  pointer-events: none;
+  background-image: url("/home/grain.png");
+  background-size: 160px 160px;
+  opacity: 0.045;
+}
 .fx ::selection {
   background: var(--accent);
   color: var(--ink);
@@ -542,6 +553,10 @@ html.fx-cursor .fx-cursor-dot[data-big="true"]::before {
   padding-left: 0.9em;
 }
 @media (max-width: 700px) {
+  .fxh-lines {
+    font-size: clamp(50px, 13.5vw, 96px);
+    bottom: clamp(90px, 15vh, 150px);
+  }
   .fxh-bottom > span:first-child,
   .fxh-bottom > span:last-child {
     max-width: 30%;

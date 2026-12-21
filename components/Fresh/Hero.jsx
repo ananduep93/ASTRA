@@ -51,7 +51,8 @@ export default function Hero() {
 
   useEffect(() => {
     const reduced = window.matchMedia(REDUCED_MOTION_QUERY).matches;
-    const geo = { W: 1, H: 1, fx: 0, fy: 0 };
+    // sy: phones stretch the word upward (tall, condensed letters) so it still fills the screen.
+    const geo = { W: 1, H: 1, fx: 0, fy: 0, y0: 0, sy: 1 };
     const entry = { a: reduced ? 1 : 0, y: 0.06, s: 0.9 };
     let lastP = -1;
     const lineEls = [...lines.current.querySelectorAll(".fxh-line-in")];
@@ -60,8 +61,9 @@ export default function Hero() {
       const t = text.current;
       const { W, H } = geo;
       t.setAttribute("fill-opacity", entry.a.toFixed(3));
+      const { y0, sy } = geo;
       const ty = entry.y * H;
-      t.setAttribute("transform", `translate(${W / 2} ${H / 2 + ty}) scale(${entry.s}) translate(${-W / 2} ${-H / 2})`);
+      t.setAttribute("transform", `translate(${W / 2} ${y0 + ty}) scale(${entry.s} ${entry.s * sy}) translate(${-W / 2} ${-y0})`);
     };
 
     const layout = () => {
@@ -76,17 +78,19 @@ export default function Hero() {
       t.removeAttribute("transform");
       t.setAttribute("font-size", "100");
       t.setAttribute("x", String(W / 2));
-      t.setAttribute("y", String(H * (phone ? 0.46 : 0.5)));
+      geo.y0 = H * (phone ? 0.47 : 0.5);
+      geo.sy = phone ? Math.min(2.2, Math.max(1, H / W) * 1.25) : 1;
+      t.setAttribute("y", String(geo.y0));
       t.style.fontVariationSettings = phone ? '"wdth" 75, "opsz" 96' : '"wdth" 88, "opsz" 96';
       const b = t.getBBox();
       let fs = (100 * W * (phone ? 0.94 : 0.92)) / Math.max(1, b.width);
-      fs = Math.min(fs, (100 * H * (phone ? 0.3 : 0.62)) / Math.max(1, b.height));
+      fs = Math.min(fs, (100 * H * (phone ? 0.42 / geo.sy : 0.62)) / Math.max(1, b.height));
       t.setAttribute("font-size", fs.toFixed(2));
       // The camera flies into the stem of the T (the 3rd letter), a little below its bar.
       try {
         const e = t.getExtentOfChar(2);
         geo.fx = e.x + e.width / 2;
-        geo.fy = e.y + e.height * 0.64;
+        geo.fy = geo.y0 + (e.y + e.height * 0.64 - geo.y0) * geo.sy;
       } catch {
         geo.fx = W / 2;
         geo.fy = H / 2;

@@ -22,15 +22,15 @@ const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) 
 
 // Where each photo hangs: x, y as shares of the screen from its centre (phones use px / py).
 const SPOTS = [
-  { x: -0.26, y: -0.12, px: -0.18, py: -0.2 },
-  { x: 0.27, y: 0.14, px: 0.18, py: 0.18 },
-  { x: -0.2, y: 0.2, px: -0.16, py: 0.22 },
-  { x: 0.3, y: -0.18, px: 0.17, py: -0.22 },
-  { x: -0.31, y: 0.02, px: -0.2, py: 0.02 },
-  { x: 0.22, y: 0.22, px: 0.16, py: 0.24 },
-  { x: -0.14, y: -0.24, px: -0.12, py: -0.26 },
-  { x: 0.28, y: -0.02, px: 0.18, py: 0.0 },
-  { x: -0.24, y: 0.18, px: -0.16, py: 0.2 },
+  { x: -0.26, y: -0.12, px: -0.3, py: -0.24 },
+  { x: 0.27, y: 0.14, px: 0.3, py: 0.2 },
+  { x: -0.2, y: 0.2, px: -0.28, py: 0.27 },
+  { x: 0.3, y: -0.18, px: 0.3, py: -0.27 },
+  { x: -0.31, y: 0.02, px: -0.32, py: 0.02 },
+  { x: 0.22, y: 0.22, px: 0.26, py: 0.3 },
+  { x: -0.14, y: -0.24, px: -0.18, py: -0.32 },
+  { x: 0.28, y: -0.02, px: 0.32, py: 0.0 },
+  { x: -0.24, y: 0.18, px: -0.28, py: 0.24 },
   { x: 0, y: 0, px: 0, py: 0 }, // the last: centred, it opens to the full screen
 ];
 
