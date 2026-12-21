@@ -23,7 +23,8 @@ html.fx-locked body {
   --ink: var(--astra-black);
   --paper: var(--astra-bone);
   --accent: var(--astra-accent);
-  --magenta: #e8368f;
+  --art-b: #e8368f; /* the second colour, inside the program art only */
+  --magenta: var(--art-b);
   --ink-2: #151416;
   --muted: color-mix(in srgb, var(--paper) 62%, transparent);
   --muted-ink: color-mix(in srgb, var(--ink) 58%, transparent);
@@ -754,13 +755,13 @@ html.fx-cursor .fx-cursor-dot[data-big="true"]::before {
 }
 /* Colour orders: v1 swaps orange and magenta, v2 puts paper first. */
 .fxp-art[data-v="1"] {
-  --accent: #e8368f;
-  --magenta: #ff5a1f;
+  --accent: var(--art-b);
+  --magenta: var(--astra-accent);
 }
 .fxp-art[data-v="2"] {
   --accent: #f2ede4;
-  --magenta: #ff5a1f;
-  --paper: #ff5a1f;
+  --magenta: var(--astra-accent);
+  --paper: var(--astra-accent);
 }
 .fxp-art[data-v="2"] .fxp-art-num {
   -webkit-text-stroke-color: color-mix(in srgb, #f2ede4 55%, transparent);

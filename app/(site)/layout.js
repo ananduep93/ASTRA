@@ -8,6 +8,7 @@ import { siteUrl } from "@/lib/siteUrl";
 import { staticCss, noscriptCss } from "@/lib/staticCss";
 import { introScript, introCss } from "@/lib/introCss";
 import "./globals.css";
+import "./accent-preview.css";
 
 const SHARE_IMAGE = { url: "/opengraph-image.png", width: 1200, height: 630, alt: "ASTRA 2027 emblem" };
 
