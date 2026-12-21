@@ -1,5 +1,4 @@
 @import "./hero.css";
-.about,
 .credits,
 .highlights {
   position: relative;
@@ -7,15 +6,49 @@
   overflow: clip;
 }
 .about,
-.faq {
+.faq-fold {
   background: var(--paper);
   color: var(--ink);
 }
 .about {
+  position: relative;
+  isolation: isolate;
   padding: 10vw var(--edge) 0;
+  box-shadow: 0 -16px 60px #080a2738;
+}
+.faq {
+  position: relative;
+  isolation: isolate;
+  background: var(--ink);
+  overflow: clip;
+}
+.faq-fold {
+  transform-origin: 50% 100%;
+}
+.credits {
+  background: var(--ink);
+}
+.credit-fold {
+  transform-origin: 50% 0%;
+}
+.credit-fold,
+.faq-fold {
+  position: relative;
+}
+.credit-fold::before,
+.faq-fold::before,
+.tapes div::before,
+.photo-stream figure::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+  opacity: 0;
+  background: linear-gradient(180deg, #090d30ab, #17203d00);
 }
 .about-copy,
-.faq,
+.faq-fold,
 .lineup {
   display: grid;
   grid-template-columns: 32% 62%;
@@ -25,13 +58,45 @@
 .about-mark {
   perspective: 880px;
 }
+.medal-dock {
+  width: 17vw;
+  margin: 3vw 0 0 4vw;
+  position: relative;
+  aspect-ratio: 1;
+  pointer-events: none;
+}
+.medal-flight,
+.medal-flight canvas {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.medal-flight {
+  filter: drop-shadow(0 1vw 0.85vw #0b133d38);
+}
+.medal-flight canvas {
+  width: 134%;
+  height: 134%;
+  max-width: none;
+  inset: -17%;
+  display: none;
+}
+.medal-dock[data-ready] canvas:not([hidden]) {
+  display: block;
+}
+.medal-dock[data-ready] .token {
+  display: none;
+}
+.about-mark {
+  z-index: 6;
+}
 .token {
   position: relative;
-  width: 17vw;
+  width: 100%;
   aspect-ratio: 1;
   transform-style: preserve-3d;
   transform: rotate(-16deg) rotateY(20deg);
-  margin: 3vw 0 0 4vw;
+
   color: var(--lime);
 }
 .token span,
@@ -105,6 +170,8 @@
 }
 .tapes {
   position: relative;
+  overflow: clip;
+  perspective: 110vw;
   height: 22vw;
   margin-inline: calc(-1 * var(--edge));
   background: linear-gradient(177deg, transparent 54%, var(--ink) 54.2%);
@@ -112,8 +179,8 @@
 .tapes div {
   position: absolute;
   top: 32%;
-  left: -6%;
-  width: 112%;
+  left: -28%;
+  width: 156%;
   transform: rotate(6deg);
   background: var(--blue);
   color: var(--paper);
@@ -143,6 +210,7 @@
 .tapes .spark {
   width: 0.7em;
   margin: 0 0.55em;
+  animation: none;
 }
 @keyframes move-type {
   to {
@@ -150,7 +218,7 @@
   }
 }
 .lineup,
-.faq {
+.faq-fold {
   padding: 8vw var(--edge) 10vw;
 }
 .lineup {
@@ -351,10 +419,11 @@ summary::-webkit-details-marker {
   color: #dedee6;
 }
 .highlights {
-  background: var(--blue);
+  background: var(--ink);
   text-align: center;
 }
 .gallery-stage {
+  background: radial-gradient(ellipse at 48% 44%, #395cff 0%, var(--blue) 53%, #1023aa 100%);
   display: grid;
   place-items: center;
   padding: 100px 0;
@@ -363,7 +432,8 @@ summary::-webkit-details-marker {
   display: grid;
   justify-items: center;
   gap: 1.7vw;
-  z-index: 2;
+  z-index: 7;
+  text-shadow: 0 3px 20px #0d0b4e72;
 }
 .gallery-title h2 {
   font-size: 14vw;
@@ -374,6 +444,9 @@ summary::-webkit-details-marker {
   gap: 1em;
   margin-top: 5vw;
   padding: 0 var(--edge);
+}
+.photo-stream figure {
+  position: relative;
 }
 .photo-stream img {
   width: 100%;
@@ -408,7 +481,7 @@ summary::-webkit-details-marker {
 .faq details p {
   padding: 0 10% 1.8em 0;
 }
-.credits {
+.credit-fold {
   background: var(--lime);
   color: var(--ink);
   padding: 6vw var(--edge) 32px;
@@ -476,7 +549,7 @@ summary::-webkit-details-marker {
 @media (max-width: 800px) {
   .about-copy,
   .lineup,
-  .faq {
+  .faq-fold {
     grid-template-columns: minmax(0, 1fr);
     gap: 40px;
   }
@@ -485,7 +558,7 @@ summary::-webkit-details-marker {
     justify-content: space-between;
     align-items: center;
   }
-  .token {
+  .medal-dock {
     width: 24vw;
     margin: 0 6vw 0 0;
   }
@@ -500,12 +573,12 @@ summary::-webkit-details-marker {
   }
   .about,
   .lineup,
-  .faq,
-  .credits {
+  .faq-fold,
+  .credit-fold {
     padding-top: 64px;
   }
   .lineup,
-  .faq {
+  .faq-fold {
     padding-bottom: 80px;
   }
   .figures {
@@ -593,7 +666,7 @@ summary::-webkit-details-marker {
 }
 @keyframes read {
   from {
-    color: #c3c2bc;
+    color: #797972;
   }
   to {
     color: var(--ink);
@@ -601,36 +674,158 @@ summary::-webkit-details-marker {
 }
 @keyframes fly {
   from {
-    transform: translateX(4vw) scale(0.88);
+    transform: perspective(1000px) translate3d(1vw, 16px, -34px) rotateX(-23deg) rotateY(-4deg);
+  }
+}
+/* The two sides of the split stay in perspective as the tape passes the lens. */
+@keyframes cross-stage {
+  from {
+    transform: translate3d(calc(6vw * var(--side)), 2vw, -24vw) rotateZ(calc(15deg * var(--side)))
+      rotateX(62deg);
+  }
+  48% {
+    transform: translate3d(0, 0, 0) rotateZ(calc(5deg * var(--side))) rotateX(0deg);
+  }
+  to {
+    transform: translate3d(0, 0, 8vw) rotateZ(calc(-5deg * var(--side))) rotateX(-35deg);
+  }
+}
+@keyframes gloss {
+  from {
+    transform: translateX(-110%);
+  }
+  to {
+    transform: translateX(110%);
+  }
+}
+@keyframes roll-in {
+  from {
+    transform: perspective(95svh) translateZ(-18svh) rotateX(22deg) rotateZ(-5deg);
+    border-radius: 7vw;
+  }
+  100% {
+    transform: perspective(95svh) translateZ(0) rotateX(0deg) rotateZ(0deg);
+    border-radius: 0;
+  }
+}
+@keyframes fold-up {
+  from {
+    transform: perspective(150svh) rotateX(-23deg) translateZ(-12svh);
+  }
+  to {
+    transform: perspective(150svh) rotateX(0) translateZ(0);
+  }
+}
+@keyframes fold-down {
+  from {
+    transform: perspective(130svh) rotateX(27deg) translateZ(-10svh);
+  }
+  to {
+    transform: perspective(130svh) rotateX(0) translateZ(0);
+  }
+}
+@keyframes open-light {
+  from {
+    opacity: 0.74;
+  }
+  to {
+    opacity: 0;
   }
 }
 @keyframes lift-logo {
   from {
-    transform: translateY(105%) skewY(12deg);
+    transform: perspective(90vw) translateY(85%) rotateX(-72deg) rotateY(12deg);
   }
 }
+/* Prints fan out from the vanishing point, then pass the viewer. */
 @keyframes stream {
-  from {
-    transform: translate3d(0, 76svh, -28vw) rotate(var(--angle));
+  0% {
+    opacity: 0;
+    transform: translate3d(calc(-1 * var(--side) * 10vw), 30svh, calc(-1.25 * var(--lens)))
+      rotateY(calc(-64deg * var(--side))) rotateZ(var(--angle));
   }
-  to {
-    transform: translate3d(0, -78svh, 12vw) rotate(calc(-1 * var(--angle)));
+  17% {
+    opacity: 1;
+  }
+  51% {
+    opacity: 1;
+    transform: translate3d(0, -2svh, 0) rotateY(calc(-21deg * var(--side))) rotateX(6deg)
+      rotateZ(var(--angle));
+  }
+  88% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(calc(11vw * var(--side)), -47svh, calc(0.58 * var(--lens)))
+      rotateY(calc(14deg * var(--side))) rotateZ(calc(-1 * var(--angle)));
   }
 }
 @keyframes pulse-type {
   0%,
   100% {
-    scale: 0.78;
+    transform: perspective(110svh) translateZ(-40svh) rotateX(20deg);
   }
-  45%,
-  55% {
-    scale: 1.08;
+  35%,
+  65% {
+    transform: perspective(110svh) translateZ(2svh) rotateX(0deg);
   }
 }
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
     .about-mark {
       view-timeline-name: --token;
+    }
+    .tapes {
+      view-timeline: --bands;
+      view-timeline-inset: 0;
+    }
+    .tapes div {
+      --side: 1;
+      box-shadow: 0 1.4vw 2.5vw #10102445;
+      animation: cross-stage linear both;
+      animation-timeline: --bands;
+    }
+    .tapes div + div {
+      --side: -1;
+    }
+    .tapes div::before,
+    .photo-stream figure::after {
+      opacity: 1;
+      background: linear-gradient(115deg, transparent 25%, #ffffff05 36%, #ffffff55 47%, transparent 58%);
+      animation: gloss linear both;
+      animation-timeline: --bands;
+    }
+    .faq {
+      view-timeline-name: --questions;
+    }
+    .faq-fold,
+    .faq-fold::before {
+      animation: fold-up linear both;
+      animation-timeline: --questions;
+      animation-range: entry 0% entry 84%;
+    }
+    .credits {
+      view-timeline-name: --credits;
+    }
+    .credit-fold,
+    .credit-fold::before {
+      animation: fold-down linear both;
+      animation-timeline: --credits;
+      animation-range: entry 0% entry 80%;
+    }
+    .faq-fold::before,
+    .credit-fold::before {
+      animation-name: open-light;
+    }
+    .faq-fold:focus-within,
+    .credit-fold:focus-within {
+      transform: none;
+    }
+    .credits,
+    .faq,
+    .highlights {
+      view-timeline-inset: 0;
     }
     .token {
       animation: coin linear both;
@@ -652,14 +847,14 @@ summary::-webkit-details-marker {
     .event-row:not([open]) {
       animation: fly linear both;
       animation-timeline: view();
-      animation-range: entry 0% entry 95%;
-      transform-origin: right;
+      animation-range: entry 0% cover 20%;
+      transform-origin: 50% 0%;
     }
     .lineup {
       overflow: clip;
     }
     .highlights {
-      height: 310svh;
+      height: 335svh;
       view-timeline-name: --stream;
     }
     .gallery-stage {
@@ -668,6 +863,19 @@ summary::-webkit-details-marker {
       top: 0;
       overflow: clip;
       padding: 0;
+      animation: roll-in linear both;
+      animation-timeline: --stream;
+      animation-range: entry 0% entry 100%;
+    }
+    .gallery-stage::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(ellipse at center, #516aff00, var(--blue) 75%);
+      animation: open-light linear both;
+      animation-timeline: --stream;
+      animation-range: entry 0% entry 100%;
     }
     .gallery-title {
       animation: pulse-type linear both;
@@ -677,29 +885,43 @@ summary::-webkit-details-marker {
       position: absolute;
       inset: 0;
       margin: 0;
-      perspective: 80vw;
+      --lens: max(64vw, 80svh);
+      perspective: var(--lens);
+      perspective-origin: 50% 44%;
       pointer-events: none;
     }
     .photo-stream figure {
       position: absolute;
-      width: 30vw;
-      left: -3vw;
-      top: 42%;
+      z-index: calc(5 - var(--index));
+      width: 31vw;
+      left: -2vw;
+      top: 41%;
+      overflow: hidden;
+      border: 0.23vw solid var(--paper);
+      box-shadow:
+        0 2px 1px #9293ac,
+        0 18px 32px #06115d66;
       animation: stream linear both;
       animation-timeline: --stream;
       animation-range: cover calc(0% + var(--index) * 13%) cover calc(38% + var(--index) * 13%);
     }
     .photo-stream figure:nth-child(even) {
       left: auto;
-      right: -4vw;
-      top: 32%;
+      right: -2vw;
+      top: 29%;
       animation-range: cover calc(6% + var(--index) * 13%) cover calc(44% + var(--index) * 13%);
+    }
+    .photo-stream figure::after {
+      animation-timeline: --stream;
+      animation-range: cover calc(3% + var(--index) * 13%) cover calc(37% + var(--index) * 13%);
     }
     .final-logo {
       view-timeline-name: --end;
     }
     .final-logo path {
-      animation: lift-logo var(--curl) both;
+      transform-box: fill-box;
+      transform-origin: bottom;
+      animation: lift-logo cubic-bezier(0.2, 0.58, 0.36, 1) both;
       animation-timeline: --end;
       animation-range: entry 0% entry 100%;
     }
@@ -709,12 +931,13 @@ summary::-webkit-details-marker {
   }
   @media (max-width: 800px) and (prefers-reduced-motion: no-preference) {
     .photo-stream figure {
-      width: 64vw;
-      left: -9vw;
-      top: 50%;
+      width: 60vw;
+      left: -10vw;
+      top: 62%;
     }
     .photo-stream figure:nth-child(even) {
-      right: -8vw;
+      right: -10vw;
+      top: 21%;
     }
     .gallery-title {
       width: 100%;

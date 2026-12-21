@@ -121,7 +121,8 @@
   letter-spacing: 0.08em;
 }
 .poster-roll {
-  height: 205svh;
+  height: 224svh;
+  --recede: 0;
   --travel: 0;
   --aperture: 0;
   --exit: 1;
@@ -134,21 +135,28 @@
   position: sticky;
   top: 0;
   isolation: isolate;
+  transform: translate3d(0, calc(44svh * var(--recede)), 0);
   overflow: clip;
   background: linear-gradient(105deg, #1936ef, #2745ff 62%, #1731e5);
 }
 .poster::after,
 .about::after,
 .credits::after,
-.highlights::after {
+.gallery-stage::after {
   content: "";
   position: absolute;
   inset: 0;
   pointer-events: none;
   background: url(/motion/ink.webp);
-  opacity: 0.21;
-  mix-blend-mode: overlay;
+  opacity: 0.055;
   z-index: 5;
+}
+/* Release the large scaled layers as soon as the film covers them. */
+[data-film] .poster-art {
+  visibility: hidden;
+}
+[data-film] .poster-film {
+  clip-path: none;
 }
 .poster-art {
   position: absolute;
@@ -160,11 +168,8 @@
   width: min(87vw, 166svh);
   top: 16.5%;
   left: 50%;
-  transform: translate3d(
-      calc(-50% - var(--drift) * 14px),
-      calc(var(--travel) * -56svh - var(--lift) * 10px),
-      0
-    )
+  transform: perspective(120svh) rotateX(calc(var(--travel) * 17deg))
+    translate3d(calc(-50% - var(--drift) * 14px), calc(var(--travel) * -56svh - var(--lift) * 10px), 0)
     scale(calc(1 + var(--travel) * 0.32));
 }
 .wordmark {
@@ -185,13 +190,14 @@
   width: min(54vw, 77svh);
   left: 50%;
   color: var(--lime);
-  transform: translate3d(
-      calc(-50% + var(--drift) * 35px + var(--travel) * 17vw),
+  transform: translateX(-50%) perspective(140svh)
+    translate3d(
+      calc(var(--drift) * 35px + var(--travel) * 17vw),
       calc(var(--lift) * 26px - var(--travel) * 14svh),
       0
     )
-    rotate(calc(var(--travel) * 20deg)) scale(calc(1 + var(--travel) * 1.8));
-  transition: transform 0.13s ease-out;
+    rotate(calc(var(--travel) * 20deg)) rotateY(calc(var(--drift) * -8deg - var(--travel) * 18deg))
+    scale(calc(1 + var(--travel) * 1.8));
 }
 .flight img {
   width: 100%;
@@ -235,6 +241,7 @@
   pointer-events: none;
 }
 .poster-film {
+  will-change: clip-path;
   background: var(--ink);
   clip-path: circle(calc(var(--aperture) * 74vmax) at 50% 54%);
 }
@@ -242,15 +249,17 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  opacity: calc(1 - var(--arrive) * 0.43);
+  transform: scale(calc(1.24 - var(--aperture) * 0.24 + var(--recede) * 0.14));
+  opacity: calc(1 - var(--arrive) * 0.43 - var(--recede) * 0.42);
 }
 .poster-caption {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  opacity: var(--arrive);
-  transform: scale(calc(0.6 + 0.4 * var(--arrive)));
+  opacity: calc(var(--arrive) - var(--recede) * 1.75);
+  transform: perspective(110svh) translate3d(0, calc(-22svh * var(--recede)), calc(-50svh * var(--recede)))
+    rotateX(calc(var(--recede) * 35deg)) scale(calc(0.6 + 0.4 * var(--arrive)));
   gap: 1em;
 }
 .poster-caption p {
@@ -442,7 +451,7 @@
     clip-path: circle(70vmax at 50% 54%);
   }
   100% {
-    clip-path: circle(0 at 50% 54%);
+    clip-path: circle(calc(var(--aperture) * 74vmax) at 50% 54%);
   }
 }
 @keyframes typeset {

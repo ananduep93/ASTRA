@@ -1,9 +1,11 @@
 "use client";
+import Lenis from "lenis";
 import { useEffect, useRef } from "react";
 import { Wordmark, Year, Scratches, Arrow } from "./Print";
 import { FilmButton } from "./Film";
 import { site } from "@/data/site";
 
+const ease = (t) => t * t * (3 - 2 * t);
 const clamp = (v) => Math.min(1, Math.max(0, v));
 // One native scroll timeline. Motion stays reversible, including deep links and rotation.
 function mountPoster(section) {
@@ -17,17 +19,60 @@ function mountPoster(section) {
     stopped = false,
     preview = scrollY < 10 && !location.hash;
   const nav = document.querySelector(".motion-nav");
+  let glide, glideFrame;
+  // Limit the distance travelled on a delayed frame, e.g. while decoding video.
+  // A slow frame should not skip most of a wheel gesture.
+  function startClock() {
+    let previous = performance.now(),
+      elapsed = 0;
+    function tick(now) {
+      elapsed += Math.min(34, Math.max(0, now - previous));
+      previous = now;
+      glide.raf(elapsed);
+      glideFrame = requestAnimationFrame(tick);
+    }
+    glideFrame = requestAnimationFrame(tick);
+  }
+  // Leave touch inertia, links, keyboard navigation and form controls native.
+  function syncScroll() {
+    const enabled =
+      !reduced.matches && nav?.dataset.paused !== "true" && !document.querySelector("dialog[open]");
+    if (!enabled) {
+      cancelAnimationFrame(glideFrame);
+      glide?.destroy();
+      glide = undefined;
+    } else if (!glide) {
+      glide = new Lenis({
+        lerp: 0.106,
+        syncTouch: false,
+        stopInertiaOnNavigate: true,
+        prevent: (node) => node.tagName === "NAV" || /^(INPUT|TEXTAREA|SELECT|DIALOG)$/.test(node.tagName),
+      });
+      startClock();
+      glide.on("scroll", () => {
+        if (active && glide?.isScrolling === "smooth") {
+          cancelAnimationFrame(frame);
+          paint();
+        }
+      });
+    }
+    request();
+  }
   const controls = section.querySelectorAll(".poster-actions, .down-cue");
   function paint() {
     frame = 0;
     if (!active || document.hidden) return;
     const box = section.getBoundingClientRect();
-    const p = reduced.matches ? 0 : clamp(-box.top / Math.max(1, box.height - stage.clientHeight));
-    const open = clamp((p - 0.12) / 0.7);
+    const height = stage.clientHeight;
+    const p = reduced.matches ? 0 : clamp(-box.top / Math.max(1, box.height - height));
+    const recede = reduced.matches ? 0 : clamp(1 - box.bottom / height);
+    section.style.setProperty("--recede", recede);
+    const open = ease(clamp((p - 0.08) / 0.74));
     section.style.setProperty("--travel", p);
     section.style.setProperty("--aperture", open);
-    section.style.setProperty("--exit", clamp(1 - 3 * p));
-    section.style.setProperty("--arrive", clamp((p - 0.57) / 0.33));
+    section.style.setProperty("--exit", ease(clamp(1 - 3 * p)));
+    section.style.setProperty("--arrive", ease(clamp((p - 0.54) / 0.39)));
+    if (section.hasAttribute("data-film") !== (open === 1)) section.toggleAttribute("data-film", open === 1);
     const hidden = p > 0.34;
     controls.forEach((node) => {
       if (node.inert !== hidden) node.inert = hidden;
@@ -36,7 +81,7 @@ function mountPoster(section) {
       nav?.dataset.paused !== "true" &&
       !reduced.matches &&
       !slow &&
-      (preview || p > 0.12) &&
+      (preview || p > 0.08) &&
       !document.querySelector("dialog[open]");
     if (playing && !started) {
       started = true;
@@ -48,7 +93,8 @@ function mountPoster(section) {
     }
   }
   function request() {
-    if (!frame && active && !document.hidden) frame = requestAnimationFrame(paint);
+    if (!frame && active && !document.hidden && glide?.isScrolling !== "smooth")
+      frame = requestAnimationFrame(paint);
   }
   function visibility() {
     if (!active || document.hidden) {
@@ -61,9 +107,12 @@ function mountPoster(section) {
     visibility();
   });
   obs.observe(section);
-  const dialogs = new MutationObserver(request);
+  const dialogs = new MutationObserver(syncScroll);
   if (nav) dialogs.observe(nav, { attributes: true, attributeFilter: ["data-paused"] });
-  dialogs.observe(section, { subtree: true, childList: true, attributes: true, attributeFilter: ["open"] });
+  // The reel player is mounted only while its dialog is open.
+  for (const host of document.querySelectorAll(".poster-actions, .gallery-title")) {
+    dialogs.observe(host, { subtree: true, childList: true, attributes: true, attributeFilter: ["open"] });
+  }
   function move(e) {
     if (nav?.dataset.paused !== "true" && e.pointerType === "mouse" && !reduced.matches && active) {
       section.style.setProperty("--drift", String(e.clientX / innerWidth - 0.5));
@@ -82,18 +131,20 @@ function mountPoster(section) {
   };
   const timer = setTimeout(end, 2200);
   function scroll() {
-    if (scrollY > 12) end();
+    if (!stopped && scrollY > stage.clientHeight * 0.7) end();
     request();
   }
   window.addEventListener("scroll", scroll, { passive: true });
   window.addEventListener("resize", request);
   section.addEventListener("pointermove", move);
   document.addEventListener("visibilitychange", visibility);
-  reduced.addEventListener("change", request);
-  paint();
+  reduced.addEventListener("change", syncScroll);
+  syncScroll();
   return () => {
     cancelAnimationFrame(frame);
     clearTimeout(timer);
+    cancelAnimationFrame(glideFrame);
+    glide?.destroy();
     obs.disconnect();
     dialogs.disconnect();
     film.pause();
@@ -101,7 +152,7 @@ function mountPoster(section) {
     window.removeEventListener("resize", request);
     section.removeEventListener("pointermove", move);
     document.removeEventListener("visibilitychange", visibility);
-    reduced.removeEventListener("change", request);
+    reduced.removeEventListener("change", syncScroll);
     delete section.dataset.intro;
   };
 }
@@ -137,7 +188,7 @@ export default function Poster() {
         <div className="poster-film" aria-hidden="true">
           <video loop muted playsInline preload="none" poster="/motion/intro.webp" />
         </div>
-        <div className="poster-caption">
+        <div className="poster-caption" aria-hidden="true">
           <span className="micro">Don Bosco College, Mampetta</span>
           <p>
             Arts <em>&amp;</em> Tech Fest

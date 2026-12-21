@@ -33,7 +33,8 @@ export default function Header({ solid = false }) {
   useEffect(() => {
     const el = ref.current;
     const update = () => {
-      el.toggleAttribute("data-scrolled", window.scrollY > 50);
+      const scrolled = window.scrollY > 50;
+      if (el.hasAttribute("data-scrolled") !== scrolled) el.toggleAttribute("data-scrolled",scrolled);
     };
     update();
     window.addEventListener("scroll", update, { passive: true });

@@ -6,6 +6,7 @@ import { aboutCopy, memoryPosters } from "@/data/memories";
 import { MISSION_COUNT, PRIZE_POOL, rupees } from "@/data/briefing";
 import { legalLinks } from "@/data/legal";
 import { RegisterLink } from "./Header";
+import Medal from "./Medal";
 import { FilmButton } from "./Film";
 import { Wordmark, Arrow, Spark } from "./Print";
 
@@ -17,21 +18,23 @@ export function About() {
           <h2 className="micro">
             <Spark /> {aboutCopy.title}
           </h2>
-          <div className="token" aria-hidden="true">
-            {Array.from({ length: 9 }, (_, i) => (
-              <span key={i} style={{ transform: "translateZ(" + i + "px)" }} />
-            ))}
-            <svg viewBox="0 0 160 160">
-              <defs>
-                <path id="rim" d="M80 80m-61 0a61 61 0 1 1 122 0a61 61 0 1 1 -122 0" />
-              </defs>
-              <text fill="currentColor">
-                <textPath href="#rim" textLength="383">
-                  ASTRA 2027 ✳ DON BOSCO COLLEGE ✳ MAMPETTA ✳{" "}
-                </textPath>
-              </text>
-            </svg>
-          </div>
+          <Medal>
+            <div className="token" aria-hidden="true">
+              {Array.from({ length: 9 }, (_, i) => (
+                <span key={i} style={{ transform: "translateZ(" + i + "px)" }} />
+              ))}
+              <svg viewBox="0 0 160 160">
+                <defs>
+                  <path id="rim" d="M80 80m-61 0a61 61 0 1 1 122 0a61 61 0 1 1 -122 0" />
+                </defs>
+                <text fill="currentColor">
+                  <textPath href="#rim" textLength="383">
+                    ASTRA 2027 ✳ DON BOSCO COLLEGE ✳ MAMPETTA ✳{" "}
+                  </textPath>
+                </text>
+              </svg>
+            </div>
+          </Medal>
         </div>
         <p>
           {[aboutCopy.lead, aboutCopy.rest]
@@ -92,6 +95,7 @@ export function Highlights() {
                 key={id}
                 style={{
                   "--index": Math.floor(i / 2),
+                  "--side": i % 2 ? 1 : -1,
                   "--angle": [-9, 6, 5, -11, 8, -6, -7, 10, 5, -5][i] + "deg",
                 }}
               >
@@ -150,19 +154,21 @@ const answers = [
 export function FAQ() {
   return (
     <section id="faq" className="faq">
-      <h2 className="big-title rise">
-        FAQ<span>.</span>
-      </h2>
-      <div>
-        {answers.map(([q, a]) => (
-          <details key={q}>
-            <summary>
-              {q}
-              <span className="expand" aria-hidden="true" />
-            </summary>
-            <p>{a}</p>
-          </details>
-        ))}
+      <div className="faq-fold">
+        <h2 className="big-title rise">
+          FAQ<span>.</span>
+        </h2>
+        <div>
+          {answers.map(([q, a]) => (
+            <details key={q}>
+              <summary>
+                {q}
+                <span className="expand" aria-hidden="true" />
+              </summary>
+              <p>{a}</p>
+            </details>
+          ))}
+        </div>
       </div>
     </section>
   );
@@ -171,41 +177,43 @@ export function FAQ() {
 export function Footer() {
   return (
     <footer id="venue" className="credits">
-      <div className="last-call">
-        <h2 className="big-title rise">
-          See you there<span>.</span>
-        </h2>
-        <RegisterLink>Register now</RegisterLink>
-      </div>
-      <div className="credit-lines">
-        <div>
-          <h3 className="micro">05 Feb 2027</h3>
-          <a href={site.location.mapsHref}>
-            {site.college} <Arrow direction={-45} />
+      <div className="credit-fold">
+        <div className="last-call">
+          <h2 className="big-title rise">
+            See you there<span>.</span>
+          </h2>
+          <RegisterLink>Register now</RegisterLink>
+        </div>
+        <div className="credit-lines">
+          <div>
+            <h3 className="micro">05 Feb 2027</h3>
+            <a href={site.location.mapsHref}>
+              {site.college} <Arrow direction={-45} />
+            </a>
+          </div>
+          <div>
+            <h3 className="micro">Festival coordinators</h3>
+            <p>{site.coordinators.join(" · ")}</p>
+          </div>
+          <a href="#top" className="back-up">
+            Back to top <Arrow direction={-90} />
           </a>
         </div>
-        <div>
-          <h3 className="micro">Festival coordinators</h3>
-          <p>{site.coordinators.join(" · ")}</p>
+        <div className="final-logo" aria-hidden="true">
+          <Wordmark />
         </div>
-        <a href="#top" className="back-up">
-          Back to top <Arrow direction={-90} />
-        </a>
-      </div>
-      <div className="final-logo" aria-hidden="true">
-        <Wordmark />
-      </div>
-      <nav aria-label="More information">
-        <span>© ASTRA 2027</span>
-        <Link prefetch={false} href="/status">
-          Registration status
-        </Link>
-        {legalLinks.map(({ href, label }) => (
-          <Link prefetch={false} key={href} href={href}>
-            {label}
+        <nav aria-label="More information">
+          <span>© ASTRA 2027</span>
+          <Link prefetch={false} href="/status">
+            Registration status
           </Link>
-        ))}
-      </nav>
+          {legalLinks.map(({ href, label }) => (
+            <Link prefetch={false} key={href} href={href}>
+              {label}
+            </Link>
+          ))}
+        </nav>
+      </div>
     </footer>
   );
 }
