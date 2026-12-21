@@ -5,23 +5,23 @@
  * Anandu: the long sideways run held the page until you had scrolled through all 19, which wastes
  * time. Now the page scrolls on normally:
  *
- *  - a heading, then category chips (All, Arts, Tech, ...) that filter the cards in place;
- *  - the cards: a compact row each on phones (picture left, name, fee and prize, Register), a
- *    grid of cards on wider screens. Each card rises in once as it comes on screen (small motion).
- *  - A card opens /register for that program behind the page curtain (lib/curtain.js).
+ *  - a heading, then the roster (2026-12-21, v3): every program as one ruled row, no category
+ *    chips (Anandu: not needed). Desktop: number, name, fees, picture, arrow. Phones: picture left.
+ *    Each row plays its entrance once on screen: the rule draws, number and name slide up out of a
+ *    mask, the picture opens like an iris, the fees and arrow come in from the right.
+ *  - A row opens /register for that program behind the page curtain (lib/curtain.js).
  *  - Fees and open / closed are live from the admin panel (lib/livePrograms.js); prizes come from
  *    data/programs.js. Unknown values read TBA, never guessed.
  *
  * Reduced motion / no JavaScript: the same list with no rise-in (fresh.css).
  */
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { SQUADS, TBA } from "@/data/programs";
+import { Fragment, useEffect, useMemo, useRef } from "react";
+import { TBA } from "@/data/programs";
 import { ORDERED, listName } from "@/lib/programOrder";
 import { useLivePrograms } from "@/lib/livePrograms";
 import { prizeRows } from "@/lib/prizes";
 import { catSlug } from "@/lib/category";
 import { goTo } from "@/lib/curtain";
-import { getLenis } from "@/lib/scrollStore";
 import { remeasure } from "./engine";
 import { site } from "@/data/site";
 import { COPY, CATEGORY_LABEL } from "./copy";
@@ -60,55 +60,32 @@ function Art({ kind, seed, image }) {
 export default function ProgramGrid() {
   const list = useRef(null);
   const { programs, open } = useLivePrograms();
-  const [cat, setCat] = useState("all");
-  const chips = useRef(null);
   const count = useRef(null);
 
   const byId = useMemo(() => new Map(programs.map((p) => [p.id, p])), [programs]);
   const ordered = useMemo(() => ORDERED.map((p) => byId.get(p.id)).filter(Boolean), [byId]);
-  const squads = useMemo(() => SQUADS.filter((sq) => ordered.some((p) => p.squad === sq)), [ordered]);
-  const numberOfId = useMemo(() => new Map(ordered.map((p, i) => [p.id, i + 1])), [ordered]);
-  const shown = cat === "all" ? ordered : ordered.filter((p) => p.squad === cat);
 
-  // Rise in once on screen. A filter change shows its cards at once (they are already in view).
+  // Each row plays its entrance once, when it comes on screen (rows arriving together go one after
+  // another). The intro must be gone first: fresh.css holds every row while html[data-astra-cinematic].
   useEffect(() => {
-    const cards = [...list.current.querySelectorAll(".fxg-card:not(.is-in)")];
+    const rows = [...list.current.querySelectorAll(".fxo-row:not(.is-in)")];
     const io = new IntersectionObserver(
       (entries) => {
         let k = 0;
         for (const e of entries) {
           if (!e.isIntersecting) continue;
-          e.target.style.setProperty("--dl", `${Math.min(k++, 8) * 70}ms`);
+          e.target.style.setProperty("--dl", `${Math.min(k++, 6) * 110}ms`);
           e.target.classList.add("is-in");
           io.unobserve(e.target);
         }
       },
-      { rootMargin: "0px 0px -8% 0px" }
+      { rootMargin: "0px 0px -10% 0px" }
     );
-    cards.forEach((c) => io.observe(c));
+    rows.forEach((r) => io.observe(r));
     // The section's height changed: the sections below must re-measure their scroll stretches.
     remeasure();
     return () => io.disconnect();
-  }, [shown.length, cat]);
-
-  // The active chip's pill slides to the chip you tap (one shared pill, not one per chip).
-  useEffect(() => {
-    const row = chips.current;
-    if (!row) return undefined;
-    const place = () => {
-      const on = row.querySelector('[aria-pressed="true"]');
-      if (!on) return;
-      row.style.setProperty("--pill-x", `${on.offsetLeft}px`);
-      row.style.setProperty("--pill-w", `${on.offsetWidth}px`);
-      row.style.setProperty("--pill-y", `${on.offsetTop}px`);
-      row.style.setProperty("--pill-h", `${on.offsetHeight}px`);
-      row.dataset.pill = "1";
-    };
-    place();
-    const ro = new ResizeObserver(place);
-    ro.observe(row);
-    return () => ro.disconnect();
-  }, [cat, squads.length]);
+  }, [ordered.length]);
 
   // The heading's number counts up once, when the heading comes on screen.
   useEffect(() => {
@@ -133,19 +110,6 @@ export default function ProgramGrid() {
       cancelAnimationFrame(raf);
     };
   }, [ordered.length]);
-
-  const choose = (sq) => {
-    if (sq === cat) return;
-    setCat(sq);
-    // Keep the chips and the first cards in view when a filter makes the list shorter.
-    const row = chips.current;
-    if (row && row.getBoundingClientRect().top < 0) {
-      const lenis = getLenis();
-      const y = window.scrollY + row.getBoundingClientRect().top - 90;
-      if (lenis) lenis.scrollTo(y, { duration: 0.6 });
-      else window.scrollTo({ top: y, behavior: "smooth" });
-    }
-  };
 
   const pick = (p) => (e) => {
     e.preventDefault();
@@ -180,53 +144,48 @@ export default function ProgramGrid() {
           </p>
         </header>
 
-        <div ref={chips} className="fxg-chips fxg-rise" style={{ "--d": 8 }} role="group" aria-label={COPY.programs.filterLabel}>
-          {["all", ...squads].map((sq) => {
-            const n = sq === "all" ? total : ordered.filter((p) => p.squad === sq).length;
-            const label = sq === "all" ? COPY.programs.all : CATEGORY_LABEL[sq] ?? sq;
-            return (
-              <button
-                key={sq}
-                type="button"
-                className="fxg-chip"
-                aria-pressed={cat === sq}
-                onClick={() => choose(sq)}
-              >
-                {label} <span>{n}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        <ul ref={list} key={cat} className="fxg-list">
-          {shown.map((p) => {
-            const n = numberOfId.get(p.id);
+        {/* The roster: one row per program, ruled like a call sheet. */}
+        <ul ref={list} className="fxo-list">
+          {ordered.map((p, i) => {
             const prize = prizeRows(p)[0];
             const fee = p.fee && p.fee !== TBA ? p.fee : TBA;
             const isOpen = open && p.open;
             return (
-              <li key={p.id}>
+              <li key={p.id} className="fxo-row">
                 <a
                   href={`/register?program=${encodeURIComponent(p.id)}`}
-                  className="fxg-card"
+                  className="fxo-link"
                   onClick={pick(p)}
                   aria-label={`${p.name}, ${p.squad}. ${COPY.programs.entry} ${fee}. ${prize ? `${COPY.programs.firstPrize} ${prize.amount}` : COPY.programs.prizeSoon}. ${isOpen ? COPY.programs.register : COPY.programs.soon}`}
                 >
-                  <Art kind={catSlug(p.squad)} seed={n} image={p.image} />
-                  <span className="fxg-body" aria-hidden="true">
-                    <span className="fxg-top">
-                      <span className="fxg-n">{pad(n)}</span>
-                      <span className="fxg-cat">{CATEGORY_LABEL[p.squad] ?? p.squad}</span>
+                  <span className="fxo-rule" aria-hidden="true" />
+                  <span className="fxo-n" aria-hidden="true">
+                    <span className="fxo-mask">
+                      <span className="fxo-up">{pad(i + 1)}</span>
                     </span>
-                    <span className="fxg-name">{listName(p)}</span>
-                    <span className="fxg-facts">
+                  </span>
+                  <span className="fxo-title" aria-hidden="true">
+                    <span className="fxo-mask">
+                      <span className="fxo-up fxo-cat">{CATEGORY_LABEL[p.squad] ?? p.squad}</span>
+                    </span>
+                    <span className="fxo-mask">
+                      <span className="fxo-up fxo-name">{listName(p)}</span>
+                    </span>
+                  </span>
+                  <span className="fxo-facts" aria-hidden="true">
+                    <span>
                       {COPY.programs.entry} <b>{fee}</b>
-                      <span className="fxg-sep">·</span>
+                    </span>
+                    <span>
                       {COPY.programs.firstPrize} <b>{prize ? prize.amount : TBA}</b>
                     </span>
-                    <span className={`fxg-go${isOpen ? "" : " is-soon"}`}>
-                      {isOpen ? COPY.programs.register : COPY.programs.soon} <i>→</i>
-                    </span>
+                  </span>
+                  <span className="fxo-thumb" aria-hidden="true">
+                    <Art kind={catSlug(p.squad)} seed={i + 1} image={p.image} />
+                  </span>
+                  <span className={`fxo-go${isOpen ? "" : " is-soon"}`} aria-hidden="true">
+                    <span className="fxo-go-label">{isOpen ? COPY.programs.register : COPY.programs.soon}</span>
+                    <i>→</i>
                   </span>
                 </a>
               </li>

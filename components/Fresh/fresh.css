@@ -1813,185 +1813,220 @@ html.fx-js .fxh-word:not([data-fitted]) {
   margin-top: 18px;
 }
 
-.fxg-chips {
-  /* not sticky: it slid under the fixed nav (Dec 21) */
+/* The roster (v3): one ruled row per program on the paper. */
+.fxo-list {
+  list-style: none;
+  padding: 0;
+  margin: clamp(36px, 6vh, 64px) 0 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 18%, transparent);
+}
+.fxo-link {
   position: relative;
-  z-index: 3;
-  display: flex;
-  gap: 8px;
-  margin: 28px calc(var(--gutter) * -1) 22px;
-  padding: 12px var(--gutter);
-  overflow-x: auto;
-  scrollbar-width: none;
-  background: color-mix(in srgb, var(--paper) 92%, transparent);
-  backdrop-filter: blur(8px);
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  grid-template-areas:
+    "thumb title"
+    "thumb facts"
+    "thumb go";
+  column-gap: 16px;
+  row-gap: 2px;
+  align-items: center;
+  padding: 14px 0;
+  color: var(--ink);
+  text-decoration: none;
 }
-.fxg-chips::-webkit-scrollbar {
+.fxo-rule {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 1px;
+  background: color-mix(in srgb, var(--ink) 18%, transparent);
+  transform-origin: left center;
+}
+/* the dark panel a mouse hover wipes up behind the row */
+.fxo-link::before {
+  content: "";
+  position: absolute;
+  inset: 0 calc(var(--gutter) * -0.5);
+  z-index: -1;
+  border-radius: 14px;
+  background: var(--ink);
+  transform: scaleY(0);
+  transform-origin: bottom center;
+  transition: transform 0.55s var(--ease-out);
+}
+.fxo-mask {
+  display: block;
+  overflow: hidden;
+  /* room for descenders, so the mask never clips the letters at rest */
+  padding-bottom: 0.08em;
+  margin-bottom: -0.08em;
+}
+.fxo-up {
+  display: block;
+}
+.fxo-n {
   display: none;
+  font-family: var(--font-d);
+  font-weight: 700;
+  font-size: 15px;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+  align-self: start;
+  padding-top: 0.35em;
 }
-.fxg-chip {
-  flex: 0 0 auto;
+.fxo-title {
+  grid-area: title;
+  min-width: 0;
+}
+.fxo-cat {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--muted-ink);
+  margin-bottom: 4px;
+}
+.fxo-name {
+  font-family: var(--font-d);
+  font-weight: 700;
+  font-size: clamp(20px, 5.6vw, 30px);
+  line-height: 1.02;
+  letter-spacing: -0.025em;
+}
+.fxo-facts {
+  grid-area: facts;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--muted-ink);
+}
+.fxo-facts b {
+  color: var(--ink);
+  font-weight: 650;
+}
+.fxo-thumb {
+  grid-area: thumb;
+  display: block;
+  align-self: center;
+  aspect-ratio: 1;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--ink);
+}
+.fxo-thumb .fxg-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  border-radius: 0;
+}
+.fxo-thumb .fxp-art--img .fxp-art-in img {
+  object-fit: cover;
+}
+.fxo-go {
+  grid-area: go;
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  min-height: 44px;
-  padding: 0 16px;
-  border: 0;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--ink) 7%, transparent);
-  color: var(--ink);
-  font: 600 14px/1 var(--astra-font-body), sans-serif;
-  cursor: pointer;
-  transition: background-color 0.25s, color 0.25s;
-}
-.fxg-chip span {
-  font-size: 12px;
-  opacity: 0.55;
-}
-.fxg-chip[aria-pressed="true"] {
-  background: var(--ink);
-  color: var(--paper);
-}
-.fxg-chip {
-  position: relative;
-  z-index: 1;
-}
-/* one pill that slides to the chosen chip (ProgramGrid sets --pill-x/-y/-w/-h) */
-.fxg-chips::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: var(--pill-w, 0);
-  height: var(--pill-h, 0);
-  border-radius: 999px;
-  background: var(--ink);
-  transform: translate(var(--pill-x, 0), var(--pill-y, 0));
-  opacity: 0;
-  pointer-events: none;
-}
-.fxg-chips[data-pill]::before {
-  opacity: 1;
-}
-.fxg-chips[data-pill] .fxg-chip[aria-pressed="true"] {
-  background: transparent;
-}
-.fxg-chip[aria-pressed="true"] span {
-  opacity: 0.8;
-  color: var(--accent);
-}
-.fxg-chip:focus-visible {
-  outline: 2px solid var(--accent-deep, var(--accent));
-  outline-offset: 2px;
-}
-
-.fxg-list {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: grid;
-  gap: 12px;
-}
-.fxg-card {
-  display: grid;
-  grid-template-columns: 42% 1fr;
-  gap: 14px;
-  align-items: center;
-  padding: 10px;
-  border-radius: 18px;
-  background: var(--ink);
-  color: var(--paper);
-  transition:
-    transform 0.6s var(--ease-out),
-    opacity 0.6s var(--ease-out);
-}
-.fxg-art {
-  aspect-ratio: 16 / 9;
-  min-height: 0;
-  border-radius: 12px;
-}
-.fxg-art.fxp-art--img .fxp-art-in img {
-  object-fit: cover;
-}
-.fxg-body {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  min-width: 0;
-}
-.fxg-top {
-  display: flex;
-  gap: 8px;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-.fxg-n {
-  color: var(--accent);
-}
-.fxg-cat {
-  color: var(--muted);
-}
-.fxg-name {
-  font-family: var(--font-d);
-  font-weight: 700;
-  font-size: clamp(17px, 4.6vw, 26px);
-  line-height: 1.08;
-  letter-spacing: -0.02em;
-}
-.fxg-facts {
-  font-size: 13px;
-  line-height: 1.4;
-  color: var(--muted);
-}
-.fxg-facts b {
-  color: var(--paper);
-  font-weight: 650;
-}
-.fxg-sep {
-  margin: 0 6px;
-}
-.fxg-go {
-  margin-top: 2px;
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--accent);
 }
-.fxg-go i {
+.fxo-go i {
   font-style: normal;
-  display: inline-block;
-  transition: transform 0.4s var(--ease-out);
+  display: inline-grid;
+  place-items: center;
+  transition:
+    transform 0.45s var(--ease-out),
+    background-color 0.3s,
+    color 0.3s;
 }
-.fxg-go.is-soon {
-  color: var(--muted);
+.fxo-go.is-soon {
+  color: var(--muted-ink);
 }
-@media (hover: hover) {
-  .fxg-card:hover {
-    transform: translateY(-4px);
+.fxo-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: 10px;
+}
+@media (min-width: 800px) {
+  .fxo-link {
+    grid-template-columns: 56px minmax(0, 1fr) auto 190px 56px;
+    grid-template-areas: "n title facts thumb go";
+    column-gap: clamp(18px, 2.4vw, 40px);
+    padding: 22px 0;
   }
-  .fxg-card:hover .fxg-go i {
-    transform: translateX(4px);
+  .fxo-n {
+    display: block;
+    grid-area: n;
+  }
+  .fxo-name {
+    font-size: clamp(28px, 3.1vw, 48px);
+  }
+  .fxo-facts {
+    flex-direction: column;
+    text-align: right;
+    font-size: 14px;
+  }
+  .fxo-thumb {
+    aspect-ratio: 16 / 9;
+    align-self: center;
+  }
+  .fxo-go-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .fxo-go i {
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    border: 1px solid color-mix(in srgb, var(--ink) 25%, transparent);
+    color: var(--ink);
+    font-size: 20px;
+  }
+  .fxo-go.is-soon i {
+    opacity: 0.45;
   }
 }
-@media (min-width: 700px) {
-  .fxg-list {
-    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-    gap: 18px;
+@media (hover: hover) and (min-width: 800px) {
+  .fxo-link,
+  .fxo-cat,
+  .fxo-facts,
+  .fxo-facts b {
+    transition: color 0.35s;
   }
-  .fxg-card {
-    grid-template-columns: 1fr;
-    align-items: stretch;
-    padding: 12px 12px 18px;
-    height: 100%;
+  .fxo-link:hover {
+    color: var(--paper);
   }
-  .fxg-body {
-    padding: 4px 6px 0;
+  .fxo-link:hover::before {
+    transform: scaleY(1);
   }
-  .fxg-name {
-    font-size: clamp(20px, 1.8vw, 28px);
+  .fxo-link:hover :is(.fxo-cat, .fxo-facts) {
+    color: var(--muted);
+  }
+  .fxo-link:hover .fxo-facts b {
+    color: var(--paper);
+  }
+  .fxo-link:hover .fxo-go:not(.is-soon) i {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--ink);
+    transform: rotate(-45deg);
+  }
+  .fxo-link:hover .fxo-thumb .fxp-art-in {
+    transform: scale(1.08);
+  }
+  .fxo-thumb .fxp-art-in {
+    transition: transform 0.8s var(--ease-out);
   }
 }
 .fxg-end {
@@ -2017,100 +2052,58 @@ html.fx-js .fxh-word:not([data-fitted]) {
     animation: fxg-word 0.9s var(--ease-out) calc(0.15s + var(--d, 0) * 0.07s) both;
   }
 
-  /* chips: the pill glides, a tap presses in */
-  .fxg-chips[data-pill]::before {
-    transition:
-      transform 0.45s var(--ease-out),
-      width 0.45s var(--ease-out);
+  /* roster rows (ProgramGrid): held until the row comes on screen AND the intro has gone */
+  html.fx-js .fxo-rule {
+    transform: scaleX(0);
+    transition: transform 1.1s var(--ease-out) var(--dl, 0ms);
   }
-  .fxg-chip {
+  html.fx-js .fxo-up {
+    transform: translateY(105%);
+    transition: transform 0.9s var(--ease-out) calc(var(--dl, 0ms) + 0.12s);
+  }
+  html.fx-js .fxo-title .fxo-mask + .fxo-mask .fxo-up {
+    transition-delay: calc(var(--dl, 0ms) + 0.2s);
+  }
+  html.fx-js .fxo-thumb {
+    clip-path: circle(0% at 50% 50%);
     transition:
-      background-color 0.25s,
-      color 0.3s,
+      clip-path 1s var(--ease-out) calc(var(--dl, 0ms) + 0.18s),
       transform 0.2s var(--ease-out);
   }
-  .fxg-chip:active {
-    transform: scale(0.94);
+  html.fx-js .fxo-thumb .fxp-art-in {
+    transform: scale(1.3);
+    transition: transform 1.4s var(--ease-out) calc(var(--dl, 0ms) + 0.18s);
   }
-
-  /* a filter swaps the list: the new cards rise in again (the list is re-made, see key={cat}) */
-  html.fx-js .fxg-list {
-    animation: fxg-fade 0.35s ease-out both;
-  }
-
-  /* cards: rise in, the picture opens upward and settles from a slight zoom, a light sweeps once */
-  html.fx-js .fxg-card {
+  html.fx-js .fxo-facts,
+  html.fx-js .fxo-go {
     opacity: 0;
-    transform: translateY(32px) scale(0.98);
+    transform: translateX(24px);
     transition:
-      transform 0.7s var(--ease-out) var(--dl, 0ms),
-      opacity 0.7s var(--ease-out) var(--dl, 0ms),
-      box-shadow 0.4s;
+      opacity 0.7s var(--ease-out) calc(var(--dl, 0ms) + 0.32s),
+      transform 0.8s var(--ease-out) calc(var(--dl, 0ms) + 0.32s);
   }
-  html.fx-js .fxg-card .fxg-art {
-    position: relative;
-    clip-path: inset(100% 0 0 0 round 12px);
-    transition: clip-path 0.9s var(--ease-out) calc(var(--dl, 0ms) + 120ms);
+  html.fx-js .fxo-go {
+    transition-delay: calc(var(--dl, 0ms) + 0.42s);
   }
-  html.fx-js .fxg-card .fxp-art-in {
-    transform: scale(1.18);
-    transition: transform 1.3s var(--ease-out) calc(var(--dl, 0ms) + 120ms);
-  }
-  html.fx-js .fxg-card .fxg-art::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / 0.35) 50%, transparent 65%);
-    transform: translateX(-110%);
-    pointer-events: none;
-  }
-  html.fx-js .fxg-card .fxg-body > * {
-    opacity: 0;
-    transform: translateY(10px);
-    transition:
-      opacity 0.6s var(--ease-out),
-      transform 0.6s var(--ease-out);
-  }
-  html.fx-js:not([data-astra-cinematic]) .fxg-card.is-in {
+  html.fx-js:not([data-astra-cinematic]) .fxo-row.is-in :is(.fxo-rule, .fxo-up, .fxo-facts, .fxo-go) {
     opacity: 1;
     transform: none;
   }
-  html.fx-js:not([data-astra-cinematic]) .fxg-card.is-in .fxg-art {
-    clip-path: inset(0 0 0 0 round 12px);
+  html.fx-js:not([data-astra-cinematic]) .fxo-row.is-in .fxo-thumb {
+    clip-path: circle(75% at 50% 50%);
   }
-  html.fx-js:not([data-astra-cinematic]) .fxg-card.is-in .fxp-art-in {
+  html.fx-js:not([data-astra-cinematic]) .fxo-row.is-in .fxo-thumb .fxp-art-in {
     transform: none;
   }
-  html.fx-js:not([data-astra-cinematic]) .fxg-card.is-in .fxg-art::after {
-    animation: fxg-sweep 1.1s ease-out calc(var(--dl, 0ms) + 0.7s) both;
-  }
-  html.fx-js:not([data-astra-cinematic]) .fxg-card.is-in .fxg-body > * {
-    opacity: 1;
-    transform: none;
-  }
-  .fxg-card.is-in .fxg-body > :nth-child(1) { transition-delay: calc(var(--dl, 0ms) + 0.25s); }
-  .fxg-card.is-in .fxg-body > :nth-child(2) { transition-delay: calc(var(--dl, 0ms) + 0.32s); }
-  .fxg-card.is-in .fxg-body > :nth-child(3) { transition-delay: calc(var(--dl, 0ms) + 0.39s); }
-  .fxg-card.is-in .fxg-body > :nth-child(4) { transition-delay: calc(var(--dl, 0ms) + 0.46s); }
-
-  /* tap (phones): a quick press */
-  html.fx-js .fxg-card.is-in:active {
-    transform: scale(0.98);
-    transition-duration: 0.15s;
-    transition-delay: 0s;
-  }
-  /* hover (mouse): lift, a soft blue glow, the picture leans in */
-  @media (hover: hover) {
-    html.fx-js .fxg-card.is-in:hover {
-      transform: translateY(-6px);
-      transition-delay: 0s;
-      box-shadow: 0 22px 44px -22px color-mix(in srgb, var(--accent) 70%, transparent);
-    }
-    html.fx-js .fxg-card.is-in:hover .fxp-art-in {
-      transform: scale(1.06);
-      transition-duration: 0.6s;
+  @media (hover: hover) and (min-width: 800px) {
+    html.fx-js:not([data-astra-cinematic]) .fxo-row.is-in .fxo-link:hover .fxp-art-in {
+      transform: scale(1.08);
+      transition-duration: 0.8s;
       transition-delay: 0s;
     }
+  }
+  .fxo-link:active .fxo-thumb {
+    transform: scale(0.96);
   }
 }
 @keyframes fxg-rise {
@@ -2133,22 +2126,6 @@ html.fx-js .fxh-word:not([data-fitted]) {
     opacity: 1;
     transform: none;
     filter: none;
-  }
-}
-@keyframes fxg-fade {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-@keyframes fxg-sweep {
-  from {
-    transform: translateX(-110%);
-  }
-  to {
-    transform: translateX(110%);
   }
 }
 @media (prefers-reduced-motion: no-preference) {
