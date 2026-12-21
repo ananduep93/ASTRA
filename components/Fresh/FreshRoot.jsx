@@ -7,6 +7,7 @@
  * It also cleans up after the old (world) pages when you come back from /register or /programs:
  * their scroll leash, route state and html classes must not hold this page.
  */
+import CinematicIntro from "@/components/Story/CinematicIntro";
 import { useCallback, useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import Image from "next/image";
@@ -291,6 +292,8 @@ export default function FreshRoot({ children }) {
   return (
     <div className="fx" id="fx-root">
       <script dangerouslySetInnerHTML={{ __html: EARLY }} />
+      {/* The cinematic intro (PR #13 by Vivek): plays over the page on the first home visit. */}
+      <CinematicIntro />
       <Loader onDone={onLoaded} />
       <Nav />
       <main className="fx-main" data-revealed={revealed ? "true" : "false"}>
