@@ -1552,3 +1552,72 @@ html.fx-cursor .fx-cursor-dot[data-big="true"]::before {
     transform: none !important;
   }
 }
+
+/* ---------------------------------------------------------------- phones: buttons and taps
+   Every button and link that does something gets at least a 48 px tap area, button groups stack
+   full width with one even gap, and nothing sits under the notch or the home bar. */
+.fx-btn,
+.fx-nav-cta {
+  min-height: 48px;
+  justify-content: center;
+  white-space: nowrap;
+}
+.fx-nav-link,
+.fxf-actions .fx-link,
+.fxp-end-actions .fx-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.fx-nav {
+  padding-top: max(16px, env(safe-area-inset-top));
+}
+@media (max-width: 640px) {
+  .fx-nav {
+    padding-left: 18px;
+    padding-right: 14px;
+  }
+  .fx-nav-links {
+    gap: 6px;
+    font-size: 12px;
+    letter-spacing: 0.1em;
+  }
+  .fx-nav-link {
+    padding: 0 10px;
+  }
+  .fx-nav-link::after {
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
+  }
+  .fx-nav-cta {
+    min-height: 44px;
+    padding: 0 16px;
+  }
+  .fxp-end-actions,
+  .fxf-actions {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    width: 100%;
+  }
+  .fxp-end-actions .fx-btn,
+  .fxf-actions .fx-btn {
+    width: 100%;
+    font-size: 17px;
+  }
+  .fxp-end-actions .fx-link,
+  .fxf-actions .fx-link {
+    justify-content: center;
+    background-size: 0 0;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  .fxf {
+    padding-bottom: max(22px, env(safe-area-inset-bottom));
+  }
+  .fxf-cols a {
+    display: inline-block;
+    padding: 6px 0;
+  }
+}

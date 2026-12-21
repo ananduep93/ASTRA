@@ -16,6 +16,11 @@ import { REDUCED_MOTION_QUERY } from "@/lib/motion";
 import { addScene } from "./engine";
 import { COPY } from "./copy";
 
+// The ten 2026 photos, exported again from the full-size originals in "program images/gallery"
+// (gal001, gal003..gal011) at 1200 and 2200 px: the 1600 px set under /memories was too soft
+// once a photo fills the screen.
+const photoSrc = (i, w) => `/home/photos/astra-2026-${String(i + 1).padStart(2, "0")}-${w}.webp`;
+
 const clamp01 = (t) => (t < 0 ? 0 : t > 1 ? 1 : t);
 const span = (p, a, b) => clamp01((p - a) / (b - a));
 const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
@@ -129,8 +134,16 @@ export default function PhotoTunnel() {
         <ul ref={items} className="fxt-photos">
           {memoryPosters.map((m, i) => (
             <li key={m.src} className={`fxt-photo${i === memoryPosters.length - 1 ? " fxt-photo--last" : ""}`}>
-              {/* eslint-disable-next-line @next/next/no-img-element -- 1600 px WebPs, sized by CSS */}
-              <img src={m.src} alt={m.alt} loading="lazy" decoding="async" draggable={false} />
+              {/* eslint-disable-next-line @next/next/no-img-element -- sharp re-exports from the originals, sized by CSS */}
+              <img
+                src={photoSrc(i, 1200)}
+                srcSet={`${photoSrc(i, 1200)} 1200w, ${photoSrc(i, 2200)} 2200w`}
+                sizes={i === memoryPosters.length - 1 ? "100vw" : "(max-width: 700px) 92vw, 62vw"}
+                alt={m.alt}
+                loading="lazy"
+                decoding="async"
+                draggable={false}
+              />
               <span className="fxt-photo-cap">{m.title}</span>
             </li>
           ))}
