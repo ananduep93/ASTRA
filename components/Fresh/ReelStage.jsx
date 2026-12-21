@@ -1,0 +1,120 @@
+"use client";
+
+/**
+ * REELS (2026-12-21 redesign): the three 2026 reels. A sticky stage: the title sits big behind,
+ * the middle reel rises and grows from the centre while the two others swing in from the sides,
+ * then all three hold in a row, playing muted. One "Sound on" button per reel; only one plays
+ * with sound at a time. Videos load nothing heavy before they come near (preload="none" + poster)
+ * and pause off screen. Reduced motion: no autoplay, the browser's own controls.
+ */
+import { useEffect, useRef } from "react";
+import { reels } from "@/data/memories";
+import { REDUCED_MOTION_QUERY } from "@/lib/motion";
+import { addScene } from "./engine";
+import { COPY } from "./copy";
+
+const clamp01 = (t) => (t < 0 ? 0 : t > 1 ? 1 : t);
+const span = (p, a, b) => clamp01((p - a) / (b - a));
+const easeOut = (t) => 1 - Math.pow(1 - t, 4);
+
+export default function ReelStage() {
+  const section = useRef(null);
+  const cards = useRef(null);
+  const title = useRef(null);
+
+  useEffect(() => {
+    const reduced = window.matchMedia(REDUCED_MOTION_QUERY).matches;
+    const els = [...cards.current.querySelectorAll(".fxr-reel")];
+    const vids = els.map((e) => e.querySelector("video"));
+    if (reduced) {
+      vids.forEach((v) => (v.controls = true));
+      return undefined;
+    }
+    // Play muted while on screen; pause when off.
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) {
+          const v = e.target.querySelector("video");
+          if (e.isIntersecting) {
+            v.preload = "auto";
+            v.play().catch(() => {});
+          } else {
+            v.pause();
+            v.muted = true;
+            e.target.dataset.sound = "false";
+          }
+        }
+      },
+      { threshold: 0.35 }
+    );
+    els.forEach((e) => io.observe(e));
+
+    const draw = (S) => {
+      const phone = S.vw < 700;
+      const t = easeOut(span(S.p, 0.0, 0.55));
+      els.forEach((el, i) => {
+        const side = i - 1; // -1, 0, 1
+        let x;
+        let y;
+        let r;
+        let s;
+        if (side === 0) {
+          x = 0;
+          y = (1 - t) * 40;
+          r = 0;
+          s = 0.55 + 0.45 * t;
+        } else {
+          x = side * (1 - t) * (phone ? 70 : 60); // vw, from off to the side
+          y = (1 - t) * 30;
+          r = side * (1 - t) * 18;
+          s = 0.8 + 0.2 * t;
+        }
+        el.style.transform = `translate3d(${x.toFixed(2)}vw, ${y.toFixed(2)}vh, 0) rotate(${r.toFixed(2)}deg) scale(${s.toFixed(4)})`;
+      });
+      const tt = span(S.p, 0.0, 0.7);
+      title.current.style.transform = `translate3d(${(-tt * 12).toFixed(2)}vw,0,0)`;
+    };
+    const off = addScene(section.current, draw);
+    return () => {
+      off();
+      io.disconnect();
+    };
+  }, []);
+
+  const toggleSound = (e) => {
+    const reel = e.currentTarget.closest(".fxr-reel");
+    const v = reel.querySelector("video");
+    const on = v.muted;
+    for (const other of cards.current.querySelectorAll(".fxr-reel")) {
+      const ov = other.querySelector("video");
+      ov.muted = true;
+      other.dataset.sound = "false";
+    }
+    v.muted = !on;
+    reel.dataset.sound = on ? "true" : "false";
+    if (on) v.play().catch(() => {});
+  };
+
+  return (
+    <section ref={section} className="fxr" data-tone="dark" aria-labelledby="fxr-title">
+      <div className="fxr-stage">
+        <h2 id="fxr-title" ref={title} className="fxr-title">
+          {COPY.reels.title.map((l) => (
+            <span key={l}>{l}</span>
+          ))}
+        </h2>
+        <ul ref={cards} className="fxr-reels">
+          {reels.map((r) => (
+            <li key={r.src} className="fxr-reel" data-sound="false">
+              <video src={r.src} poster={r.poster} muted loop playsInline preload="none" aria-label={r.label} />
+              <button type="button" className="fxr-sound" onClick={toggleSound} data-cursor="Sound">
+                <span className="fxr-sound-on">{COPY.reels.sound}</span>
+                <span className="fxr-sound-off">{COPY.reels.mute}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}

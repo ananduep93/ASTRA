@@ -1,0 +1,38 @@
+/* The page-change curtain (components/Transition/PageCurtain.jsx). */
+.page-curtain {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  visibility: hidden;
+  clip-path: inset(100% 0% 0% 0%);
+  background: var(--astra-accent);
+  color: var(--astra-black);
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+}
+.curtain-inner {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  text-align: center;
+}
+.curtain-mark {
+  font-family: var(--font-grotesk), var(--astra-font-body), sans-serif;
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+}
+.curtain-label-wrap {
+  overflow: hidden;
+  padding: 0 0.1em 0.08em;
+}
+.curtain-label {
+  display: block;
+  font-family: var(--font-grotesk), var(--astra-font-body), sans-serif;
+  font-weight: 800;
+  font-size: clamp(40px, 8vw, 120px);
+  line-height: 0.95;
+  letter-spacing: -0.035em;
+}

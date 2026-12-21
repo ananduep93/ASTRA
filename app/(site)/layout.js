@@ -1,6 +1,7 @@
 // Server component: no "use client" here. All client logic lives in
 // components/Providers.jsx and components/World/*.
-import { display, body } from "@/lib/fonts";
+import { display, body, grotesk } from "@/lib/fonts";
+import PageCurtain from "@/components/Transition/PageCurtain";
 import Providers from "@/components/Providers";
 import { themeCssVars, colors } from "@/lib/theme";
 import { siteUrl } from "@/lib/siteUrl";
@@ -33,7 +34,7 @@ export const viewport = {
 export default function RootLayout({ children }) {
   return (
     // suppressHydrationWarning: the inline intro script below sets html[data-intro] before React hydrates.
-    <html lang="en" className={`${display.variable} ${body.variable}`} suppressHydrationWarning>
+    <html lang="en" className={`${display.variable} ${body.variable} ${grotesk.variable}`} suppressHydrationWarning>
       <head>
         {/* Before the first paint: which intro plays (full, short on a repeat visit, none after a reload down the page). */}
         <script dangerouslySetInnerHTML={{ __html: introScript() }} />
@@ -48,7 +49,11 @@ export default function RootLayout({ children }) {
       </head>
       <body>
         {/* The pages sharing the one canvas (/ and /programs) are laid out in app/(site)/(world)/layout.js. */}
-        <Providers>{children}</Providers>
+        <Providers>
+          {children}
+          {/* The page-change curtain (home <-> register): lives here so it survives the layout swap. */}
+          <PageCurtain />
+        </Providers>
       </body>
     </html>
   );
