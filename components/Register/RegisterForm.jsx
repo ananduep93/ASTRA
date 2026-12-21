@@ -183,19 +183,21 @@ export default function RegisterForm({ slug, onPick, headingId }) {
 /** The program's card in the side column: its poster, or the card drawn from its details
  *  (lib/cardImage.js), the same card the mission list and the mission file show. */
 function CardArt({ program }) {
+  // The program's character (2026-12-21): replaces the old poster in this side card.
+  const char = cardFor(program.id);
   // The drawn card (when there is no poster), remembered with the program it belongs to.
   const [drawn, setDrawn] = useState({ id: null, url: null });
   useEffect(() => {
-    if (program.poster) return undefined;
+    if (char || program.poster) return undefined;
     let alive = true;
     cardImageUrl(program.id).then((u) => alive && u && setDrawn({ id: program.id, url: u }));
     return () => {
       alive = false;
     };
-  }, [program.id, program.poster]);
-  const url = program.poster || (drawn.id === program.id ? drawn.url : null);
+  }, [char, program.id, program.poster]);
+  const url = char || program.poster || (drawn.id === program.id ? drawn.url : null);
   return (
-    <div className="reg-file-art" data-poster="">
+    <div className="reg-file-art" data-poster="" data-char={char ? "" : undefined}>
       {url ? (
         // eslint-disable-next-line @next/next/no-img-element -- a fixed-size card image (WebP / blob)
         <img className="reg-file-img" src={url} alt="" draggable={false} decoding="async" width={810} height={1080} />
@@ -270,12 +272,6 @@ function Brief({ live, program, onNext }) {
   return (
     <div className="reg-form">
       {live.status === "failed" && <p className="reg-error" role="alert">{COPY.offline}</p>}
-      {cardFor(program.id) && (
-        <div className="reg-char" aria-hidden="true">
-          {/* eslint-disable-next-line @next/next/no-img-element -- the program card's character */}
-          <img src={cardFor(program.id)} alt="" width="300" height="400" />
-        </div>
-      )}
       <dl className="reg-specs">
         <div><dt>{COPY.fee}</dt><dd>{program.fee}</dd></div>
         <div><dt>{COPY.team}</dt><dd>{teamText(program)}</dd></div>
