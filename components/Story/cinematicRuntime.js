@@ -310,6 +310,12 @@ const films=MEDIA.videos.map(src=>{
  v.muted=true;v.defaultMuted=true;v.playsInline=true;v.loop=true;v.preload='auto';v.src=src;return v;
 });
 let W,H,active=true,stopped=false,started=0,held=0,raf=0,lastSeek=-10;
+/* The ASTRA 2027 title card: Skip (or an early scroll) lands here; a scroll from here leaves the intro.
+   titleAt: the 3D letters are already aligned on the title, so the jump lands on a still frame.
+   litAt: the flat wordmark takes over (settleWordmark). quietUntil swallows the rest of the gesture
+   that caused a jump (wheel / trackpad momentum), so one flick never skips the title card too. */
+const titleAt=29.2, litAt=29.5;
+let quietUntil=0;
 let inputY=null;
 const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
 const mix=(a,b,t)=>a+(b-a)*t;
@@ -580,7 +586,17 @@ function beginFilms(){films.forEach(v=>v.play().catch(()=>{}));}
   if(!active||stopped)return;
   const t=Math.min(Math.max(0,(now-started)/1000),duration);
   try{syncMedia(t);paint(t);}catch{finish({});return;}
-  if(t>=duration)finish({completed:true});else raf=requestAnimationFrame(draw);
+  if(t>=duration)finish({completed:true,leave:true});else raf=requestAnimationFrame(draw);
+ }
+ const clock=()=>stopped?held:Math.min(Math.max(0,(performance.now()-started)/1000),duration);
+ function jumpToTitle(){
+  if(!active||clock()>=titleAt)return false;
+  if(stopped){held=titleAt;paint(titleAt);}else started=performance.now()-titleAt*1000;
+  lastSeek=-10;
+  // A short dark veil hides the cut from wherever the film was (CinematicIntro.css .is-jumping).
+  hero.classList.remove('is-jumping');void hero.offsetWidth;hero.classList.add('is-jumping');
+  quietUntil=performance.now()+900;
+  return true;
  }
  function beginFilms(){films.forEach(v=>v.play().catch(()=>{}));}
  function dispose(){
@@ -594,15 +610,24 @@ function beginFilms(){films.forEach(v=>v.play().catch(()=>{}));}
   dispose();onDone(result);
  }
  function scrollPast(distance){
-  if(active&&distance>0)finish({distance:Math.max(40,Math.min(innerHeight,distance))});
+  if(!active||distance<=0)return;
+  const n=performance.now();
+  if(n<quietUntil){quietUntil=Math.max(quietUntil,n+220);return;}
+  if(jumpToTitle())return;
+  if(clock()<litAt){quietUntil=n+200;return;}
+  finish({leave:true});
  }
  if(reduced.matches||!ctx){finish({});return dispose;}
  resize();
  addEventListener('resize',()=>{resize();if(active&&stopped)paint(held);},{signal});
- skip.addEventListener('click',()=>finish({focus:true}),{signal});
+ skip.addEventListener('click',()=>{
+  if(!jumpToTitle()){finish({focus:true,leave:true});return;}
+  // The button fades out on the title card: keep keyboard focus inside the intro.
+  hero.tabIndex=-1;hero.focus({preventScroll:true});
+ },{signal});
  addEventListener('keydown',e=>{
   if(!active)return;
-  if(e.key==='Escape'){e.preventDefault();finish({focus:true});return;}
+  if(e.key==='Escape'){e.preventDefault();finish({focus:true,leave:true});return;}
   if(e.target?.closest?.('a,button,input,select,textarea'))return;
   if(['ArrowDown','PageDown','End',' '].includes(e.key)){
    e.preventDefault();scrollPast(e.key==='ArrowDown'?72:innerHeight);

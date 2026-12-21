@@ -18,3 +18,13 @@ html[data-astra-cinematic="pending"] .astra-cinematic::before{content:'';positio
 @media(orientation:portrait){.astra-cinematic-title{font-size:min(33vw,18svh)}.astra-cinematic-title .line{display:block}.astra-cinematic-mark{margin-bottom:.8rem}.astra-cinematic-date{margin-top:1.65rem}}
 @media(max-height:550px) and (orientation:landscape){.astra-cinematic{padding-top:4rem;padding-bottom:2.5rem}.astra-cinematic-mark{height:3.5rem}.astra-cinematic-date{margin-top:1.2rem}.astra-cinematic-cue::after{height:.75rem}}
 @media(prefers-reduced-motion:reduce){html[data-astra-cinematic] .astra-cinematic{display:none}html[data-astra-cinematic],html[data-astra-cinematic] body{overflow:visible;overscroll-behavior:auto}}
+/* Leaving from the title card (CinematicIntro.jsx leave()): the layer stays on screen while GSAP lifts it
+   off, after html[data-astra-cinematic] has already gone so the programs can rise in under it. */
+.astra-cinematic.is-leaving{display:grid;pointer-events:none;will-change:clip-path}
+/* Skip (or an early scroll) jumps to the title card: a short dark veil hides the cut. */
+.astra-cinematic::after{content:'';position:absolute;inset:0;z-index:3;background:#06100b;opacity:0;pointer-events:none}
+.astra-cinematic.is-jumping::after{animation:astra-cinematic-veil .7s cubic-bezier(.22,1,.36,1) both}
+@keyframes astra-cinematic-veil{from{opacity:1}to{opacity:0}}
+/* On the title card Skip has done its job: the Scroll cue leads on. */
+.astra-cinematic-skip{transition:opacity .4s,visibility .4s}
+.astra-cinematic:is(.finish-lit,.is-leaving) .astra-cinematic-skip{opacity:0;visibility:hidden}
