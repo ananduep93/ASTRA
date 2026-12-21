@@ -432,7 +432,7 @@ export default function MissionRow() {
                 type="button"
                 className="mrow-card"
                 data-id={p.id}
-                aria-label={`${p.name}, ${p.squad}, mission ${numberOf(p.id)} of ${TOTAL}. ${factsLine(p)}. ${COPY.open}`}
+                aria-label={`${p.name}, ${p.squad}, program ${numberOf(p.id)} of ${TOTAL}. ${factsLine(p)}. ${COPY.open}`}
                 onClick={(e) => open(e, p.id)}
                 onFocus={() => onFocusCard(k)}
               >

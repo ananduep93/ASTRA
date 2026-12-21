@@ -7,7 +7,7 @@ import NotFoundView from "@/components/NotFound/NotFoundView";
 
 export const metadata = {
   title: "Page not found | ASTRA 2027",
-  description: "This page does not exist. Go back to ASTRA 2027 or see all missions.",
+  description: "This page does not exist. Go back to ASTRA 2027 or see all programs.",
   robots: { index: false },
 };
 

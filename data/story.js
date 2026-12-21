@@ -7,12 +7,12 @@
  */
 /* The programs section (right after the star-iris). */
 export const programsCopy = {
-  label: "Mission files", // EDITABLE
+  label: "Programs", // EDITABLE
   // Big kinetic headline: one array entry per line. The count comes from data/programs.js.
-  headline: (count) => [`${count} missions.`, "Pick yours."], // EDITABLE
+  headline: (count) => [`${count} programs.`, "Pick yours."], // EDITABLE
   // One short line under the title. Facts only: the college, the kind of fest, the year.
   subline: "Inter-college arts and tech fest, Don Bosco College, Mampetta, 2027.", // EDITABLE
-  gridLabel: "All missions", // screen readers: the one grid of every mission (no category rows)
+  gridLabel: "All programs", // screen readers: the one grid of every mission (no category rows)
   open: "Register", // screen-reader hint on each card (a press opens the registration panel)
   entry: "Entry", // the facts line under each mission name: "Entry ₹100 · 1st ₹2,000"
   prizeTba: "Prize TBA", // ...when no prize is confirmed yet (short: one line at 360px)
@@ -20,39 +20,39 @@ export const programsCopy = {
 
 /* The mission index (home flow): the featured programs, then a button to all of them. */
 export const indexCopy = {
-  label: "Mission index", // EDITABLE
-  subline: "Swipe the roster. Tap a mission to register.", // EDITABLE
-  sublineMouse: "Drag the roster. Click a mission to register.", // EDITABLE (mouse screens)
-  listLabel: "Featured missions",
-  rowLabel: "All missions", // screen readers: the home row of every mission card
-  prev: "Previous missions", // the row's arrow buttons (mouse screens)
-  next: "Next missions",
-  all: (n) => `All ${n} missions`, // the button after the last row (to /programs)
+  label: "Programs", // EDITABLE
+  subline: "Swipe the roster. Tap a program to register.", // EDITABLE
+  sublineMouse: "Drag the roster. Click a program to register.", // EDITABLE (mouse screens)
+  listLabel: "Featured programs",
+  rowLabel: "All programs", // screen readers: the home row of every mission card
+  prev: "Previous programs", // the row's arrow buttons (mouse screens)
+  next: "Next programs",
+  all: (n) => `All ${n} programs`, // the button after the last row (to /programs)
   browse: "Browse as cards", // opens the cards overlay
 };
 
 /* /programs: every mission, filterable by category. */
 export const programsPageCopy = {
-  title: (n) => `All ${n} missions`, // EDITABLE
+  title: (n) => `All ${n} programs`, // EDITABLE
   home: "Home",
   back: "Back", // the back button in the top bar's left corner (as the cards overlay's)
   homeCover: "ASTRA 2027", // the label on the transition cover going home
   filterLabel: "Filter by category",
   all: "All",
-  listLabel: (cat) => (cat ? `${cat} missions` : "All missions"),
-  count: (n) => `${n} ${n === 1 ? "mission" : "missions"}`,
+  listLabel: (cat) => (cat ? `${cat} programs` : "All programs"),
+  count: (n) => `${n} ${n === 1 ? "program" : "programs"}`,
 };
 
 /* The cards overlay (Menu > Programs, or "Browse as cards"). */
 export const cardsCopy = {
-  label: "Mission files, as cards",
+  label: "Programs, as cards",
   back: "Back",
   close: "Close the cards",
 };
 
 /* The program detail (a card expanded to full screen). Details stay TBA in data/programs.js. */
 export const detailCopy = {
-  label: "Mission file",
+  label: "Programs",
   fields: [
     { key: "date", label: "Date" },
     { key: "venue", label: "Venue" },
@@ -65,11 +65,11 @@ export const detailCopy = {
   register: "Continue to register",
   caseFile: "Case file", // EDITABLE: the dossier head on phones ("Case file 03 · Arts")
   registerSoon: "Opens soon",
-  close: "Close mission file",
+  close: "Close program file",
   back: "Back", // touch screens: the Back button left of the mission number
-  prev: "Previous mission",
-  next: "Next mission",
-  swipeHint: "Swipe for the next mission", // EDITABLE
+  prev: "Previous program",
+  next: "Next program",
+  swipeHint: "Swipe for the next program", // EDITABLE
 };
 
 /* Menu labels. */
@@ -84,6 +84,6 @@ export const menu = {
 /* HUD status text (top right). */
 export const hudStatus = {
   searching: "Connecting…", // until the logo has arrived in the corner
-  programs: "Mission files", // in the programs section
+  programs: "Programs", // in the programs section
 };
 

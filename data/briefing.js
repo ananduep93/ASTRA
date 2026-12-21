@@ -10,29 +10,29 @@ import { prizeTotal } from "../lib/prizes.js";
 import { site } from "./site.js";
 
 export const briefingCopy = {
-  kicker: "Mission briefing", // EDITABLE
-  title: ["One day.", "Every mission."], // EDITABLE: one entry per line
+  kicker: "Day plan", // EDITABLE
+  title: ["One day.", "Every program."], // EDITABLE: one entry per line
   // Facts only: the kind of fest, the college, the day.
-  intro: `ASTRA 2027 is the inter-college arts and tech fest of ${EVENT_VENUE}. Every mission runs on one day: ${EVENT_DATE}.`,
+  intro: `ASTRA 2027 is the inter-college arts and tech fest of ${EVENT_VENUE}. Every program runs on one day: ${EVENT_DATE}.`,
 
   countdown: {
     label: `T-minus to ${EVENT_DATE}`, // EDITABLE
     units: ["Days", "Hrs", "Min", "Sec"],
-    live: "Mission day is here",
+    live: "Fest day is here",
     over: "ASTRA 2027 has landed. See you next year.",
-    short: (days) => (days > 0 ? `${days} ${days === 1 ? "day" : "days"} to go` : "Mission day"), // the hero line
+    short: (days) => (days > 0 ? `${days} ${days === 1 ? "day" : "days"} to go` : "Fest day"), // the hero line
   },
 
   stats: {
-    missions: "Missions",
+    missions: "Programs",
     prizes: "In confirmed prizes",
-    prizesNote: (n) => `${n} ${n === 1 ? "mission's" : "missions'"} prizes still to be announced.`,
+    prizesNote: (n) => `${n} ${n === 1 ? "program's" : "programs'"} prizes still to be announced.`,
   },
 
   join: {
     title: "How to join", // EDITABLE
     steps: [
-      { k: "01", head: "Pick a mission", body: "Browse the missions above and open the one you want." },
+      { k: "01", head: "Pick a program", body: "Browse the programs above and open the one you want." },
       { k: "02", head: "Register", body: "Fill in your details. You get a reference code: save it." },
       { k: "03", head: "Pay the fee", body: "Online, or in cash at the ASTRA registration desk." },
       { k: "04", head: `Report on ${EVENT_DATE}`, body: "Show your QR pass at the desk and you are in." },
@@ -43,7 +43,7 @@ export const briefingCopy = {
 
   schedule: {
     title: "The day's run sheet", // EDITABLE
-    note: "Times, rooms and contacts are from the mission files. The organisers may still change them.",
+    note: "Times, rooms and contacts are from the program files. The organisers may still change them.",
     tba: "Time TBA",
     call: (name) => `Call the ${name} coordinator`,
     where: "Where",

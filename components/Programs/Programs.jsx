@@ -7,7 +7,7 @@
  *  - a band of every mission name, two rows drifting in opposite directions (faster while scrolling)
  *  - ONE grid of every mission (no squad rows): 2 columns on phones, 3 on tablets, 4-5 on desktop.
  *
- * Card ("mission tile"): the mission's picture (or its organiser poster) on top with a large
+ * Card ("program tile"): the mission's picture (or its organiser poster) on top with a large
  * outlined number, then the name in display type and a line with its squad colour dot and fee.
  * Unannounced values read "TBA".
  *
@@ -60,7 +60,7 @@ function MissionTile({ p }) {
       type="button"
       className={p.poster ? "mtile mtile--poster" : "mtile"}
       data-id={p.id}
-      aria-label={`${p.name}, ${p.squad}, mission ${numberOf(p.id)} of ${TOTAL}. ${COPY.open}`}
+      aria-label={`${p.name}, ${p.squad}, program ${numberOf(p.id)} of ${TOTAL}. ${COPY.open}`}
       style={{ "--squad": catVar(p.squad) }}
       onClick={(e) => openRegisterPage(p.id, e.currentTarget)}
     >

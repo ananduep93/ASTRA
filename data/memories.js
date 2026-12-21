@@ -5,7 +5,7 @@
  */
 export const memoriesCopy = {
   title: "Last year at ASTRA",
-  hint: "Move across to replay the missions",
+  hint: "Move across to replay the programs",
   photos: "ASTRA 2026 in photos",
   swipe: "Swipe through ASTRA 2026",
   drag: "Drag through ASTRA 2026",
@@ -43,7 +43,7 @@ export const aboutCopy = {
 export const reels = [
   { src: "/reels/reel-1.mp4", poster: "/reels/reel-1.webp", label: "ASTRA 2026: a performer in the confetti and the crowd dancing" },
   { src: "/reels/reel-2.mp4", poster: "/reels/reel-2.webp", label: "ASTRA 2026: performers on the lit stage and the crowd's hands up" },
-  { src: "/reels/reel-3.mp4", poster: "/reels/reel-3.webp", label: "ASTRA 2026: the ASTRA stage and missions around the campus" },
+  { src: "/reels/reel-3.mp4", poster: "/reels/reel-3.webp", label: "ASTRA 2026: the ASTRA stage and programs around the campus" },
 ];
 
 /**

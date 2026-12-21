@@ -91,7 +91,7 @@ export const menuCopy = {
   label: "Menu", // the word next to the icon (desktop)
   closeLabel: "Close",
   squads: "The roster",
-  squadJump: (squad) => `${squad} missions, on the all missions page`,
+  squadJump: (squad) => `${squad} programs, on the all programs page`,
   // The briefing panel beside the menu items (dates, place, people): facts from `site` above only.
   briefing: "Briefing",
   when: "When",
@@ -108,7 +108,7 @@ export const menuCopy = {
 /** Footer text. */
 export const footerCopy = {
   squads: "The roster",
-  details: "Mission details",
+  details: "Program details",
   coordinators: "Coordinators",
   location: "Find us",
   maps: "Open in Google Maps",
