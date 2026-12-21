@@ -122,7 +122,7 @@ export default function ReelStage() {
           {reels.map((r) => (
             <li key={r.src} className="fxr-reel" data-sound="false">
               <video src={r.src} poster={r.poster} muted loop playsInline preload="none" aria-label={r.label} />
-              <button type="button" className="fxr-sound" onClick={toggleSound} data-cursor="Sound">
+              <button type="button" className="fxr-sound" onClick={toggleSound}>
                 <span className="fxr-sound-on">{COPY.reels.sound}</span>
                 <span className="fxr-sound-off">{COPY.reels.mute}</span>
               </button>

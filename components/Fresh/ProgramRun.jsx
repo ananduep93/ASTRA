@@ -209,7 +209,6 @@ export default function ProgramRun() {
                     className="fxp-card"
                     data-n={n}
                     data-cat={CATEGORY_LABEL[p.squad] ?? p.squad}
-                    data-cursor={isOpen ? COPY.programs.register : COPY.programs.open}
                     onClick={pick(p)}
                     aria-label={`${p.name}, ${p.squad}. ${COPY.programs.entry} ${fee}. ${prize ? `${COPY.programs.firstPrize} ${prize.amount}` : COPY.programs.prizeSoon}. ${isOpen ? COPY.programs.register : COPY.programs.soon}`}
                   >
@@ -252,7 +251,7 @@ export default function ProgramRun() {
               <a
                 href="/register"
                 className="fx-btn"
-                data-cursor="Go"
+
                 onClick={(e) => {
                   e.preventDefault();
                   goTo("/register", COPY.nav.register);

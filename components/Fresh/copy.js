@@ -14,7 +14,7 @@ export const COPY = {
     imageAlt: "The ASTRA 2026 stage: a line-up in front of the red LED wall",
     eyebrow: "Inter-college arts & tech fest",
     year: "2027",
-    scroll: "Scroll to enter",
+    browse: "See programs",
     // Over the photo once you are through the letters (one entry per line).
     lines: ["One day.", "One campus.", "Every kind", "of talent."],
   },

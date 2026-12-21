@@ -207,7 +207,7 @@ function Nav() {
 
   return (
     <header ref={root} className="fx-nav" data-tone="dark">
-      <a className="fx-nav-brand" href="#top" aria-label="ASTRA 2027, back to the top" data-cursor="Top">
+      <a className="fx-nav-brand" href="#top" aria-label="ASTRA 2027, back to the top">
         <Image src={brand.mark} width={brand.markSize[0]} height={brand.markSize[1]} alt="" unoptimized />
         <span>ASTRA<em>’27</em></span>
       </a>
@@ -218,7 +218,7 @@ function Nav() {
         <a href="#memories" className="fx-nav-link fx-nav-link--wide">
           {COPY.nav.memories}
         </a>
-        <a href="/register" onClick={toRegister} className="fx-nav-cta" data-cursor="Go">
+        <a href="/register" onClick={toRegister} className="fx-nav-cta">
           <span>{COPY.nav.register}</span>
           <i aria-hidden="true">→</i>
         </a>
@@ -230,60 +230,6 @@ function Nav() {
   );
 }
 
-/** Desktop only (a fine pointer): a dot that trails the mouse and grows into a label over [data-cursor]. */
-function Cursor() {
-  const root = useRef(null);
-  useEffect(() => {
-    if (!window.matchMedia("(hover: hover) and (pointer: fine)").matches) return undefined;
-    if (window.matchMedia(REDUCED_MOTION_QUERY).matches) return undefined;
-    const el = root.current;
-    const label = el.querySelector("span");
-    const pos = { x: window.innerWidth / 2, y: window.innerHeight / 2, tx: -100, ty: -100 };
-    let on = false;
-    let text = "";
-    const move = (e) => {
-      pos.tx = e.clientX;
-      pos.ty = e.clientY;
-      if (!on) {
-        on = true;
-        pos.x = pos.tx;
-        pos.y = pos.ty;
-        el.dataset.on = "true";
-      }
-      const t = e.target instanceof Element ? e.target.closest("[data-cursor]") : null;
-      const next = t ? t.dataset.cursor : "";
-      if (next !== text) {
-        text = next;
-        label.textContent = next;
-        el.dataset.big = next ? "true" : "false";
-      }
-    };
-    const leave = () => {
-      on = false;
-      el.dataset.on = "false";
-    };
-    const tick = () => {
-      pos.x += (pos.tx - pos.x) * 0.22;
-      pos.y += (pos.ty - pos.y) * 0.22;
-      el.style.transform = `translate3d(${pos.x.toFixed(1)}px, ${pos.y.toFixed(1)}px, 0)`;
-    };
-    document.documentElement.classList.add("fx-cursor");
-    window.addEventListener("pointermove", move, { passive: true });
-    document.addEventListener("pointerleave", leave);
-    gsap.ticker.add(tick);
-    return () => {
-      document.documentElement.classList.remove("fx-cursor");
-      window.removeEventListener("pointermove", move);
-      document.removeEventListener("pointerleave", leave);
-      gsap.ticker.remove(tick);
-    };
-  }, []);
-  return (
-    <div ref={root} className="fx-cursor-dot" aria-hidden="true">
-      <span />
-    </div>
-  );
-}
 
 export default function FreshRoot({ children }) {
   const [revealed, setRevealed] = useState(false);
@@ -343,7 +289,6 @@ export default function FreshRoot({ children }) {
       <script dangerouslySetInnerHTML={{ __html: EARLY }} />
       <Loader onDone={onLoaded} />
       <Nav />
-      <Cursor />
       <main className="fx-main" data-revealed={revealed ? "true" : "false"}>
         {children}
       </main>

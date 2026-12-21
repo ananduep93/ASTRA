@@ -423,12 +423,12 @@ html.fx-cursor .fx-cursor-dot[data-big="true"]::before {
 .fxh-stage {
   position: relative;
   height: 100svh;
+  min-height: 520px;
   overflow: hidden;
   transform-origin: 50% 30%;
 }
 .fxh-photo-wrap,
-.fxh-shade,
-.fxh-mask {
+.fxh-shade {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -443,134 +443,151 @@ html.fx-cursor .fx-cursor-dot[data-big="true"]::before {
 }
 .fxh-shade {
   background:
-    linear-gradient(90deg, rgb(11 11 12 / 0.85), rgb(11 11 12 / 0.35) 60%, rgb(11 11 12 / 0.15)),
-    linear-gradient(180deg, rgb(11 11 12 / 0.5), transparent 30%, rgb(11 11 12 / 0.6));
-  opacity: 0.1;
+    linear-gradient(180deg, rgb(11 11 12 / 0.75) 0%, rgb(11 11 12 / 0.15) 30%, rgb(11 11 12 / 0.55) 62%, rgb(11 11 12 / 0.96) 100%),
+    linear-gradient(90deg, rgb(11 11 12 / 0.6), transparent 70%);
+  opacity: 0.55;
 }
-.fxh-mask {
-  display: none;
-}
-.fxh-ink {
-  fill: var(--ink);
-}
-.fxh-word {
-  font-family: var(--font-d);
-  font-weight: 800;
-  letter-spacing: -0.01em;
-}
-.fxh-meta {
+
+/* The heading block: the word, 2027 and the date, the two buttons. Bottom of the screen on
+   phones (thumb reach), lower left third on wide screens. */
+.fxh-head {
   position: absolute;
-  inset: 0;
-  pointer-events: none;
+  left: var(--gutter);
+  right: var(--gutter);
+  bottom: max(28px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  will-change: transform, opacity;
 }
 .fxh-eyebrow {
-  position: absolute;
-  left: var(--gutter);
-  top: clamp(84px, 12vh, 120px);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-}
-.fxh-year {
-  position: absolute;
-  right: var(--gutter);
-  top: clamp(84px, 12vh, 120px);
-  font-family: var(--font-d);
-  font-weight: 800;
-  font-size: clamp(22px, 2.6vw, 40px);
-  letter-spacing: -0.02em;
-  color: var(--accent);
-}
-.fxh-bottom {
-  position: absolute;
-  left: var(--gutter);
-  right: var(--gutter);
-  bottom: clamp(20px, 4vh, 40px);
   display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  gap: 16px;
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-}
-.fxh-bottom > span:last-child {
-  text-align: right;
-}
-.fxh-scroll {
-  display: inline-flex;
-  flex-direction: column;
   align-items: center;
   gap: 10px;
-  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--paper) 86%, transparent);
 }
-.fxh-scroll i {
-  position: relative;
-  width: 1px;
-  height: 46px;
+.fxh-word-box {
+  width: 100%;
+}
+.fxh-word {
+  display: flex;
+  margin: 0;
+  font-family: var(--font-d);
+  font-weight: 800;
+  font-variation-settings: "wdth" 80, "opsz" 96;
+  font-size: 26vw; /* replaced by the measured size (Hero.jsx fit) */
+  line-height: 0.8;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  color: var(--paper);
+}
+html.fx-js .fxh-word:not([data-fitted]) {
+  visibility: hidden;
+}
+.fxh-letter {
+  display: block;
   overflow: hidden;
-  background: color-mix(in srgb, var(--paper) 18%, transparent);
+  padding: 0.04em 0 0.02em;
 }
-.fxh-scroll i::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: var(--accent);
-  animation: fxh-drip 2.2s var(--ease-io) infinite;
+.fxh-letter-in {
+  display: block;
+  will-change: transform;
 }
-@keyframes fxh-drip {
-  0% {
-    transform: translateY(-100%);
+.fxh-sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+}
+.fxh-year {
+  font-family: var(--font-d);
+  font-weight: 800;
+  font-size: clamp(26px, 3vw, 44px);
+  letter-spacing: -0.02em;
+  color: var(--accent);
+  text-shadow: 0 0 0.6em color-mix(in srgb, var(--accent) 40%, transparent);
+}
+.fxh-when {
+  font-size: clamp(14px, 1.2vw, 17px);
+  font-weight: 600;
+  line-height: 1.4;
+  color: color-mix(in srgb, var(--paper) 88%, transparent);
+}
+.fxh-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  margin-top: 6px;
+}
+.fx-btn--ghost {
+  background: rgb(11 11 12 / 0.35);
+  color: var(--paper);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--paper) 55%, transparent);
+  backdrop-filter: blur(6px);
+}
+@media (max-width: 640px) {
+  .fxh-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
   }
-  60%,
-  100% {
-    transform: translateY(100%);
+  .fxh-actions .fx-btn {
+    width: 100%;
+    padding-left: 0.8em;
+    padding-right: 0.8em;
+    font-size: 15px;
   }
 }
+@media (min-width: 900px) {
+  .fxh-head {
+    right: auto;
+    width: min(62vw, 980px);
+    bottom: clamp(48px, 10vh, 110px);
+    gap: 18px;
+  }
+}
+
+/* Four short lines over the darkened photo, after the heading has gone. */
 .fxh-lines {
   position: absolute;
   left: var(--gutter);
   right: var(--gutter);
-  bottom: clamp(70px, 13vh, 150px);
+  bottom: clamp(70px, 14vh, 150px);
   font-family: var(--font-d);
   font-weight: 800;
-  font-size: clamp(46px, 9vw, 160px);
-  line-height: 0.92;
+  font-size: clamp(40px, 9vw, 150px);
+  line-height: 0.95;
   letter-spacing: -0.03em;
   pointer-events: none;
 }
 .fxh-line {
   display: block;
   overflow: hidden;
-  padding-bottom: 0.06em;
+  padding-bottom: 0.08em;
 }
 .fxh-line-in {
   display: block;
 }
 .fxh-line--alt {
   color: var(--accent);
-  padding-left: 0.9em;
-  /* A soft glow and a dark halo keep the blue lines clear over the stage photo, also where
-     the photo itself is blue (the dress on the right). */
-  text-shadow:
-    0 0 0.35em color-mix(in srgb, var(--accent) 45%, transparent),
-    0 0.04em 0.5em rgba(0, 0, 0, 0.55);
+  padding-left: 0.6em;
+  text-shadow: 0 0.04em 0.5em rgba(0, 0, 0, 0.55);
 }
 @media (max-width: 700px) {
   .fxh-lines {
-    font-size: clamp(50px, 13.5vw, 96px);
-    bottom: clamp(90px, 15vh, 150px);
-  }
-  .fxh-bottom > span:first-child,
-  .fxh-bottom > span:last-child {
-    max-width: 30%;
-    line-height: 1.5;
+    font-size: clamp(38px, 12.5vw, 80px);
+    bottom: clamp(80px, 16vh, 150px);
   }
   .fxh-line--alt {
-    padding-left: 0.5em;
+    padding-left: 0.35em;
   }
+}
+/* Without the scroll animation the lines would cover the heading: hide them. */
+.fxh-lines {
+  display: none;
 }
 
 /* ---------------------------------------------------------------- programs (base) */
@@ -1287,21 +1304,21 @@ html.fx-cursor .fx-cursor-dot[data-big="true"]::before {
  * Scroll-driven layouts: only with JavaScript and without reduced motion.
  */
 @media (prefers-reduced-motion: no-preference) {
-  /* hero: a tall room, a sticky stage, the cut-out word over the photo */
+  /* hero: a tall room, a sticky stage; the heading drifts away and four lines rise in */
   html.fx-js .fxh {
-    height: 380svh;
+    height: 300svh;
   }
   html.fx-js .fxh-stage {
     position: sticky;
     top: 0;
     will-change: transform;
   }
-  html.fx-js .fxh-mask {
-    display: block;
-  }
   html.fx-js .fxh-photo {
-    transform: scale(1.35);
+    transform: scale(1.18);
     will-change: transform;
+  }
+  html.fx-js .fxh-lines {
+    display: block;
   }
   html.fx-js .fxh-line-in {
     transform: translateY(110%);
@@ -1657,8 +1674,7 @@ html.fx-cursor .fx-cursor-dot[data-big="true"]::before {
    Two soft blue light cones hang from the top corners; the entrance swings them onto the word
    (Hero.jsx). A thin bright bar rides the edge of the wipe that opens the letters. Only shown
    with motion on (the LIVE block makes them visible). */
-.fxh-beams,
-.fxh-sweep {
+.fxh-beams {
   display: none;
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -1690,23 +1706,6 @@ html.fx-cursor .fx-cursor-dot[data-big="true"]::before {
   }
   html.fx-js .fxh-beam--r {
     right: -18%;
-  }
-  html.fx-js .fxh-sweep {
-    display: block;
-    position: absolute;
-    left: 0;
-    top: 22%;
-    width: 3px;
-    height: 56%;
-    opacity: 0;
-    margin-left: -1px;
-    border-radius: 3px;
-    background: #fff;
-    box-shadow:
-      0 0 18px 4px var(--accent),
-      0 0 60px 14px color-mix(in srgb, var(--accent) 55%, transparent);
-    pointer-events: none;
-    will-change: transform, opacity;
   }
 }
 @media (max-width: 700px) {

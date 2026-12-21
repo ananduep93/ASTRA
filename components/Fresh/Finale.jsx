@@ -113,7 +113,7 @@ export default function Finale() {
             ))}
           </h2>
           <div className="fxf-actions">
-            <a href="/register" className="fx-btn fx-btn--ink" onClick={nav("/register", COPY.nav.register)} data-cursor="Go">
+            <a href="/register" className="fx-btn fx-btn--ink" onClick={nav("/register", COPY.nav.register)}>
               {COPY.footer.register} <i>→</i>
             </a>
             <a href="/status" className="fx-link" onClick={nav("/status", COPY.footer.status)}>
@@ -170,7 +170,7 @@ export default function Finale() {
         <div className="fxf-base">
           <span>{COPY.footer.made}</span>
           <span className="fxf-year">{YEAR}</span>
-          <button type="button" onClick={toTop} className="fx-link" data-cursor="Top">
+          <button type="button" onClick={toTop} className="fx-link">
             {COPY.footer.top} ↑
           </button>
         </div>
