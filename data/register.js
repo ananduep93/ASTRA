@@ -3,7 +3,7 @@
  * Fees, prizes, rules, dates, venues and team sizes come from the database, never from here.
  */
 export const registerCopy = {
-  eyebrow: "Mission enrolment",
+  eyebrow: "ASTRA 2027 registration",
   title: "Register",
   close: "Close registration",
   closeShort: "Close",
@@ -11,16 +11,16 @@ export const registerCopy = {
   next: "Continue",
   home: "Back to ASTRA 2027",
   progress: "Registration steps",
-  summary: "Mission summary",
+  summary: "Program summary",
   steps: ["Program", "Details", "Pay", "Done"],
   stepOf: (n, total) => `Step ${n} / ${total}`,
   titles: {
     pick: "Choose a program",
-    info: "Mission brief",
+    info: "Program details",
     form: "Your details",
     pay: "Pay the fee",
     cash: "Your cash pass",
-    done: "You're on the roster",
+    done: "You're registered",
   },
   closedTitle: "Registration opens soon",
   closedNote: "Registration is not open yet. Already registered? Check your status.",
@@ -73,8 +73,8 @@ export const registerCopy = {
   testFailure: "Simulate payment failure",
   testFailed: "Test payment failed (simulated). The registration stays Unpaid: try again.",
   yourReference: "Reference code · save it (take a screenshot)",
-  passLabel: "Your mission pass",
-  passKind: "Mission pass",
+  passLabel: "Your ASTRA pass",
+  passKind: "ASTRA pass",
   copy: "Copy",
   copied: "Copied",
   programLabel: "Program",
@@ -125,7 +125,7 @@ export const registerCopy = {
   screenshot: "Payment screenshot (optional)",
   screenshotHint: "PNG, JPG or WebP, up to 3 MB. Helps the organisers verify faster.",
   submitUtr: "Submit payment details",
-  doneCashNote: "Cash received at the desk. You are registered. Keep this receipt: the QR is your mission pass.",
+  doneCashNote: "Cash received at the desk. You are registered. Keep this receipt: the QR is your ASTRA pass.",
 };
 
 /** What each database status means to a participant. */

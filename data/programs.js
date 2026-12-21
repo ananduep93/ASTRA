@@ -7,6 +7,9 @@
 
 export const TBA = "TBA";
 
+/** The film-character poster cards (2026-12-16). Off since the 2026-12-21 redesign: no Marvel theme. */
+const SHOW_POSTERS = false;
+
 export const SQUADS = ["Arts", "Tech", "Gaming", "Business", "Fun", "Social Work"];
 
 /*
@@ -42,7 +45,8 @@ const program = (id, name, squad, d = {}) => ({
   // The program's photo; null where none exists yet (noImage), so nothing asks for a missing file.
   image: d.noImage ? null : `/programs/${id}.webp`,
   // A finished poster (3:4) from the organisers: shown instead of the dot shape where it exists.
-  poster: d.poster ? `/programs/posters/${id}.webp` : null,
+  // 2026-12-21 redesign: the character posters are off everywhere (SHOW_POSTERS); the dot art shows.
+  poster: SHOW_POSTERS && d.poster ? `/programs/posters/${id}.webp` : null,
   // Optional web motif drawn over the poster (components/Programs/MotifWeb.jsx). null = none.
   motif: d.motif ?? null,
 });
