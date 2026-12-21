@@ -51,3 +51,35 @@ html[data-astra-cinematic="pending"] .astra-cinematic::before{content:'';positio
 .astra-loader-label{margin:.7rem 0 0;font:700 .66rem 'Instrument Sans',sans-serif;letter-spacing:.32em;text-transform:uppercase;color:var(--steel)}
 /* Before the script has started (first paint): the counter waits, the stars and the mark breathe. */
 .astra-loader:not(.is-live) .astra-loader-count{opacity:.5}
+
+/* ---- the film, v2 (introFilm.js): a Three.js canvas, with the briefing words, a flash and a HUD frame
+   over it as plain DOM (sharp text at any size). Under the loader (3), the veil (3) and Skip (4). */
+.astra-film-canvas{position:absolute;inset:0;z-index:1;display:block;width:100%;height:100%}
+.astra-film-source{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.astra-film-words{position:absolute;inset:0;z-index:2;display:grid;align-content:end;padding:0 clamp(1.25rem,6vw,5.5rem) clamp(6.2rem,17svh,9.5rem);pointer-events:none;opacity:0}
+.astra-film-words::before{content:'';position:absolute;inset:auto 0 0;height:62%;background:linear-gradient(to top,rgb(6 16 11 / .9),rgb(6 16 11 / .45) 45%,transparent);pointer-events:none}
+.astra-film-word{grid-area:1/1;position:relative;visibility:hidden}
+.astra-film-row,.astra-film-count{display:block;will-change:transform,clip-path,opacity}
+.astra-film-count{margin:0 0 .9rem;font:600 .7rem/1 'Instrument Sans',sans-serif;letter-spacing:.32em;text-transform:uppercase;color:var(--astra-steel,#aeb8bc)}
+.astra-film-count b{color:var(--astra-accent,#2fd173);font-weight:700}
+.astra-film-row{font:800 clamp(2.9rem,13vw,8.6rem)/.88 'Big Shoulders','Arial Narrow',sans-serif;letter-spacing:-.01em;text-transform:uppercase;color:#fafafa;text-shadow:0 .04em .4em rgb(0 0 0 / .35)}
+.astra-film-row.is-sub{margin-top:.55rem;font:700 clamp(.95rem,3.6vw,1.6rem)/1.1 'Instrument Sans',sans-serif;letter-spacing:.2em;color:var(--astra-gold,#d4a94a)}
+.astra-film-word:first-child .astra-film-row:not(.is-sub),.astra-film-word:nth-child(2) .astra-film-row:not(.is-sub){font-size:clamp(2.5rem,11.2vw,8.6rem)}
+.astra-film-flash{position:absolute;inset:0;z-index:2;background:radial-gradient(circle at 50% 50%,#f6fff9 0,#c8f7da 38%,#2fd173 120%);opacity:0;pointer-events:none;will-change:opacity}
+.astra-film-hud{position:absolute;inset:clamp(.9rem,3vw,1.6rem);z-index:2;pointer-events:none;opacity:0}
+.astra-film-hud i{position:absolute;width:18px;height:18px;border:0 solid var(--astra-accent,#2fd173);opacity:.85}
+.astra-film-hud i:nth-child(1){top:0;left:0;border-width:2px 0 0 2px}
+.astra-film-hud i:nth-child(2){top:0;right:0;border-width:2px 2px 0 0}
+.astra-film-hud i:nth-child(3){bottom:0;left:0;border-width:0 0 2px 2px}
+.astra-film-hud i:nth-child(4){bottom:0;right:0;border-width:0 2px 2px 0}
+.astra-film-hud p{position:absolute;top:.2rem;left:1.9rem;margin:0;font:700 .62rem/1 'Instrument Sans',sans-serif;letter-spacing:.3em;text-transform:uppercase;color:#fafafa}
+.astra-film-hud p span{color:var(--astra-steel,#aeb8bc);font-weight:600}
+/* Landing: the film fades off the real hero underneath, so the overlay goes see-through... */
+html[data-astra-cinematic="landing"] .astra-cinematic{background:transparent}
+.astra-cinematic.is-landed .astra-cinematic-skip{opacity:0;visibility:hidden}
+/* ...and the hero's mark, date and cue arrive (they waited under the film). clip-path and translate
+   only: TitleHero.jsx's scroll scene owns their opacity and transform. */
+html[data-astra-cinematic="playing"] :is(.fxw-mark,.fxw-foot){clip-path:inset(100% 0 0 0);translate:0 .9rem}
+html[data-astra-cinematic="landing"] :is(.fxw-mark,.fxw-foot){clip-path:inset(-40%);translate:0 0;transition:clip-path 1s cubic-bezier(.19,1,.22,1) .3s,translate 1s cubic-bezier(.19,1,.22,1) .3s}
+html[data-astra-cinematic="landing"] .fxw-foot{transition-delay:.5s}
+.astra-film-row.is-lead{margin:0 0 .5rem}

@@ -53,7 +53,7 @@ export default function CinematicIntro() {
         endIntro();
         if (restoreFocus) document.querySelector("#top")?.focus({ preventScroll: true });
       };
-      // The animated exit (2026-12-21, v2). The page now starts with the hero (components/Fresh/
+      // The animated exit (2026-12-21, v2; used when the film is left before it lands). The page now starts with the hero (components/Fresh/
       // TitleHero.jsx), which draws this same ASTRA 2027 card in the same place. So the exit is a
       // short crossfade at the top of the page: the film's last frame melts into the hero and the
       // scroll is handed straight back, so the next scroll moves the page (the programs slide up
@@ -62,6 +62,15 @@ export default function CinematicIntro() {
         const lenis = getLenis();
         if (lenis) lenis.scrollTo(0, { immediate: true, force: true });
         window.scrollTo(0, 0);
+        // The film landed on the hero itself (introFilm.js): the overlay is already see-through, so
+        // there is nothing to fade. Hand back at once; the next scroll moves the page.
+        if (root.classList.contains("is-landed")) {
+          root.classList.remove("is-landed");
+          handBack(focus);
+          html.classList.remove("fx-locked");
+          lenis?.start();
+          return;
+        }
         root.classList.add("is-leaving");
         const unlock = () => {
           html.classList.remove("fx-locked");
@@ -99,6 +108,7 @@ export default function CinematicIntro() {
           leave(focus);
           return;
         }
+        root.classList.remove("is-landed");
         handBack(focus);
         getLenis()?.start();
         if (distance > 0) requestAnimationFrame(() => {
@@ -175,8 +185,16 @@ export default function CinematicIntro() {
         // Wheel and touch input during the film must not scroll the hidden page underneath
         // (Lenis would, even under overflow: hidden). Started again when the intro hands back.
         getLenis()?.stop();
+        // The film gets itself ready (shaders, letters) behind the loader, which holds at 100%; then
+        // the loader leaves as the film's clock starts. 3 s at most.
+        const ready = new Promise((resolve) => {
+          root.addEventListener("astra:film-ready", resolve, { once: true });
+          setTimeout(resolve, 3000);
+        });
         stop = runtime.mountCinematicIntro(root, finish, media);
         if (!ended) timer = setTimeout(() => finish({ leave: true }), 60000);
+        await ready;
+        if (ended) return;
         const q = (sel) => loader.querySelectorAll(sel);
         loaderExit = gsap
           .timeline({ onComplete: () => loader.classList.add("is-done") })
@@ -191,7 +209,7 @@ export default function CinematicIntro() {
       preloads = new AbortController();
       // If the film's code itself cannot load, the page is not held: the hero shows.
       timer = setTimeout(finish, 20000);
-      import("./cinematicRuntime").then((runtime) => {
+      import("./introFilm").then((runtime) => {
         if (ended) return;
         // The film's code is here: the safety timer's job is done (the media has its own cap).
         clearTimeout(timer);
@@ -229,13 +247,6 @@ export default function CinematicIntro() {
 
   return (
     <div ref={shell} className="astra-cinematic" role="group" aria-label="ASTRA 2027 intro">
-      <div className="astra-cinematic-stack" aria-hidden="true">
-        {/* eslint-disable-next-line @next/next/no-img-element -- same local poster as the original hero */}
-        <img className="astra-cinematic-mark" src="/brand/astra-mark.webp" alt="" width="140" height="140" />
-        <div className="astra-cinematic-title" data-cinematic-title><span className="line">ASTRA</span>{" "}<span className="line">2027</span></div>
-        <p className="astra-cinematic-date"><i />February 5</p>
-        <p className="astra-cinematic-cue">Scroll</p>
-      </div>
       <div className="astra-loader" data-loader role="status" aria-label="Loading the ASTRA 2027 intro">
         <div className="astra-loader-stage" aria-hidden="true">
           <svg className="astra-loader-sky" viewBox="-100 -100 200 200">
@@ -267,7 +278,6 @@ export default function CinematicIntro() {
           <p className="astra-loader-label">Assembling the squad</p>
         </div>
       </div>
-      <canvas className="astra-cinematic-canvas" data-cinematic-canvas aria-hidden="true" />
       <button className="astra-cinematic-skip" data-cinematic-skip type="button">Skip intro</button>
     </div>
   );
