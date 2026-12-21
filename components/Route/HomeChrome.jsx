@@ -11,6 +11,7 @@
  */
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
+import CinematicIntro from "@/components/Story/CinematicIntro";
 import IntroPoster from "@/components/Story/IntroPoster";
 import ScrollCue from "@/components/Story/ScrollCue";
 import { introStatus } from "@/lib/intro";
@@ -32,7 +33,13 @@ export default function HomeChrome() {
     <>
       {/* No "Enter ASTRA" button (2026-12-17): the intro runs straight into the hero (lib/intro.js
           introStatus.gate starts "open"). components/Story/EnterGate.jsx is kept, not mounted. */}
-      {firstHome && <IntroPoster />}
+      {/* The cinematic intro (PR #13 by Vivek, 2026-12-21): plays over the page on a fresh home load. */}
+      {firstHome && (
+        <>
+          <IntroPoster />
+          <CinematicIntro />
+        </>
+      )}
       {/* Always mounted (CSS hides it off home): it shows whenever the hero is at rest. */}
       <ScrollCue />
     </>

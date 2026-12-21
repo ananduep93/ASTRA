@@ -20,10 +20,43 @@ import { setCards, CARDS_HASH } from "@/lib/missionIndex";
 import { chromeTone } from "@/lib/siteUi";
 import { onHome, ROUTE_EVENT } from "@/lib/route";
 import RegisterPill from "@/components/Nav/RegisterPill";
+import { scrollState } from "@/lib/scrollStore";
 
 export default function NavBar() {
   const bar = useRef(null);
+  const progress = useRef(null);
   const [home, setHome] = useState(true);
+
+  // 2026-12-21 (the new site's navbar motion): the bar slides away while you scroll down past the
+  // first screen and comes back as soon as you scroll up (or near the top); a thin accent line
+  // across the top of the screen shows how far down the page you are.
+  useEffect(() => {
+    let lastY = -1;
+    let hidden = false;
+    let lastP = -1;
+    const tick = () => {
+      const el = bar.current;
+      if (!el) return;
+      const y = typeof scrollState.scroll === "number" ? scrollState.scroll : window.scrollY;
+      if (lastY < 0) lastY = y;
+      const down = y > lastY + 2;
+      const up = y < lastY - 2;
+      lastY = y;
+      const menuOpen = document.documentElement.classList.contains("menu-engaged");
+      const h = menuOpen ? false : y > window.innerHeight * 0.8 && down ? true : up || y < 40 ? false : hidden;
+      if (h !== hidden) {
+        hidden = h;
+        el.dataset.hidden = h ? "true" : "false";
+      }
+      const p = Math.round((scrollState.progress || 0) * 1000) / 1000;
+      if (p !== lastP && progress.current) {
+        lastP = p;
+        progress.current.style.transform = `scaleX(${p})`;
+      }
+    };
+    gsap.ticker.add(tick);
+    return () => gsap.ticker.remove(tick);
+  }, []);
 
   // Tone follows the background, read every frame (cheap: only writes when it changes).
   useEffect(() => {
@@ -53,6 +86,7 @@ export default function NavBar() {
   };
 
   return (
+    <>
     <div ref={bar} className="nav-register" data-tone="dark">
       <a
         href={CARDS_HASH}
@@ -70,5 +104,9 @@ export default function NavBar() {
       </a>
       <RegisterPill variant="nav" />
     </div>
+    <span className="nav-progress" aria-hidden="true">
+      <span ref={progress} />
+    </span>
+    </>
   );
 }

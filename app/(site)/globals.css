@@ -3804,3 +3804,48 @@ button.squad-row:focus-visible .squad-name {
 :root:has(.cards-overlay:not([hidden])) .programs-back {
   visibility: hidden;
 }
+
+/* 2026-12-21: the cinematic intro (components/Story/CinematicIntro.jsx) holds the page while its
+   curtain lifts off. */
+html.fx-locked,
+html.fx-locked body {
+  overflow: hidden;
+}
+
+/* 2026-12-21 (the new site's navbar motion, components/Nav/NavBar.jsx): the bar slides up out of
+   view while scrolling down and back on the way up; a thin progress line across the top. */
+@media (prefers-reduced-motion: no-preference) {
+  .nav-register {
+    transition: transform 0.55s var(--astra-ease-out), opacity 0.4s;
+  }
+  .nav-register[data-hidden="true"] {
+    transform: translateY(calc(-100% - var(--hud-edge-t) - 6px));
+    opacity: 0;
+    pointer-events: none;
+  }
+  .nav-register:focus-within {
+    transform: none;
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+.nav-progress {
+  z-index: 55;
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  pointer-events: none;
+}
+.nav-progress > span {
+  display: block;
+  height: 100%;
+  background: var(--astra-accent);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--astra-accent) 60%, transparent);
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+}
+:root:not([data-page="home"]) .nav-progress {
+  display: none;
+}

@@ -1,0 +1,238 @@
+/* The home page's programs run (MissionRun.jsx, 2026-12-21): the old poster cards (MissionRow.css)
+   on the new site's sideways run. Theme values only (--astra-*). Without the run (no JavaScript,
+   reduced motion) it is a native sideways row like the old one. */
+.mrun {
+  padding-bottom: 0;
+  overflow: visible; /* the sticky stage needs a visible overflow on its section */
+}
+.mrun-stage {
+  position: relative;
+  overflow: hidden;
+}
+.mrun-track {
+  display: flex;
+  align-items: center;
+  gap: clamp(0.875rem, 2vw, 1.75rem);
+  margin: 0;
+  padding: calc(var(--hud-clear, 4.5rem) + var(--astra-space-md)) var(--astra-space-gutter) var(--astra-space-lg);
+  overflow-x: auto;
+  list-style: none;
+  scrollbar-width: none;
+}
+.mrun-track::-webkit-scrollbar {
+  display: none;
+}
+.mrun-intro {
+  flex: 0 0 auto;
+  width: min(86vw, 46rem);
+  padding-right: 4vw;
+}
+.mrun-title em {
+  font-style: normal;
+  color: var(--astra-accent);
+  font-variant-numeric: tabular-nums;
+}
+.mrun-line {
+  display: block;
+  overflow: hidden;
+  padding-bottom: 0.04em;
+}
+.mrun-line > span {
+  display: block;
+}
+.mrun-hint {
+  display: none;
+}
+.mrun-squad {
+  flex: 0 0 auto;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 1rem;
+  padding: 0 clamp(0.5rem, 1.6vw, 2rem);
+}
+.mrun-squad-n {
+  color: var(--astra-accent);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+.mrun-squad-word {
+  font-family: var(--astra-font-display);
+  font-weight: 800;
+  font-size: clamp(3.5rem, 9vw, 6rem);
+  line-height: 0.8;
+  text-transform: uppercase;
+  white-space: nowrap;
+  writing-mode: vertical-rl;
+  color: transparent;
+  -webkit-text-stroke: 1.5px color-mix(in srgb, var(--astra-accent) 80%, var(--astra-white));
+}
+.mrun-item {
+  flex: 0 0 auto;
+  width: min(68vw, 17rem);
+}
+.mrun-card {
+  text-decoration: none;
+}
+.mrun-card .mrow-poster {
+  overflow: hidden;
+}
+.mrun-tail {
+  flex: 0 0 auto;
+  width: 6vw;
+}
+.mrun-hud {
+  display: none;
+}
+
+/* ------------------------------------------------------------------ the run (JS, motion on) */
+@media (prefers-reduced-motion: no-preference) {
+  .mrun[data-run="on"] .mrun-stage {
+    position: sticky;
+    top: 0;
+    height: 100svh;
+  }
+  .mrun[data-run="on"] .mrun-track {
+    height: 100%;
+    width: max-content;
+    overflow: visible;
+    padding-top: calc(var(--hud-clear, 4.5rem) + 0.5rem);
+    padding-bottom: 4.5rem;
+    will-change: transform;
+    transform-origin: 50% 50%;
+  }
+  .mrun[data-run="on"] .mrun-item {
+    width: clamp(15rem, 22vw, 21rem);
+  }
+  .mrun[data-run="on"] .mrun-card .mrow-poster {
+    aspect-ratio: auto;
+    height: min(52svh, 30rem);
+  }
+  .mrun[data-run="on"] .mrun-card .mrow-poster > * {
+    height: 100%;
+    will-change: transform;
+  }
+  .mrun[data-run="on"] .mrun-card .mrow-poster img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .mrun[data-run="on"] .mrun-squad-word {
+    font-size: clamp(4.5rem, 15svh, 10rem);
+    will-change: transform;
+  }
+  .mrun[data-run="on"] .mrun-hint {
+    display: inline-flex;
+    gap: 0.6rem;
+    align-items: center;
+    margin-top: var(--astra-space-md);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+  }
+  .mrun[data-run="on"] .mrun-hint i {
+    font-style: normal;
+    color: var(--astra-accent);
+    animation: mrun-nudge 1.6s var(--astra-ease-inOut, ease-in-out) infinite;
+  }
+  @keyframes mrun-nudge {
+    50% {
+      transform: translateX(8px);
+    }
+  }
+
+  /* The heading's entrance: the lines rise out of their masks, the rest fades up (held while the
+     cinematic intro is up, so they play as its curtain lifts off them). */
+  .mrun[data-run="on"] .mrun-line > span {
+    transform: translateY(105%);
+    transition: transform 1.2s var(--astra-ease-out);
+  }
+  .mrun[data-run="on"] .mrun-line:nth-child(2) > span {
+    transition-delay: 0.08s;
+  }
+  .mrun[data-run="on"] .mrun-fade {
+    opacity: 0;
+    transform: translateY(16px);
+    transition:
+      opacity 0.8s var(--astra-ease-out) 0.35s,
+      transform 0.9s var(--astra-ease-out) 0.35s;
+  }
+  .mrun[data-run="on"] .mrun-fade:first-child {
+    transition-delay: 0.05s;
+  }
+  .mrun[data-run="on"] .mrun-hint {
+    transition-delay: 0.5s;
+  }
+  :root:not([data-astra-cinematic]) .mrun[data-entered="true"] .mrun-line > span {
+    transform: none;
+  }
+  :root:not([data-astra-cinematic]) .mrun[data-entered="true"] .mrun-fade {
+    opacity: 1;
+    transform: none;
+  }
+
+  .mrun[data-run="on"] .mrun-hud {
+    position: absolute;
+    left: var(--astra-space-gutter);
+    right: var(--astra-space-gutter);
+    bottom: clamp(1rem, 3.5vh, 2rem);
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    pointer-events: none;
+  }
+  .mrun-hud-count {
+    font-variant-numeric: tabular-nums;
+  }
+  .mrun-hud-count b {
+    color: var(--astra-accent);
+  }
+  .mrun-hud-bar {
+    flex: 1;
+    height: 1px;
+    background: color-mix(in srgb, var(--astra-white) 18%, transparent);
+  }
+  .mrun-hud-bar span {
+    display: block;
+    height: 100%;
+    background: var(--astra-accent);
+    transform-origin: 0 50%;
+    transform: scaleX(0.02);
+  }
+  .mrun-hud-squad {
+    color: color-mix(in srgb, var(--astra-white) 75%, transparent);
+  }
+
+  @media (max-width: 700px) {
+    .mrun[data-run="on"] .mrun-item {
+      width: 72vw;
+    }
+    .mrun[data-run="on"] .mrun-card .mrow-poster {
+      height: min(50svh, 28rem);
+    }
+    .mrun[data-run="on"] .mrun-squad-word {
+      font-size: clamp(4rem, 12svh, 7.5rem);
+    }
+    .mrun[data-run="on"] .mrun-hud {
+      bottom: max(1rem, env(safe-area-inset-bottom));
+    }
+  }
+}
+
+/* The next part ("How to join") slides up over the run's last screen, like the new site's sheets. */
+@media (prefers-reduced-motion: no-preference) {
+  .mrun[data-run="on"] + .briefing {
+    z-index: 4;
+    margin-top: -100svh;
+    border-radius: 1.25rem 1.25rem 0 0;
+    box-shadow: 0 -1.5rem 3rem rgb(0 0 0 / 0.45);
+  }
+}

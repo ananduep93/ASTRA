@@ -42,6 +42,7 @@ import { memories as MEM, REDUCED_MOTION_QUERY } from "@/lib/motion";
 import MaskedHeading from "@/components/Motion/MaskedHeading";
 import ScrollReveal from "@/components/Motion/ScrollReveal";
 import { memoriesUi } from "@/lib/siteUi";
+import { addScene } from "@/lib/scenes";
 
 const FINE_POINTER = "(hover: hover) and (pointer: fine)";
 
@@ -319,12 +320,13 @@ function useHandover(ref) {
   }, [ref]);
 }
 
-/** part: "photos" = the head and the 2026 poster carousel; "reels" = the 2026 videos. */
-export default function Memories({ part = "photos" }) {
-  const section = useRef(null);
-  useHandover(section);
-  // While the opaque sections of this kind fill the whole screen (2px margin), the 3D scene behind
-  // them is invisible: it skips its frames then (components/World/Scene.jsx), the biggest GPU cost here.
+/**
+ * While the opaque sections of this kind fill the whole screen (2px margin), the 3D scene behind
+ * them is invisible: it skips its frames then (components/World/Scene.jsx), the biggest GPU cost here.
+ * Exported (2026-12-21) for the other opaque parts of the story: the programs run
+ * (components/Programs/MissionRun.jsx) and the photo flight (components/Memories/PhotoFlight.jsx).
+ */
+export function useSceneCover(section) {
   useEffect(() => {
     const el = section.current;
     if (!el) return undefined;
@@ -343,7 +345,72 @@ export default function Memories({ part = "photos" }) {
       mounted.delete(el);
       updateCovering();
     };
-  }, []);
+  }, [section]);
+}
+
+
+const clamp01 = (t) => (t < 0 ? 0 : t > 1 ? 1 : t);
+const span = (p, a, b) => clamp01((p - a) / (b - a));
+const easeOutQuart = (t) => 1 - Math.pow(1 - t, 4);
+
+/**
+ * The reels swing in (2026-12-21, the new site's motion, components/Fresh/ReelStage.jsx): as the
+ * section rises, the middle reel rises and grows from the centre while the two others swing in
+ * from the sides, and the title drifts across. Wide screens with a mouse only (on touch / narrow
+ * screens the reels are a swipeable row: each reel just rises in, one after another).
+ * Scrubbed by the scroll (it reverses on the way up); transform only.
+ */
+function useReelSwing(section, on) {
+  useEffect(() => {
+    const el = section.current;
+    if (!on || !el || window.matchMedia(REDUCED_MOTION_QUERY).matches) return undefined;
+    const reelsEl = el.querySelector(".memories-reels");
+    const head = el.querySelector(".memories-reels-head");
+    if (!reelsEl) return undefined;
+    const row = window.matchMedia("(pointer: coarse), (max-width: 900px)");
+    const off = addScene(el, (S) => {
+      const items = reelsEl.children;
+      const t = easeOutQuart(span(S.e, 0.1, 0.95));
+      if (row.matches) {
+        for (let i = 0; i < items.length; i++) {
+          const ti = easeOutQuart(span(S.e, 0.1 + i * 0.08, 0.75 + i * 0.08));
+          items[i].style.transform = `translate3d(0, ${((1 - ti) * 14).toFixed(2)}vh, 0) scale(${(0.86 + 0.14 * ti).toFixed(4)})`;
+        }
+      } else {
+        for (let i = 0; i < items.length; i++) {
+          const side = i - (items.length - 1) / 2; // -1, 0, 1
+          let x = 0;
+          let y;
+          let r = 0;
+          let sc;
+          if (side === 0) {
+            y = (1 - t) * 30;
+            sc = 0.6 + 0.4 * t;
+          } else {
+            x = side * (1 - t) * 45;
+            y = (1 - t) * 22;
+            r = side * (1 - t) * 16;
+            sc = 0.82 + 0.18 * t;
+          }
+          items[i].style.transform = `translate3d(${x.toFixed(2)}vw, ${y.toFixed(2)}vh, 0) rotate(${r.toFixed(2)}deg) scale(${sc.toFixed(4)})`;
+        }
+      }
+      if (head) head.style.transform = `translate3d(${(6 - span(S.e, 0, 1.4) * 8).toFixed(2)}vw,0,0)`;
+    });
+    return () => {
+      off();
+      for (const it of reelsEl.children) it.style.transform = "";
+      if (head) head.style.transform = "";
+    };
+  }, [section, on]);
+}
+
+/** part: "photos" = the head and the 2026 poster carousel; "reels" = the 2026 videos. */
+export default function Memories({ part = "photos" }) {
+  const section = useRef(null);
+  useHandover(section);
+  useSceneCover(section);
+  useReelSwing(section, part === "reels");
   // Effects only where they work and are wanted; decided after hydration (the server renders plain videos).
   const [{ fx, mode, flex, phone }, setEnv] = useState({ fx: false, mode: null, flex: false, phone: false });
   useEffect(() => {

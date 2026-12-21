@@ -1,0 +1,182 @@
+/* ASTRA 2026 photo flight (PhotoFlight.jsx, 2026-12-21): the new site's depth flight in the old
+   comic look. Theme values only (--astra-*). Without the flight (no JavaScript, reduced motion): a
+   plain grid of the photos. */
+.pflight {
+  position: relative;
+  z-index: 4;
+  color: var(--astra-white);
+  background: var(--astra-pitch);
+  border-radius: 1.25rem 1.25rem 0 0;
+  box-shadow: 0 -1.5rem 3rem rgb(0 0 0 / 0.45);
+}
+.pflight::before {
+  position: absolute;
+  top: 0;
+  right: 1.25rem;
+  left: 1.25rem;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--astra-accent) 70%, transparent), transparent);
+  content: "";
+  z-index: 2;
+}
+.pflight-stage {
+  padding: clamp(4.5rem, 12vw, 8rem) var(--astra-space-gutter) var(--astra-space-xl);
+}
+.pflight-title-wrap {
+  text-align: center;
+}
+.pflight-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.pflight-title {
+  margin: 0.4rem 0 0;
+  font-family: var(--astra-font-display);
+  font-size: clamp(4.5rem, 17vw, 15rem);
+  font-weight: 800;
+  line-height: 0.85;
+  text-transform: uppercase;
+}
+.pflight-title span {
+  display: block;
+}
+.pflight-year {
+  color: transparent;
+  -webkit-text-stroke: 2px var(--astra-accent);
+}
+.pflight-photos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+  gap: 1rem;
+  margin: var(--astra-space-lg) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.pflight-photo {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--astra-accent) 45%, transparent);
+  border-radius: 4px;
+  background: var(--astra-card);
+  box-shadow: 0 1.5rem 3rem rgb(0 0 0 / 0.5);
+}
+.pflight-photo img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+}
+.pflight-photo-cap {
+  position: absolute;
+  left: 0.75rem;
+  bottom: 0.6rem;
+  font-family: var(--astra-font-display);
+  font-size: 1.1rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  text-shadow: 0 2px 8px rgb(0 0 0 / 0.7);
+}
+.pflight-caption {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pflight[data-fly="on"] {
+    height: 600svh;
+  }
+  .pflight[data-fly="on"] .pflight-stage {
+    position: sticky;
+    top: 0;
+    height: 100svh;
+    padding: 0;
+    overflow: hidden;
+    perspective: 900px;
+    perspective-origin: 50% 50%;
+    border-radius: 1.25rem 1.25rem 0 0;
+  }
+  .pflight[data-fly="on"] .pflight-title-wrap {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 100%;
+    transform: translate3d(-50%, -50%, 0);
+    will-change: transform, opacity;
+  }
+  .pflight[data-fly="on"] .pflight-photos {
+    position: absolute;
+    inset: 0;
+    display: block;
+    margin: 0;
+    transform-style: preserve-3d;
+  }
+  .pflight[data-fly="on"] .pflight-photo {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: clamp(240px, 30vw, 520px);
+    visibility: hidden;
+    will-change: transform, opacity;
+  }
+  .pflight[data-fly="on"] .pflight-photo--last {
+    width: clamp(260px, 34vw, 560px);
+  }
+  .pflight[data-fly="on"] .pflight-photo--last[data-open="true"] {
+    border-color: transparent;
+    border-radius: 0;
+  }
+  .pflight[data-fly="on"] .pflight-photo-cap {
+    display: none;
+  }
+  .pflight[data-fly="on"] .pflight-caption {
+    position: absolute;
+    left: var(--astra-space-gutter);
+    bottom: clamp(1rem, 3.5vh, 2rem);
+    z-index: 2;
+    display: flex;
+    gap: 0.75rem;
+    align-items: baseline;
+    margin: 0;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    text-shadow: 0 1px 6px rgb(0 0 0 / 0.8);
+    transition:
+      opacity 0.5s,
+      transform 0.6s var(--astra-ease-out);
+  }
+  .pflight-caption b {
+    color: var(--astra-accent);
+  }
+  .pflight-caption em {
+    font-style: normal;
+    color: color-mix(in srgb, var(--astra-white) 60%, transparent);
+  }
+  .pflight-caption[data-on="false"] {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  @media (max-width: 700px) {
+    .pflight[data-fly="on"] {
+      height: 520svh;
+    }
+    .pflight[data-fly="on"] .pflight-photo {
+      width: 62vw;
+    }
+    .pflight[data-fly="on"] .pflight-photo--last {
+      width: 70vw;
+    }
+  }
+  /* "About ASTRA" slides up over the last photo (open to the full screen). */
+  .pflight[data-fly="on"] + .memories {
+    z-index: 5;
+    margin-top: -100svh;
+    border-radius: 1.25rem 1.25rem 0 0;
+    box-shadow: 0 -1.5rem 3rem rgb(0 0 0 / 0.45);
+  }
+}
