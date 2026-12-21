@@ -1957,7 +1957,11 @@ button.squad-row:focus-visible .squad-name {
 .index-name-in {
   display: block;
   font-family: var(--astra-font-display);
-  font-size: clamp(2.5rem, 11.5vw, 7rem);
+  /* 2026-12-21: the display face is now Bricolage Grotesque (wider than the old condensed face):
+     a narrower cut and a smaller size so the longest names ("Photography") fit a 360 px phone
+     on one line; the letters are separate spans, so a too-long word would break mid-word. */
+  font-variation-settings: "wdth" 75;
+  font-size: clamp(1.9rem, 10vw, 6.5rem);
   font-weight: 800;
   line-height: 0.92;
   text-transform: uppercase;
@@ -3803,4 +3807,17 @@ button.squad-row:focus-visible .squad-name {
 /* While the rails are open on /programs, only the overlay's own Back button shows. */
 :root:has(.cards-overlay:not([hidden])) .programs-back {
   visibility: hidden;
+}
+
+/* 2026-12-21 (Bricolage Grotesque as the display face): program names in the all-programs list
+   in a narrow cut, sized so the longest single word fits beside the icon on a 360 px phone. */
+.index-row .index-name-in {
+  font-variation-settings: "wdth" 75, "opsz" 96;
+  font-size: clamp(1.6rem, 8.4vw, 6.5rem);
+  letter-spacing: -0.01em;
+}
+@media (min-width: 900px) {
+  .index-row .index-name-in {
+    font-size: clamp(3rem, 6vw, 6.5rem);
+  }
 }

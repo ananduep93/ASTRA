@@ -106,6 +106,7 @@ export default function ProgramRun() {
       g.cards = [...tr.querySelectorAll(".fxp-card")].map((c) => ({
         el: c,
         art: c.querySelector(".fxp-art-in"),
+        img: !!c.querySelector(".fxp-art--img"),
         mid: c.offsetLeft + c.offsetWidth / 2,
         n: +c.dataset.n,
         cat: c.dataset.cat,
@@ -127,7 +128,9 @@ export default function ProgramRun() {
         const sx = c.mid + x;
         if (sx < -g.vw * 0.6 || sx > g.vw * 1.6) continue;
         const rel = (sx - centre) / g.vw;
-        c.art.style.transform = `translate3d(${(-rel * 70).toFixed(1)}px,0,0) rotate(${(rel * 8).toFixed(2)}deg)`;
+        c.art.style.transform = c.img
+          ? `translate3d(${(-rel * 14).toFixed(1)}px,0,0) scale(1.08)`
+          : `translate3d(${(-rel * 70).toFixed(1)}px,0,0) rotate(${(rel * 8).toFixed(2)}deg)`;
         const d = Math.abs(sx - centre);
         if (d < bestD) {
           bestD = d;

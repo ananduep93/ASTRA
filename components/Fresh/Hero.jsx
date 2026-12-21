@@ -68,7 +68,8 @@ export default function Hero() {
       const avail = w.parentElement.clientWidth;
       if (!avail) return;
       w.style.fontSize = "100px";
-      const natural = w.scrollWidth || 1;
+      // The h1 is inline-flex, so its own width is the width of the letters.
+      const natural = w.getBoundingClientRect().width || 1;
       const maxH = window.innerHeight * (window.innerWidth < 700 ? 0.3 : 0.4);
       const size = Math.min((100 * avail) / natural, maxH / 0.8);
       w.style.fontSize = `${Math.floor(size * 0.99)}px`;
@@ -96,7 +97,7 @@ export default function Hero() {
       }
       const push = span(p, ...T.push);
       stage.current.style.transform = push > 0 && !reduced ? `scale(${(1 - 0.1 * easeOut3(push)).toFixed(4)})` : "";
-      const dim = reduced ? 0.55 : 0.35 + 0.4 * easeOut3(span(p, ...T.dim)) + 0.25 * push;
+      const dim = reduced ? 0.75 : 0.62 + 0.28 * easeOut3(span(p, ...T.dim)) + 0.1 * push;
       shade.current.style.opacity = Math.min(1, dim).toFixed(3);
     };
 

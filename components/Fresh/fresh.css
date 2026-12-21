@@ -474,7 +474,7 @@ html.fx-cursor .fx-cursor-dot[data-big="true"]::before {
   width: 100%;
 }
 .fxh-word {
-  display: flex;
+  display: inline-flex;
   margin: 0;
   font-family: var(--font-d);
   font-weight: 800;
@@ -1737,4 +1737,40 @@ html.fx-js .fxh-word:not([data-fitted]) {
 }
 .fxp-art--img .fxp-art-num {
   z-index: 1;
+}
+
+/* Small phones: the nav keeps the logo mark, Programs and Register; the brand word goes. */
+@media (max-width: 420px) {
+  .fx-nav-brand span {
+    display: none;
+  }
+  .fx-nav-links {
+    gap: 2px;
+  }
+  .fx-nav-cta {
+    padding: 0 14px;
+  }
+}
+
+/* Cards with a picture: the whole picture shows (its title is never cut); its own black
+   background runs into the card's. */
+.fxp-art--img {
+  background: #050505;
+}
+.fxp-art--img .fxp-art-in {
+  inset: 0;
+}
+.fxp-art--img .fxp-art-in img {
+  object-fit: contain;
+  object-position: 50% 50%;
+}
+
+/* Tablets: bigger reels (they were small between phone and desktop widths). */
+@media (min-width: 701px) and (max-width: 1100px) {
+  .fxr-reel {
+    width: min(26vw, 32svh);
+  }
+  .fxr-reel:nth-child(2) {
+    width: min(34vw, 40svh);
+  }
 }

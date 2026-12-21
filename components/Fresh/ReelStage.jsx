@@ -55,13 +55,17 @@ export default function ReelStage() {
       if (phone) {
         // Phones: the reels are big (60vw wide) and stand in a row; the scroll pans along it,
         // first reel to last, the one in the middle full size and the others a little smaller.
-        const STEP = 65; // vw: reel width + gap (fresh.css)
-        const k = 1 - 2 * easeInOut(span(S.p, 0.08, 0.92)); // 1: first reel centred, -1: last
+        // Each reel is placed from its own measured spot (homes, px from the screen centre), so
+        // the row is right whatever the layout does: reel c sits in the centre, the others a step
+        // to each side. c runs from the first reel (0) to the last (2) over the scroll.
+        const step = S.vw * 0.65;
+        const c = 2 * easeInOut(span(S.p, 0.08, 0.92));
         const rise = easeOut(span(S.p, 0, 0.12));
         els.forEach((el, i) => {
-          const pos = i - 1 + k;
+          const pos = i - c;
           const s = 1 - 0.12 * Math.min(1, Math.abs(pos));
-          el.style.transform = `translate3d(${(k * STEP).toFixed(2)}vw, ${((1 - rise) * 18).toFixed(2)}vh, 0) scale(${s.toFixed(4)})`;
+          const x = pos * step - (homes[i] || 0);
+          el.style.transform = `translate3d(${x.toFixed(1)}px, ${((1 - rise) * 18).toFixed(2)}vh, 0) scale(${s.toFixed(4)})`;
         });
         title.current.style.transform = `translate3d(${(4 - span(S.p, 0, 0.9) * 10).toFixed(2)}vw,0,0)`;
         return;
@@ -89,7 +93,18 @@ export default function ReelStage() {
       const tt = span(S.p, 0.0, 0.7);
       title.current.style.transform = `translate3d(${(6 - tt * 8).toFixed(2)}vw,0,0)`;
     };
-    const off = addScene(section.current, draw);
+    // Where each reel sits with no transform, as px from the screen centre (phones only).
+    const homes = [];
+    const measure = () => {
+      els.forEach((el, i) => {
+        const prev = el.style.transform;
+        el.style.transform = "none";
+        const r = el.getBoundingClientRect();
+        homes[i] = r.left + r.width / 2 - window.innerWidth / 2;
+        el.style.transform = prev;
+      });
+    };
+    const off = addScene(section.current, draw, { onMeasure: measure });
     return () => {
       off();
       io.disconnect();
