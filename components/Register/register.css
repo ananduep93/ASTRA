@@ -1359,3 +1359,35 @@
   color: var(--astra-black);
   opacity: 1;
 }
+
+/* The program's character (2026-12-21): the same cut-outs as the program cards.
+   A small figure beside each program in the list, and a large one over the brief. */
+.reg-option.has-char {
+  grid-template-columns: 48px 1fr;
+  column-gap: 0.9rem;
+  align-items: center;
+}
+.reg-option-char {
+  grid-row: span 2;
+  width: 48px;
+  height: 64px;
+  object-fit: contain;
+  object-position: 50% 100%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--astra-accent) 28%, transparent), transparent);
+}
+.reg-char {
+  display: grid;
+  place-items: end center;
+  height: clamp(200px, 38vw, 300px);
+  margin-bottom: var(--astra-space-sm);
+  background: radial-gradient(50% 55% at 50% 70%, color-mix(in srgb, var(--astra-accent) 26%, transparent), transparent 70%);
+  border-bottom: 1px solid color-mix(in srgb, var(--astra-white) 12%, transparent);
+  overflow: hidden;
+}
+.reg-char img {
+  height: clamp(200px, 38vw, 300px);
+  max-width: 100%;
+  width: auto;
+  object-fit: contain;
+  filter: drop-shadow(0 10px 24px rgb(0 0 0 / 0.55));
+}

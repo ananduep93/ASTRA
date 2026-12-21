@@ -33,6 +33,10 @@ import { colors } from "@/lib/theme";
 import HoldButton from "@/components/HoldButton/HoldButton";
 import SlideCommit from "@/components/SlideCommit/SlideCommit";
 import PassQR from "./PassQR";
+import { programs as PROGRAM_DATA } from "@/data/programs";
+
+// The program's character (the same cut-outs as the program cards), or null for the 4 without one.
+const cardFor = (id) => PROGRAM_DATA.find((p) => p.id === id)?.card ?? null;
 
 const QR_SRC = "/payments/upi-qr.png"; // the college UPI QR (the server also sends the path)
 const SHOW_UPI_QR = false; // "Pay by UPI QR" choice on the pay step. Off: Razorpay takes UPI. true brings it back.
@@ -231,7 +235,11 @@ function Picker({ live, onPick }) {
         const disabled = !p.open || full;
         return (
           <li key={p.id}>
-            <button type="button" className="reg-option" disabled={disabled} onClick={() => onPick(p.id)}>
+            <button type="button" className={`reg-option${cardFor(p.id) ? " has-char" : ""}`} disabled={disabled} onClick={() => onPick(p.id)}>
+              {cardFor(p.id) && (
+                // eslint-disable-next-line @next/next/no-img-element -- small local cut-out
+                <img className="reg-option-char" src={cardFor(p.id)} alt="" width="60" height="80" loading="lazy" />
+              )}
               <span className="reg-option-name">{p.name}</span>
               <span className="reg-option-meta">
                 {!p.open ? COPY.opensSoon : full ? COPY.soldOut : p.fee}
@@ -262,6 +270,12 @@ function Brief({ live, program, onNext }) {
   return (
     <div className="reg-form">
       {live.status === "failed" && <p className="reg-error" role="alert">{COPY.offline}</p>}
+      {cardFor(program.id) && (
+        <div className="reg-char" aria-hidden="true">
+          {/* eslint-disable-next-line @next/next/no-img-element -- the program card's character */}
+          <img src={cardFor(program.id)} alt="" width="300" height="400" />
+        </div>
+      )}
       <dl className="reg-specs">
         <div><dt>{COPY.fee}</dt><dd>{program.fee}</dd></div>
         <div><dt>{COPY.team}</dt><dd>{teamText(program)}</dd></div>

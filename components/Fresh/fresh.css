@@ -2315,3 +2315,16 @@ html[data-astra-cinematic] .fx-nav {
 .fxg-art.fxp-art--char .fxp-art-in img {
   object-fit: contain;
 }
+
+/* Navbar Register (2026-12-21): no arrow, a little bigger. */
+.fx-nav .fx-nav-cta {
+  min-height: 52px;
+  padding: 0 28px;
+  font-size: 1.08em;
+}
+@media (max-width: 640px) {
+  .fx-nav .fx-nav-cta {
+    min-height: 46px;
+    padding: 0 20px;
+  }
+}

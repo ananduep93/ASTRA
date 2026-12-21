@@ -31,9 +31,14 @@ function Inner() {
   // Next keeps this page mounted while you are elsewhere: a Register press for another program
   // arrives as a new ?program= here, which starts that program's form.
   const [seen, setSeen] = useState(urlSlug);
+  // The program the page was opened for (a program card's Register). Back from its first step then
+  // closes the page (back to that card) instead of showing "Choose a program": the list is only
+  // for a plain Register button (the navbar's), opened with no program.
+  const [origin, setOrigin] = useState(urlSlug);
   if (urlSlug !== seen) {
     setSeen(urlSlug);
     setSlug(urlSlug);
+    setOrigin(urlSlug);
   }
   const pick = (s) => {
     setSlug(s);
@@ -42,5 +47,5 @@ function Inner() {
     else u.searchParams.delete("program");
     history.replaceState(history.state, "", u);
   };
-  return <RegisterForm key={slug ?? "pick"} slug={slug} onPick={pick} headingId="reg-page-h" />;
+  return <RegisterForm key={slug ?? "pick"} slug={slug} onPick={origin && slug === origin ? null : pick} headingId="reg-page-h" />;
 }

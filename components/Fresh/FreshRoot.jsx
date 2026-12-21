@@ -11,6 +11,7 @@ import CinematicIntro from "@/components/Story/CinematicIntro";
 import { useCallback, useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import Image from "next/image";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { getLenis } from "@/lib/scrollStore";
 import { indexLeash } from "@/lib/journey";
@@ -224,12 +225,18 @@ function Nav() {
         <span>ASTRA<em>’27</em></span>
       </a>
       <nav className="fx-nav-links" aria-label="Main">
-        <a href="/programs" onClick={toPrograms} className="fx-nav-link" aria-current={onPrograms ? "page" : undefined}>
-          {COPY.nav.programs}
-        </a>
+        {/* The link swaps with the page (Anandu, 2026-12-21): on /programs it is Home, on home it is Programs. */}
+        {onPrograms ? (
+          <Link href="/" onClick={toHome} className="fx-nav-link">
+            Home
+          </Link>
+        ) : (
+          <a href="/programs" onClick={toPrograms} className="fx-nav-link">
+            {COPY.nav.programs}
+          </a>
+        )}
         <a href="/register" onClick={toRegister} className="fx-nav-cta">
           <span>{COPY.nav.register}</span>
-          <i aria-hidden="true">→</i>
         </a>
       </nav>
       <span className="fx-nav-progress" aria-hidden="true">
@@ -262,12 +269,31 @@ export default function FreshRoot({ children }) {
     } catch {
       /* ignore */
     }
+    // The page is not full height in its first frames (cards, pins and images still settling), so a
+    // single jump falls short: keep placing it for ~1.2 s until it holds. Your own scroll stops it.
+    let restoreFrame = 0;
+    const stopRestore = () => {
+      cancelAnimationFrame(restoreFrame);
+      window.removeEventListener("wheel", stopRestore);
+      window.removeEventListener("touchstart", stopRestore);
+      window.removeEventListener("keydown", stopRestore);
+    };
     if (y > 0 && html.classList.contains("fx-seen")) {
-      requestAnimationFrame(() => {
+      const until = performance.now() + 1200;
+      let held = 0;
+      const place = () => {
         const lenis = getLenis();
+        lenis?.resize();
         if (lenis) lenis.scrollTo(y, { immediate: true, force: true });
         else window.scrollTo(0, y);
-      });
+        held = Math.abs(window.scrollY - y) < 2 ? held + 1 : 0;
+        if (held < 6 && performance.now() < until) restoreFrame = requestAnimationFrame(place);
+        else stopRestore();
+      };
+      window.addEventListener("wheel", stopRestore, { passive: true });
+      window.addEventListener("touchstart", stopRestore, { passive: true });
+      window.addEventListener("keydown", stopRestore);
+      restoreFrame = requestAnimationFrame(place);
     }
     // Remember where you were whenever you leave for another page.
     const save = () => {
@@ -280,6 +306,7 @@ export default function FreshRoot({ children }) {
     window.addEventListener("astra:curtain", save);
     window.addEventListener("pagehide", save);
     return () => {
+      stopRestore();
       window.removeEventListener("astra:curtain", save);
       window.removeEventListener("pagehide", save);
       delete html.dataset.fresh;
