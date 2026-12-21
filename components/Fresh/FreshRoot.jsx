@@ -24,7 +24,11 @@ const SCROLL = "astra:fx-scroll";
 
 // Before the first paint: the scroll-driven layouts switch on (fx-js), and a repeat visit in this
 // tab (fx-seen: back from /register) skips the loader.
-const EARLY = `(function(){try{var d=document.documentElement;d.classList.add("fx-js");if(sessionStorage.getItem("${SEEN}")==="1")d.classList.add("fx-seen")}catch(e){}})()`;
+// 2026-12-21: the loader intro is off (Anandu has a separate intro to add here later). Set this to
+// true to bring the counter loader back.
+const LOADER_ON = false;
+
+const EARLY = `(function(){try{var d=document.documentElement;d.classList.add("fx-js");if(${LOADER_ON ? "" : "true||"}sessionStorage.getItem("${SEEN}")==="1")d.classList.add("fx-seen")}catch(e){}})()`;
 
 function lockScroll(on) {
   const lenis = getLenis();
@@ -45,7 +49,7 @@ function Loader({ onDone }) {
     } catch {
       /* private mode */
     }
-    if (seen || !el) {
+    if (seen || !el || !LOADER_ON) {
       onDone(false);
       return undefined;
     }

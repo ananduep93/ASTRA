@@ -40,6 +40,9 @@ const T = {
   push: [0.66, 1.0], // the programs slide over: the stage sinks back
 };
 const WORD = "ASTRA";
+// 2026-12-21: no entrance animation (beams, letters rising) for now: Anandu has a separate intro
+// to add here. true brings it back.
+const ENTRANCE = false;
 
 export default function Hero() {
   const section = useRef(null);
@@ -105,7 +108,7 @@ export default function Hero() {
     const play = () => {
       if (played || !alive) return;
       played = true;
-      if (reduced) return;
+      if (reduced || !ENTRANCE) return;
       const [bl, br] = beamEls;
       gsap
         .timeline()
@@ -116,7 +119,7 @@ export default function Hero() {
         .to([bl, br], { opacity: 0.4, duration: 1.2, ease: "power2.inOut" }, 1.3);
     };
 
-    if (!reduced) {
+    if (!reduced && ENTRANCE) {
       gsap.set(letters, { yPercent: 105 });
       gsap.set(later, { opacity: 0 });
     }
@@ -170,7 +173,7 @@ export default function Hero() {
           />
         </div>
         <div ref={shade} className="fxh-shade" aria-hidden="true" />
-        <div ref={beams} className="fxh-beams" aria-hidden="true">
+        <div ref={beams} className="fxh-beams" aria-hidden="true" style={ENTRANCE ? undefined : { display: "none" }}>
           <span className="fxh-beam fxh-beam--l" />
           <span className="fxh-beam fxh-beam--r" />
         </div>

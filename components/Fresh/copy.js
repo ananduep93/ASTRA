@@ -32,6 +32,8 @@ export const COPY = {
     endTitle: ["Found", "yours?"],
     endText: "Registration takes two minutes. You get a reference code and a QR pass.",
     endCta: "Start registering",
+    all: "All",
+    filterLabel: "Show programs by category",
     status: "Check your registration",
   },
   tunnel: {

@@ -1774,3 +1774,227 @@ html.fx-js .fxh-word:not([data-fitted]) {
     width: min(34vw, 40svh);
   }
 }
+
+/* ---------------------------------------------------------------- programs v2 (ProgramGrid)
+   Normal scroll: heading, category chips, then a compact list on phones and a card grid on wider
+   screens. Cards rise in once as they come on screen. */
+.fxg {
+  position: relative;
+  z-index: 2;
+  background: var(--paper);
+  color: var(--ink);
+  border-radius: var(--radius) var(--radius) 0 0;
+  box-shadow: 0 -30px 80px rgb(0 0 0 / 0.35);
+}
+.fxg-inner {
+  padding: clamp(64px, 10vh, 120px) var(--gutter) clamp(64px, 10vh, 120px);
+  max-width: 1440px;
+  margin: 0 auto;
+}
+.fxg-head .fx-eyebrow {
+  margin-bottom: 18px;
+}
+.fxg-title {
+  font-family: var(--font-d);
+  font-weight: 800;
+  font-size: clamp(40px, 7vw, 112px);
+  line-height: 0.92;
+  letter-spacing: -0.035em;
+  max-width: 14ch;
+  text-wrap: balance;
+}
+.fxg-title em {
+  font-style: normal;
+  color: var(--accent);
+}
+.fxg-head .fxp-lead {
+  margin-top: 18px;
+}
+
+.fxg-chips {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  gap: 8px;
+  margin: 28px calc(var(--gutter) * -1) 22px;
+  padding: 12px var(--gutter);
+  overflow-x: auto;
+  scrollbar-width: none;
+  background: color-mix(in srgb, var(--paper) 92%, transparent);
+  backdrop-filter: blur(8px);
+}
+.fxg-chips::-webkit-scrollbar {
+  display: none;
+}
+.fxg-chip {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+  color: var(--ink);
+  font: 600 14px/1 var(--astra-font-body), sans-serif;
+  cursor: pointer;
+  transition: background-color 0.25s, color 0.25s;
+}
+.fxg-chip span {
+  font-size: 12px;
+  opacity: 0.55;
+}
+.fxg-chip[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--paper);
+}
+.fxg-chip[aria-pressed="true"] span {
+  opacity: 0.8;
+  color: var(--accent);
+}
+.fxg-chip:focus-visible {
+  outline: 2px solid var(--accent-deep, var(--accent));
+  outline-offset: 2px;
+}
+
+.fxg-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 12px;
+}
+.fxg-card {
+  display: grid;
+  grid-template-columns: 42% 1fr;
+  gap: 14px;
+  align-items: center;
+  padding: 10px;
+  border-radius: 18px;
+  background: var(--ink);
+  color: var(--paper);
+  transition:
+    transform 0.6s var(--ease-out),
+    opacity 0.6s var(--ease-out);
+}
+.fxg-art {
+  aspect-ratio: 16 / 9;
+  min-height: 0;
+  border-radius: 12px;
+}
+.fxg-art.fxp-art--img .fxp-art-in img {
+  object-fit: cover;
+}
+.fxg-body {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+.fxg-top {
+  display: flex;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.fxg-n {
+  color: var(--accent);
+}
+.fxg-cat {
+  color: var(--muted);
+}
+.fxg-name {
+  font-family: var(--font-d);
+  font-weight: 700;
+  font-size: clamp(17px, 4.6vw, 26px);
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+}
+.fxg-facts {
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+.fxg-facts b {
+  color: var(--paper);
+  font-weight: 650;
+}
+.fxg-sep {
+  margin: 0 6px;
+}
+.fxg-go {
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.fxg-go i {
+  font-style: normal;
+  display: inline-block;
+  transition: transform 0.4s var(--ease-out);
+}
+.fxg-go.is-soon {
+  color: var(--muted);
+}
+@media (hover: hover) {
+  .fxg-card:hover {
+    transform: translateY(-4px);
+  }
+  .fxg-card:hover .fxg-go i {
+    transform: translateX(4px);
+  }
+}
+@media (min-width: 700px) {
+  .fxg-list {
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 18px;
+  }
+  .fxg-card {
+    grid-template-columns: 1fr;
+    align-items: stretch;
+    padding: 12px 12px 18px;
+    height: 100%;
+  }
+  .fxg-body {
+    padding: 4px 6px 0;
+  }
+  .fxg-name {
+    font-size: clamp(20px, 1.8vw, 28px);
+  }
+}
+.fxg-end {
+  margin-top: clamp(40px, 7vh, 80px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* slides over the hero's last screen, like before */
+  html.fx-js .fxg {
+    margin-top: -100svh;
+  }
+  html.fx-js .fxg-card {
+    opacity: 0;
+    transform: translateY(28px);
+  }
+  html.fx-js .fxg-card.is-in {
+    opacity: 1;
+    transform: none;
+  }
+  @media (hover: hover) {
+    html.fx-js .fxg-card.is-in:hover {
+      transform: translateY(-4px);
+    }
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* After the programs list the photos simply follow (no slide-over), so the list's last cards
+     and its buttons are never covered. */
+  html.fx-js .fxg + .fxt {
+    margin-top: 0;
+  }
+}
