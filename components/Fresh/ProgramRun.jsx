@@ -29,14 +29,22 @@ const pad = (n) => String(n).padStart(2, "0");
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
 function Art({ kind, seed }) {
-  // Pure CSS shapes per category (fresh.css .fxp-art[data-kind]); the seed turns / shifts them a little.
+  // Pure CSS shapes per category (fresh.css .fxp-art[data-kind]); the seed turns / shifts them and
+  // picks one of three colour orders (data-v), so cards of one category still differ.
   return (
-    <span className="fxp-art" data-kind={kind} style={{ "--r": `${(seed * 47) % 360}deg`, "--o": `${(seed * 13) % 30}%` }} aria-hidden="true">
+    <span
+      className="fxp-art"
+      data-kind={kind}
+      data-v={seed % 3}
+      style={{ "--r": `${(seed * 47) % 360}deg`, "--o": `${20 + ((seed * 13) % 50)}%` }}
+      aria-hidden="true"
+    >
       <span className="fxp-art-in">
         <i />
         <i />
         <i />
       </span>
+      <span className="fxp-art-num">{pad(seed)}</span>
     </span>
   );
 }

@@ -66,9 +66,8 @@ function Loader({ onDone }) {
     gsap.ticker.add(tick);
 
     // Real work: fonts and the hero photo. Each finished task moves the counter on.
-    const img = new window.Image();
-    img.src = COPY.hero.image;
-    const tasks = [document.fonts?.ready ?? Promise.resolve(), img.decode?.().catch(() => {}) ?? Promise.resolve()];
+    const img = document.querySelector(".fxh-photo");
+    const tasks = [document.fonts?.ready ?? Promise.resolve(), img?.decode?.().catch(() => {}) ?? Promise.resolve()];
     let done = 0;
     tasks.forEach((t) => t.then(() => (target = Math.max(target, 20 + (++done / tasks.length) * 70))));
     const minWait = new Promise((r) => setTimeout(r, reduced ? 200 : 1500));
@@ -154,7 +153,15 @@ function Nav() {
   const bar = useRef(null);
   useEffect(() => {
     const el = root.current;
-    const sections = [...document.querySelectorAll("[data-tone]")];
+    // Where each part starts and ends (page px), measured with the engine (resize / height change).
+    let parts = [];
+    const measureParts = () => {
+      const y = window.scrollY;
+      parts = [...document.querySelectorAll("main [data-tone]")].map((s) => {
+        const r = s.getBoundingClientRect();
+        return { top: r.top + y, bottom: r.bottom + y, tone: s.dataset.navTone || s.dataset.tone };
+      });
+    };
     let tone = "";
     let hidden = false;
     let lastY = 0;
@@ -164,10 +171,8 @@ function Nav() {
       (S) => {
         const probe = S.y + 36;
         let t = "dark";
-        for (const s of sections) {
-          const top = s.offsetTop;
-          if (probe >= top && probe < top + s.offsetHeight) t = s.dataset.navTone || s.dataset.tone;
-        }
+        // The last part in page order that covers the bar wins (each part slides over the one before).
+        for (const s of parts) if (probe >= s.top && probe < s.bottom) t = s.tone;
         if (t !== tone) {
           tone = t;
           el.dataset.tone = t;
@@ -182,7 +187,7 @@ function Nav() {
         }
         if (bar.current) bar.current.style.transform = `scaleX(${(S.p || 0).toFixed(4)})`;
       },
-      { always: true }
+      { always: true, onMeasure: measureParts }
     );
     return off;
   }, []);

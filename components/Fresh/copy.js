@@ -7,9 +7,11 @@ export const COPY = {
   loader: { tag: "Inter-college arts & tech fest" },
   nav: { programs: "Programs", memories: "2026", register: "Register" },
   hero: {
-    // The 2026 stage (the red LED wall), seen through the letters, then full screen.
-    image: "/memories/reels-title.webp",
-    imageAlt: "The ASTRA 2026 stage lit red",
+    // The 2026 stage (the red LED wall, the fashion show line-up), seen through the letters, then
+    // full screen. From "program images/gallery/gal008.jpg" (6720 px): 2560 + 1400 px WebP.
+    image: "/home/hero-stage-2560.webp",
+    imageSmall: "/home/hero-stage-1400.webp",
+    imageAlt: "The ASTRA 2026 stage: a line-up in front of the red LED wall",
     eyebrow: "Inter-college arts & tech fest",
     year: "2027",
     scroll: "Scroll to enter",

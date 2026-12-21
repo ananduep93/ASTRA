@@ -72,7 +72,7 @@ export default function ReelStage() {
         el.style.transform = `translate3d(${x.toFixed(2)}vw, ${y.toFixed(2)}vh, 0) rotate(${r.toFixed(2)}deg) scale(${s.toFixed(4)})`;
       });
       const tt = span(S.p, 0.0, 0.7);
-      title.current.style.transform = `translate3d(${(-tt * 12).toFixed(2)}vw,0,0)`;
+      title.current.style.transform = `translate3d(${(6 - tt * 8).toFixed(2)}vw,0,0)`;
     };
     const off = addScene(section.current, draw);
     return () => {

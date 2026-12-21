@@ -42,9 +42,15 @@ html.fx-locked body {
   background: var(--accent);
   color: var(--ink);
 }
-.fx a {
+/* :where = no specificity, so a link's own class (a card, a button) sets its colour. */
+:where(.fx) a {
   color: inherit;
   text-decoration: none;
+}
+.fx :is(h1, h2, h3, h4) {
+  font-family: var(--font-d);
+  font-weight: 800;
+  text-transform: none;
 }
 .fx :focus-visible {
   outline: 2px solid var(--accent);
@@ -420,13 +426,14 @@ html.fx-cursor .fx-cursor-dot[data-big="true"]::before {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: 50% 42%;
   transform-origin: 50% 50%;
 }
 .fxh-shade {
   background:
-    radial-gradient(120% 80% at 50% 110%, rgb(11 11 12 / 0.85), transparent 60%),
-    linear-gradient(180deg, rgb(11 11 12 / 0.55), rgb(11 11 12 / 0.1) 35%, rgb(11 11 12 / 0.4));
-  opacity: 0.25;
+    linear-gradient(90deg, rgb(11 11 12 / 0.85), rgb(11 11 12 / 0.35) 60%, rgb(11 11 12 / 0.15)),
+    linear-gradient(180deg, rgb(11 11 12 / 0.5), transparent 30%, rgb(11 11 12 / 0.6));
+  opacity: 0.1;
 }
 .fxh-mask {
   display: none;
@@ -517,9 +524,9 @@ html.fx-cursor .fx-cursor-dot[data-big="true"]::before {
   bottom: clamp(70px, 13vh, 150px);
   font-family: var(--font-d);
   font-weight: 800;
-  font-size: clamp(46px, 9.4vw, 168px);
-  line-height: 0.9;
-  letter-spacing: -0.045em;
+  font-size: clamp(46px, 9vw, 160px);
+  line-height: 0.92;
+  letter-spacing: -0.03em;
   pointer-events: none;
 }
 .fxh-line {
@@ -575,8 +582,8 @@ html.fx-cursor .fx-cursor-dot[data-big="true"]::before {
   font-family: var(--font-d);
   font-weight: 800;
   font-size: clamp(54px, 9.6vw, 176px);
-  line-height: 0.86;
-  letter-spacing: -0.055em;
+  line-height: 0.88;
+  letter-spacing: -0.04em;
 }
 .fxp-title-line {
   display: block;
@@ -716,6 +723,33 @@ html.fx-cursor .fx-cursor-dot[data-big="true"]::before {
   display: block;
   transition: scale 0.8s var(--ease-out);
 }
+/* The card's big number, outlined, in the art's corner. */
+.fxp-art-num {
+  position: absolute;
+  right: 10px;
+  bottom: -0.12em;
+  font-family: var(--font-d);
+  font-weight: 800;
+  font-size: clamp(72px, 7vw, 120px);
+  line-height: 1;
+  letter-spacing: -0.05em;
+  color: transparent;
+  -webkit-text-stroke: 1px color-mix(in srgb, var(--paper) 55%, transparent);
+  pointer-events: none;
+}
+/* Colour orders: v1 swaps orange and magenta, v2 puts paper first. */
+.fxp-art[data-v="1"] {
+  --accent: #e8368f;
+  --magenta: #ff5a1f;
+}
+.fxp-art[data-v="2"] {
+  --accent: #f2ede4;
+  --magenta: #ff5a1f;
+  --paper: #ff5a1f;
+}
+.fxp-art[data-v="2"] .fxp-art-num {
+  -webkit-text-stroke-color: color-mix(in srgb, #f2ede4 55%, transparent);
+}
 /* arts: a stage light (orange disc), a magenta ring, a small paper moon */
 .fxp-art[data-kind="arts"] .fxp-art-in {
   rotate: var(--r);
@@ -726,7 +760,7 @@ html.fx-cursor .fx-cursor-dot[data-big="true"]::before {
   left: 14%;
   top: 18%;
   border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #ffb08a, var(--accent) 55%, #b8320b);
+  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--accent) 45%, white), var(--accent) 55%, color-mix(in srgb, var(--accent) 70%, black));
 }
 .fxp-art[data-kind="arts"] i:nth-child(2) {
   width: 52%;
@@ -887,7 +921,7 @@ html.fx-cursor .fx-cursor-dot[data-big="true"]::before {
   font-weight: 800;
   font-size: clamp(54px, 9vw, 160px);
   line-height: 0.86;
-  letter-spacing: -0.055em;
+  letter-spacing: -0.04em;
 }
 .fxp-end-title span {
   display: block;
@@ -925,8 +959,8 @@ html.fx-cursor .fx-cursor-dot[data-big="true"]::before {
   font-family: var(--font-d);
   font-weight: 800;
   font-size: clamp(76px, 17vw, 300px);
-  line-height: 0.82;
-  letter-spacing: -0.06em;
+  line-height: 0.84;
+  letter-spacing: -0.045em;
 }
 .fxt-title span {
   display: block;
@@ -981,8 +1015,8 @@ html.fx-cursor .fx-cursor-dot[data-big="true"]::before {
   font-family: var(--font-d);
   font-weight: 800;
   font-size: clamp(60px, 13vw, 230px);
-  line-height: 0.84;
-  letter-spacing: -0.06em;
+  line-height: 0.86;
+  letter-spacing: -0.045em;
   margin-bottom: 40px;
 }
 .fxr-title span {
@@ -1135,7 +1169,7 @@ html.fx-cursor .fx-cursor-dot[data-big="true"]::before {
   font-weight: 800;
   font-size: clamp(52px, 9vw, 160px);
   line-height: 0.86;
-  letter-spacing: -0.055em;
+  letter-spacing: -0.04em;
 }
 .fxf-cta span {
   display: block;
@@ -1157,8 +1191,9 @@ html.fx-cursor .fx-cursor-dot[data-big="true"]::before {
   font-size: 15px;
   line-height: 1.6;
 }
-.fxf-cols h3 {
+.fx .fxf-cols h3 {
   margin-bottom: 10px;
+  font-family: var(--astra-font-body), sans-serif;
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.18em;

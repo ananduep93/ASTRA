@@ -118,7 +118,9 @@ export default function Hero() {
       }
       const push = span(p, ...T.push);
       stage.current.style.transform = push > 0 && !reduced ? `scale(${(1 - 0.1 * easeOut3(push)).toFixed(4)})` : "";
-      shade.current.style.opacity = String(0.25 + (reduced ? 0 : 0.6 * push));
+      // Dark enough for the lines once you are through the letters; darker still as it sinks back.
+      const dim = reduced ? 0.7 : 0.1 + 0.62 * easeOut3(span(p, 0.24, 0.34)) + 0.28 * push;
+      shade.current.style.opacity = Math.min(1, dim).toFixed(3);
     };
 
     document.fonts?.ready?.then(layout);
@@ -145,7 +147,16 @@ export default function Hero() {
       <div ref={stage} className="fxh-stage">
         <div className="fxh-photo-wrap" aria-hidden="true">
           {/* eslint-disable-next-line @next/next/no-img-element -- a 2400 px WebP, scaled by the scroll */}
-          <img ref={photo} className="fxh-photo" src={COPY.hero.image} alt="" fetchPriority="high" decoding="async" />
+          <img
+            ref={photo}
+            className="fxh-photo"
+            src={COPY.hero.image}
+            srcSet={`${COPY.hero.imageSmall} 1400w, ${COPY.hero.image} 2560w`}
+            sizes="100vw"
+            alt=""
+            fetchPriority="high"
+            decoding="async"
+          />
         </div>
         <div ref={shade} className="fxh-shade" aria-hidden="true" />
         <svg ref={svg} className="fxh-mask" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
