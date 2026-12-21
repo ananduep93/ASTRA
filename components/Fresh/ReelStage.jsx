@@ -14,6 +14,7 @@ import { addScene } from "./engine";
 import { COPY } from "./copy";
 
 const clamp01 = (t) => (t < 0 ? 0 : t > 1 ? 1 : t);
+const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const span = (p, a, b) => clamp01((p - a) / (b - a));
 const easeOut = (t) => 1 - Math.pow(1 - t, 4);
 
@@ -51,6 +52,20 @@ export default function ReelStage() {
 
     const draw = (S) => {
       const phone = S.vw < 700;
+      if (phone) {
+        // Phones: the reels are big (60vw wide) and stand in a row; the scroll pans along it,
+        // first reel to last, the one in the middle full size and the others a little smaller.
+        const STEP = 65; // vw: reel width + gap (fresh.css)
+        const k = 1 - 2 * easeInOut(span(S.p, 0.08, 0.92)); // 1: first reel centred, -1: last
+        const rise = easeOut(span(S.p, 0, 0.12));
+        els.forEach((el, i) => {
+          const pos = i - 1 + k;
+          const s = 1 - 0.12 * Math.min(1, Math.abs(pos));
+          el.style.transform = `translate3d(${(k * STEP).toFixed(2)}vw, ${((1 - rise) * 18).toFixed(2)}vh, 0) scale(${s.toFixed(4)})`;
+        });
+        title.current.style.transform = `translate3d(${(4 - span(S.p, 0, 0.9) * 10).toFixed(2)}vw,0,0)`;
+        return;
+      }
       const t = easeOut(span(S.p, 0.0, 0.55));
       els.forEach((el, i) => {
         const side = i - 1; // -1, 0, 1

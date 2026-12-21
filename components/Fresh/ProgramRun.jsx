@@ -28,7 +28,20 @@ import { COPY, CATEGORY_LABEL } from "./copy";
 const pad = (n) => String(n).padStart(2, "0");
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
-function Art({ kind, seed }) {
+function Art({ kind, seed, image }) {
+  // The program's own picture (public/programs/<id>.webp, the same as on the old site) where it has
+  // one; otherwise the CSS shapes below.
+  if (image) {
+    return (
+      <span className="fxp-art fxp-art--img" aria-hidden="true">
+        <span className="fxp-art-in">
+          {/* eslint-disable-next-line @next/next/no-img-element -- 1280 px WebPs, sized by CSS */}
+          <img src={image} alt="" loading="lazy" decoding="async" draggable={false} />
+        </span>
+        <span className="fxp-art-num">{pad(seed)}</span>
+      </span>
+    );
+  }
   // Pure CSS shapes per category (fresh.css .fxp-art[data-kind]); the seed turns / shifts them and
   // picks one of three colour orders (data-v), so cards of one category still differ.
   return (
@@ -204,7 +217,7 @@ export default function ProgramRun() {
                       <span className="fxp-card-n">{pad(n)}</span>
                       <span className="fxp-card-cat">{CATEGORY_LABEL[p.squad] ?? p.squad}</span>
                     </span>
-                    <Art kind={catSlug(p.squad)} seed={n} />
+                    <Art kind={catSlug(p.squad)} seed={n} image={p.image} />
                     <span className="fxp-card-name" aria-hidden="true">
                       {listName(p)}
                     </span>
