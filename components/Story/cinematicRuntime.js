@@ -1,6 +1,8 @@
 /* Port of the approved offline ASTRA intro. Animation remains independent of navigation. */
-const MEDIA={"photos":["/intro/cinematic-v1/photos-1.webp","/intro/cinematic-v1/photos-2.webp","/intro/cinematic-v1/photos-3.webp","/intro/cinematic-v1/photos-4.webp","/intro/cinematic-v1/photos-5.webp","/intro/cinematic-v1/photos-6.webp","/intro/cinematic-v1/photos-7.webp","/intro/cinematic-v1/photos-8.webp","/intro/cinematic-v1/photos-9.webp","/intro/cinematic-v1/photos-10.webp"],"videos":["/intro/cinematic-v1/videos-1.mp4","/intro/cinematic-v1/videos-2.mp4","/intro/cinematic-v1/videos-3.mp4"]};
-export function mountCinematicIntro(root,onDone) {
+// Exported for the loader (CinematicIntro.jsx), which downloads these first and passes back
+// object URLs, so the film starts with everything in memory.
+export const MEDIA={"photos":["/intro/cinematic-v1/photos-1.webp","/intro/cinematic-v1/photos-2.webp","/intro/cinematic-v1/photos-3.webp","/intro/cinematic-v1/photos-4.webp","/intro/cinematic-v1/photos-5.webp","/intro/cinematic-v1/photos-6.webp","/intro/cinematic-v1/photos-7.webp","/intro/cinematic-v1/photos-8.webp","/intro/cinematic-v1/photos-9.webp","/intro/cinematic-v1/photos-10.webp"],"videos":["/intro/cinematic-v1/videos-1.mp4","/intro/cinematic-v1/videos-2.mp4","/intro/cinematic-v1/videos-3.mp4"]};
+export function mountCinematicIntro(root,onDone,assets=MEDIA) {
  const events=new AbortController();
  const {signal}=events;
 /* ASTRA: one continuous camera around the same three-dimensional letters. */
@@ -304,8 +306,8 @@ const hero=root, title=root.querySelector('[data-cinematic-title]');
 const skip=root.querySelector('[data-cinematic-skip]');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const duration=37.98, ink='#06100B', white='#FAFAFA';
-const shots=MEDIA.photos.map(src=>Object.assign(new Image(),{src}));
-const films=MEDIA.videos.map(src=>{
+const shots=assets.photos.map(src=>Object.assign(new Image(),{src}));
+const films=assets.videos.map(src=>{
  const v=document.createElement('video');
  v.muted=true;v.defaultMuted=true;v.playsInline=true;v.loop=true;v.preload='auto';v.src=src;return v;
 });

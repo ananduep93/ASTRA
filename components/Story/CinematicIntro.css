@@ -28,3 +28,26 @@ html[data-astra-cinematic="pending"] .astra-cinematic::before{content:'';positio
 /* On the title card Skip has done its job: the Scroll cue leads on. */
 .astra-cinematic-skip{transition:opacity .4s,visibility .4s}
 .astra-cinematic:is(.finish-lit,.is-leaving) .astra-cinematic-skip{opacity:0;visibility:hidden}
+
+/* ---- the loader: "the constellation" (CinematicIntro.jsx). Over the dark cover, under Skip. */
+.astra-loader{--p:0;--g:var(--astra-accent,#2fd173);--steel:var(--astra-steel,#aeb8bc);--gold:var(--astra-gold,#d4a94a);position:absolute;inset:0;z-index:3;display:grid;place-items:center;align-content:center;gap:clamp(1rem,4svh,2.4rem);background:radial-gradient(60% 50% at 50% 42%,#0b1d13,#06100b 72%);color:#fafafa}
+.astra-loader.is-done{display:none}
+.astra-loader-stage{position:relative;width:min(70vmin,440px);aspect-ratio:1}
+.astra-loader-sky{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.astra-loader-link{fill:none;stroke:var(--g);stroke-width:.45;stroke-opacity:.6;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:1}
+.astra-loader-star{fill:var(--steel);opacity:.22;transform-box:fill-box;transform-origin:center;animation:astra-twinkle 2.6s ease-in-out var(--d,0s) infinite;transition:opacity .45s,fill .45s}
+.astra-loader-star.is-lit{fill:#fff;opacity:1;filter:drop-shadow(0 0 2.5px var(--g));animation:astra-star-pop .7s cubic-bezier(.2,1.5,.4,1) both}
+@keyframes astra-twinkle{50%{transform:scale(.5);opacity:.1}}
+@keyframes astra-star-pop{0%{transform:scale(2.8)}100%{transform:scale(1)}}
+.astra-loader-mark{position:absolute;left:50%;top:50%;width:36%;translate:-50% -52%;filter:drop-shadow(0 0 10px color-mix(in srgb,var(--g) 45%,transparent))}
+.astra-loader-mark img{display:block;width:100%;height:auto}
+.astra-loader-base{opacity:.14;filter:grayscale(1);animation:astra-breathe 2.4s ease-in-out infinite}
+.astra-loader-fill{position:absolute;left:0;top:0;clip-path:inset(calc((1 - var(--p)) * 100%) 0 0 0)}
+@keyframes astra-breathe{50%{opacity:.3}}
+.astra-loader-flare{position:absolute;left:50%;top:50%;width:150%;aspect-ratio:1;translate:-50% -50%;border-radius:50%;background:radial-gradient(closest-side,rgb(225 255 237 / .95),color-mix(in srgb,var(--g) 35%,transparent) 45%,transparent);opacity:0;visibility:hidden;pointer-events:none}
+.astra-loader-foot{text-align:center}
+.astra-loader-count{margin:0;font:800 clamp(2.6rem,9vmin,4.4rem)/1 'Big Shoulders','Arial Narrow',sans-serif;letter-spacing:.02em;font-variant-numeric:tabular-nums}
+.astra-loader-count small{margin-left:.08em;font-size:.4em;vertical-align:.95em;color:var(--gold)}
+.astra-loader-label{margin:.7rem 0 0;font:700 .66rem 'Instrument Sans',sans-serif;letter-spacing:.32em;text-transform:uppercase;color:var(--steel)}
+/* Before the script has started (first paint): the counter waits, the stars and the mark breathe. */
+.astra-loader:not(.is-live) .astra-loader-count{opacity:.5}

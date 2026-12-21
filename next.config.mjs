@@ -23,6 +23,9 @@ const csp = [
   "style-src 'self' 'unsafe-inline'",
   `img-src 'self' data: blob:${supabaseOrigin ? ` ${supabaseOrigin}` : ""}`,
   "font-src 'self' data:",
+  // The intro's loader downloads the film's videos first and plays them from memory (blob: URLs
+  // made by our own script, components/Story/introPreload.js).
+  "media-src 'self' blob:",
   `connect-src 'self' https://api.razorpay.com https://lumberjack.razorpay.com${dev ? " ws: wss:" : ""}`,
   // The footer map is Google's embed (components/Footer/Footer.jsx).
   "frame-src https://api.razorpay.com https://checkout.razorpay.com https://www.google.com",

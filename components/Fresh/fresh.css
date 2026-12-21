@@ -23,7 +23,8 @@ html.fx-locked body {
   --ink: var(--astra-black);
   --paper: var(--astra-bone);
   --accent: var(--astra-accent);
-  --art-b: #ff4fa3; /* the second colour, inside the program art only */
+  --art-b: var(--astra-gold); /* the second colour, inside the program art only: Doom's gold */
+  --steel: var(--astra-steel);
   --magenta: var(--art-b);
   --ink-2: #151416;
   --muted: color-mix(in srgb, var(--paper) 62%, transparent);
@@ -786,9 +787,9 @@ html.fx-js .fxh-word:not([data-fitted]) {
   -webkit-text-stroke: 1px color-mix(in srgb, var(--paper) 55%, transparent);
   pointer-events: none;
 }
-/* Colour orders: v1 swaps the accent and pink, v2 puts paper first. */
+/* Colour orders (Doom palette): v0 green with gold, v1 steel with green, v2 paper first. */
 .fxp-art[data-v="1"] {
-  --accent: var(--art-b);
+  --accent: var(--astra-steel);
   --magenta: var(--astra-accent);
 }
 .fxp-art[data-v="2"] {
