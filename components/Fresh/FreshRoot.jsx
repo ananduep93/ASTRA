@@ -227,9 +227,6 @@ function Nav() {
         <a href="/programs" onClick={toPrograms} className="fx-nav-link" aria-current={onPrograms ? "page" : undefined}>
           {COPY.nav.programs}
         </a>
-        <a href={onPrograms ? "/#memories" : "#memories"} className="fx-nav-link fx-nav-link--wide">
-          {COPY.nav.memories}
-        </a>
         <a href="/register" onClick={toRegister} className="fx-nav-cta">
           <span>{COPY.nav.register}</span>
           <i aria-hidden="true">→</i>
