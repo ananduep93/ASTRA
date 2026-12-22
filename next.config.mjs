@@ -23,7 +23,7 @@ const csp = [
   "style-src 'self' 'unsafe-inline'",
   `img-src 'self' data: blob:${supabaseOrigin ? ` ${supabaseOrigin}` : ""}`,
   "font-src 'self' data:",
-  // The intro's loader downloads the film's videos first and plays them from memory (blob: URLs
+  // The intro's loader can download media first and use it from memory (blob: URLs
   // made by our own script, components/Story/introPreload.js).
   "media-src 'self' blob:",
   `connect-src 'self' https://api.razorpay.com https://lumberjack.razorpay.com${dev ? " ws: wss:" : ""}`,
