@@ -1,46 +1,67 @@
 /**
- * THE INTRO FILM, v2 (2026-12-21). Replaces cinematicRuntime.js (a 2D-canvas port that drew a
- * small picture and stretched it, so phones saw it soft).
+ * THE INTRO FILM, v3 (2026-12-22). One continuous camera move, ~20 s, no cuts:
  *
- * Everything is drawn by Three.js (WebGL) at the screen's real sharpness, from sharp copies of the
- * festival's own photos and reels (public/intro/v2). The same five parts as before, ~22 s:
- *
- *   0.0 - 2.1   SPARK     stars rush past (the loader's constellation, carried on)
- *   2.1 - 7.9   BRIEFING  four photos turn like pages, with the four lines of the old intro
- *   7.9 - 14.2  ROSTER    a ring of photo and video tiles around the camera, spinning faster
- *  14.2 - 21.0  ASSEMBLE  3D "ASTRA 2027" letters fly together, with the stage video on their faces
- *  21.0 - 22.0  LANDING   the letters land EXACTLY on the hero's title (measured from the page), the
+ *   0.0 - 2.9   DOOM      the mask wakes out of the dark, the eyes ignite, the camera flies into one
+ *   2.9 - 6.9   PAGES     three comic pages: slanted panels of photos and reels slam in over huge type;
+ *                         one panel of the last page grows until it is the whole screen...
+ *   6.9 - 12.7  ROSTER    ...and is a tile of the gallery ring. The ring spins, slows, and the camera
+ *                         dives into one tile (the trophy)...
+ *  12.7 - 19.2  TITLE     ...which is playing inside the T of a chrome ASTRA 2027. The camera pulls back
+ *                         out of the letter; every letter has its own clip (letters.mp4, 5 x 2 cells).
+ *  19.2 - 20.2  LANDING   the letters land EXACTLY on the hero's title (measured from the page), the
  *                         film fades and the real hero is simply there. No second copy, no jump.
  *
- * Time is a single clock: every frame is a pure function of t, so Skip can jump, a hidden tab can
- * pause, and a slow phone drops frames, never time.
+ * Everything is drawn by Three.js (WebGL) at the screen's real sharpness. Time is a single clock:
+ * every frame is a pure function of t, so Skip can jump, a hidden tab can pause, and a slow phone
+ * drops frames, never time.
  * Contract (CinematicIntro.jsx): mountCinematicIntro(root, onDone, media) -> dispose().
  */
 import * as THREE from "three";
 import { TextGeometry } from "three/examples/jsm/geometries/TextGeometry.js";
+import { toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { Font } from "three/examples/jsm/loaders/FontLoader.js";
 import gsap from "gsap";
 import { ease } from "@/lib/motion";
 import { getLenis } from "@/lib/scrollStore";
 import fontData from "./astraFont.json";
 
-const V2 = "/intro/v2";
+const DIR = "/intro/v3";
+// This file is only ever imported in the browser (CinematicIntro.jsx), so the shape is known here.
+const TALL = typeof window !== "undefined" && innerWidth < innerHeight;
 export const MEDIA = {
-  photos: Array.from({ length: 10 }, (_, i) => `${V2}/photo-${i + 1}.webp`),
-  // Cut from the festival reels (reels/2.mp4 and reels/3.mp4); the last one plays on the letters.
-  videos: ["stage-dance", "runway", "red-dress", "astra-stage"].map((n) => `${V2}/${n}.mp4`),
+  photos: Array.from({ length: 10 }, (_, i) => `${DIR}/photo-${i + 1}.webp`),
+  videos: ["crowd", "jacket", "dress", "trophy", TALL ? "doom-tall" : "doom-wide", "letters"].map((n) => `${DIR}/${n}.mp4`),
 };
+const VID = { crowd: 0, jacket: 1, dress: 2, trophy: 3, doom: 4, letters: 5 };
+const VIDEO_ASPECT = [9 / 16, 9 / 16, 9 / 16, 9 / 16, TALL ? 9 / 16 : 16 / 9, 384 / 540];
 
 // The film's beats (seconds).
-const T = { pages: 2.1, page: 1.45, roster: 7.9, letters: 14.2, land: 21.0, end: 22.0 };
+const T = { pages: 2.9, page: 1.25, roster: 6.9, letters: 12.7, land: 19.2, end: 20.2 };
 // Skip (or a scroll) during the film jumps here: the letters are together, the camera settling.
 const JUMP_TO = T.land - 1.2;
-const WORDS = [
-  ["Don Bosco College", "Mampetta"],
-  ["The festival of", "Arts and Technology"],
-  ["On stage", "On screen"],
-  ["ASTRA", "February 05 · 2027"],
+// The panels' share of the screen height on the comic pages; the type has the rest.
+const ART = 0.66;
+// The comic pages. Panels: p = photo number, v = video; w = share of the row. "wide" is one row,
+// "tall" (phones) is rows. The panel with grow: true becomes the first tile of the ring.
+const PAGES = [
+  {
+    wide: [[{ p: 1, w: 1.5 }, { v: VID.jacket, w: 0.8 }, { p: 4, w: 1.35 }]],
+    tall: [[{ p: 4, w: 1 }], [{ p: 1, w: 1.15 }, { v: VID.jacket, w: 0.85 }]],
+    text: { wide: ["Don Bosco College"], tall: ["Don Bosco", "College"], sub: "Mampetta" },
+  },
+  {
+    wide: [[{ p: 2, w: 1.45 }, { v: VID.dress, w: 0.8 }, { p: 8, w: 1.1 }, { p: 10, w: 1.1 }]],
+    tall: [[{ v: VID.dress, w: 0.85 }, { p: 8, w: 1.15 }], [{ p: 2, w: 1 }]],
+    text: { wide: ["Arts and Technology"], tall: ["Arts and", "Technology"], lead: "The festival of" },
+  },
+  {
+    wide: [[{ p: 7, w: 1.25 }, { v: VID.crowd, w: 0.9, grow: true }, { p: 3, w: 1.45 }]],
+    tall: [[{ p: 3, w: 1 }], [{ v: VID.crowd, w: 1, grow: true }, { p: 7, w: 1 }]],
+    text: { wide: ["February 05 2027"], tall: ["February 05", "2027"], sub: "This is ASTRA" },
+  },
 ];
+// Which cell of letters.mp4 plays in which letter of ASTRA2027 (the T, -1, has the trophy to itself).
+const CELLS = [0, 1, -1, 2, 3, 6, 4, 5, 7];
 const DOOM = { green: "#2fd173", steel: "#aeb8bc", gold: "#d4a94a", ink: "#06100b" };
 
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -78,6 +99,23 @@ void main(){
   float face = gl_FrontFacing ? 1.0 : 0.35;
   gl_FragColor = vec4(c * (1.0 - uDim) * edge * face, uOpacity);
 }`;
+// A panel or a full-screen picture, in screen px, with slanted sides (the picture stays upright).
+const FLAT_VERT = /* glsl */ `
+uniform vec4 uBox; uniform float uSkew; varying vec2 vUv;
+void main(){
+  float y = position.y * uBox.w;
+  float x = position.x * uBox.z + uSkew * y;
+  vUv = vec2(x / (uBox.z + abs(uSkew) * uBox.w), position.y);
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(x + uBox.x, y + uBox.y, 0.0, 1.0);
+}`;
+const FLAT_FRAG = /* glsl */ `
+uniform sampler2D map; uniform vec2 uCover, uFocus; uniform float uZoom, uDim, uGrade; varying vec2 vUv;
+void main(){
+  vec3 c = texture2D(map, vUv * uCover / uZoom + uFocus).rgb;
+  float l = dot(c, vec3(0.299, 0.587, 0.114));
+  c = mix(c, c * mix(vec3(0.82, 1.06, 0.9), vec3(1.0), l), uGrade);
+  gl_FragColor = vec4(c * (1.0 - uDim), 1.0);
+}`;
 const STAR_VERT = /* glsl */ `
 attribute float aSize; attribute vec3 aColor; uniform float uScale; varying vec3 vColor; varying float vFade;
 void main(){
@@ -94,46 +132,57 @@ void main(){
   float a = smoothstep(0.5, 0.0, d);
   gl_FragColor = vec4(vColor * a * a * uOpacity * vFade, 1.0);
 }`;
-// The letters' faces: the stage video, mapped across the whole title, turning into the hero title's
-// own gradient (fresh.css .fxw-title: linear-gradient(176deg, ...)) as they land.
-const FACE_VERT = /* glsl */ `
-uniform vec2 uOrigin; uniform float uS; varying vec2 vL;
-void main(){
-  vL = position.xy * uS + uOrigin;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-}`;
-const FACE_FRAG = /* glsl */ `
-uniform sampler2D uVideo; uniform vec2 uCover; uniform vec4 uRect; uniform float uLit, uFlare;
-varying vec2 vL;
+// The hero title's own gradient (fresh.css .fxw-title: linear-gradient(176deg, ...)), which the
+// letters turn into as they land. uRect: the h1's box in world px; w: a point on the title plane.
+const GRAD = /* glsl */ `
+uniform vec4 uRect; uniform float uLit;
 vec3 hex(float r, float g, float b){ return vec3(r, g, b) / 255.0; }
-vec3 grad(float g){
+vec3 titleGrad(vec2 w){
+  vec2 p = vec2(w.x - uRect.x, uRect.y - w.y);
+  vec2 dir = vec2(0.069756, 0.997564); // 176deg
+  float len = abs(uRect.z * dir.x) + abs(uRect.w * dir.y);
+  float g = dot(p - uRect.zw * 0.5, dir) / len + 0.5;
   vec3 c = hex(250.,250.,250.);
   c = mix(c, hex(246.,251.,247.), smoothstep(0.16, 0.44, g));
   c = mix(c, hex(233.,246.,237.), smoothstep(0.44, 0.65, g));
   c = mix(c, hex(201.,231.,211.), smoothstep(0.65, 0.88, g));
-  c = mix(c, hex(185.,217.,196.), smoothstep(0.88, 1.0, g));
-  return c;
-}
-void main(){
-  // uRect: the h1's box in world px (left, top, width, height); screen y runs down.
-  vec2 p = vec2(vL.x - uRect.x, uRect.y - vL.y);
-  vec2 uv = vec2(p.x / uRect.z, 1.0 - p.y / uRect.w);
-  uv = (uv - 0.5) * uCover + 0.5;
-  vec3 vid = texture2D(uVideo, uv).rgb;
-  float l = dot(vid, vec3(0.299, 0.587, 0.114));
-  // Doom grade: steel-green, with a little of the stage's own colour left in.
-  vid = mix(vec3(l) * vec3(0.74, 1.0, 0.84), vid, 0.38) * 1.3 + vec3(0.015, 0.045, 0.025);
-  vec2 dir = vec2(0.069756, 0.997564); // 176deg
-  float len = abs(uRect.z * dir.x) + abs(uRect.w * dir.y);
-  float g = dot(p - uRect.zw * 0.5, dir) / len + 0.5;
-  vec3 col = mix(vid, grad(g), uLit) + uFlare * vec3(0.4, 1.0, 0.6) * 0.35;
-  gl_FragColor = vec4(col, 1.0);
+  return mix(c, hex(185.,217.,196.), smoothstep(0.88, 1.0, g));
 }`;
-const GLOW_FRAG = /* glsl */ `
-uniform float uOpacity; uniform vec3 uColor; varying vec2 vUv;
+// The letters' faces: each letter is a window with its own clip. uWin 0: the clip is fixed to the
+// screen, exactly as the ring's last tile showed it; 1: it fits the letter.
+const FACE_VERT = /* glsl */ `
+uniform vec4 uBounds; varying vec2 vBox; varying vec2 vWorld;
 void main(){
-  float d = length(vUv - 0.5) * 2.0;
-  gl_FragColor = vec4(uColor * pow(1.0 - clamp(d, 0.0, 1.0), 2.2) * uOpacity, 1.0);
+  vBox = (position.xy - uBounds.xy) / uBounds.zw;
+  vec4 w = modelMatrix * vec4(position, 1.0);
+  vWorld = w.xy;
+  gl_Position = projectionMatrix * viewMatrix * w;
+}`;
+const FACE_FRAG = /* glsl */ `
+uniform sampler2D uVideo; uniform vec2 uCover, uScreen, uRes; uniform vec4 uCell; uniform float uWin, uZoom;
+varying vec2 vBox; varying vec2 vWorld;
+${GRAD}
+void main(){
+  vec2 fixedUv = (gl_FragCoord.xy / uRes - 0.5) * uScreen + 0.5;
+  vec2 ownUv = (vBox - 0.5) * uCover / uZoom + 0.5;
+  vec2 uv = clamp(mix(fixedUv, ownUv, uWin), 0.004, 0.996);
+  vec3 c = texture2D(uVideo, uCell.xy + uv * uCell.zw).rgb;
+  float l = dot(c, vec3(0.299, 0.587, 0.114));
+  c = mix(c, c * mix(vec3(0.82, 1.06, 0.9), vec3(1.0), l), 0.55);
+  c = mix(c, pow(c, vec3(0.88)) * 1.14, uWin); // brighter once it is a letter on black
+  gl_FragColor = vec4(mix(c, titleGrad(vWorld), uLit), 1.0);
+}`;
+// Slow light rays behind the title.
+const RAYS_FRAG = /* glsl */ `
+uniform float uOpacity, uTime; uniform vec3 uColor, uGold; varying vec2 vUv;
+void main(){
+  vec2 p = (vUv - 0.5) * 2.0;
+  float r = length(p), a = atan(p.y, p.x);
+  float ray = 0.5 + 0.5 * sin(a * 9.0 + uTime * 0.35) * sin(a * 14.0 - uTime * 0.22);
+  float fall = pow(1.0 - clamp(r, 0.0, 1.0), 2.4);
+  vec3 c = mix(uColor, uGold, 0.35 * smoothstep(0.75, 1.0, ray)) * fall * (0.5 + 0.5 * ray);
+  float n = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+  gl_FragColor = vec4(c * uOpacity + (n - 0.5) / 255.0, 1.0);
 }`;
 const UV_VERT = /* glsl */ `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
 
@@ -166,7 +215,8 @@ export function mountCinematicIntro(root, onDone, assets = MEDIA) {
   try {
     renderer = new THREE.WebGLRenderer({
       canvas,
-      antialias: (window.devicePixelRatio || 1) < 2,
+      antialias: true,
+      preserveDrawingBuffer: process.env.NODE_ENV === "development",
       alpha: false,
       powerPreference: "high-performance",
     });
@@ -182,26 +232,41 @@ export function mountCinematicIntro(root, onDone, assets = MEDIA) {
   renderer.setPixelRatio(pixelRatio);
   renderer.setClearColor(DOOM.ink, 1);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  let W = innerWidth;
+  let W = root.clientWidth || innerWidth;
   let H = innerHeight;
 
   // ---- DOM layers over the canvas: the briefing words, the flash, the HUD frame
   const words = document.createElement("div");
   words.className = "astra-film-words";
   words.setAttribute("aria-hidden", "true");
-  const wordEls = WORDS.map(([big, sub], i) => {
+  const tall = () => W < H;
+  const wordEls = PAGES.map(({ text }) => {
     const el = document.createElement("div");
     el.className = "astra-film-word";
-    // "The festival of" is a lead-in: small, above its subject. The others: subject, then detail.
-    const lead = i === 1;
-    el.innerHTML =
-      `<p class="astra-film-count"><b>0${i + 1}</b> / 04</p>` +
-      (lead
-        ? `<span class="astra-film-row is-sub is-lead">${big}</span><span class="astra-film-row">${sub}</span>`
-        : `<span class="astra-film-row">${big}</span><span class="astra-film-row is-sub">${sub}</span>`);
+    const build = () => {
+      const span = (cls, str) => `<span class="${cls}"><b>${str}</b></span>`;
+      el.innerHTML =
+        (text.lead ? span("astra-film-sub", text.lead) : "") +
+        text[tall() ? "tall" : "wide"].map((l) => span("astra-film-line", l)).join("") +
+        (text.sub ? span("astra-film-sub", text.sub) : "");
+      return [...el.querySelectorAll("b")];
+    };
     words.append(el);
-    return { el, rows: [...el.querySelectorAll(".astra-film-row,.astra-film-count")] };
+    return { el, build, rows: [] };
   });
+  // Each line is set as large as its width (or its share of the band under the panels) allows.
+  function layoutWords() {
+    const lines = tall() ? 2 : 1;
+    const maxH = (H * (1 - ART) * (tall() ? 0.68 : 0.7)) / lines;
+    for (const w of wordEls) {
+      w.rows = w.build();
+      const max = w.el.clientWidth;
+      const big = w.rows.filter((b) => b.parentElement.classList.contains("astra-film-line"));
+      big.forEach((b) => (b.style.fontSize = "100px"));
+      const size = Math.min(maxH / 0.86, ...big.map((b) => (100 * max) / Math.max(1, b.offsetWidth)));
+      big.forEach((b) => (b.style.fontSize = `${size.toFixed(1)}px`));
+    }
+  }
   const flash = document.createElement("div");
   flash.className = "astra-film-flash";
   const hud = document.createElement("div");
@@ -253,21 +318,23 @@ export function mountCinematicIntro(root, onDone, assets = MEDIA) {
     root.append(v);
     return v;
   });
-  const videoTex = films.map((v) => {
+  const videoTex = films.map((v, i) => {
     const tex = new THREE.VideoTexture(v);
     tex.colorSpace = THREE.NoColorSpace;
     tex.generateMipmaps = false;
     tex.minFilter = THREE.LinearFilter;
-    tex.userData.aspect = 720 / 1280;
+    tex.userData.aspect = VIDEO_ASPECT[i];
     textures.push(tex);
     return tex;
   });
   // Which clips play when (only what is on screen decodes, which phones need).
   const filmWindows = [
-    [T.roster - 0.4, T.letters + 0.3],
-    [T.roster - 0.4, T.letters + 0.3],
-    [T.roster - 0.4, T.letters + 0.3],
-    [T.letters - 0.4, T.end],
+    [T.pages + 2 * T.page - 0.5, T.letters],
+    [T.pages - 0.6, T.letters],
+    [T.pages + T.page - 0.5, T.letters],
+    [T.roster + 0.6, T.end],
+    [0, T.pages + 0.1],
+    [T.letters - 0.6, T.end],
   ];
 
   // "cover" crop, like CSS object-fit: cover.
@@ -335,48 +402,74 @@ export function mountCinematicIntro(root, onDone, assets = MEDIA) {
     g.setAttribute("aSize", new THREE.BufferAttribute(siz, 1));
     return g;
   }
-  // ======== SCENE 1: SPARK
-  const spark = { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(70, W / H, 0.05, 200) };
-  const sparkMat = starMaterial(H * 0.5);
-  const sparkStars = new THREE.Points(
-    starField(
-      phone ? 900 : 1800,
-      (a, i) => {
-        const r = 0.6 + Math.pow(rand(), 0.6) * 7;
-        const th = rand() * Math.PI * 2;
-        a[i] = Math.cos(th) * r;
-        a[i + 1] = Math.sin(th) * r;
-        a[i + 2] = -rand() * 90;
-      },
-      0.09,
-    ),
-    sparkMat,
-  );
-  spark.scene.add(sparkStars);
-
-  // ======== SCENE 2: BRIEFING (pages)
-  const pages = { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(40, W / H, 0.05, 100), list: [] };
-  const PAGE_Z = -5;
-  const pageGeo = keep(new THREE.PlaneGeometry(1, 1, 1, 1));
-  pageGeo.translate(0.5, 0, 0); // hinge on the left edge
-  const pageSize = () => {
-    const h = 2 * -PAGE_Z * Math.tan(THREE.MathUtils.degToRad(20)) * 1.13;
-    return { w: h * (W / H), h };
+  // ======== SCENES 1 + 2: DOOM and the comic PAGES, flat, in screen px
+  const flat = { scene: new THREE.Scene(), camera: new THREE.OrthographicCamera(-1, 1, 1, -1, -10, 10) };
+  const flatGeo = keep(new THREE.PlaneGeometry(1, 1));
+  const flatMesh = (tex) => {
+    const mat = keep(
+      new THREE.ShaderMaterial({
+        vertexShader: FLAT_VERT,
+        fragmentShader: FLAT_FRAG,
+        depthTest: false,
+        depthWrite: false,
+        uniforms: {
+          map: { value: tex },
+          uBox: { value: new THREE.Vector4(0, 0, 1, 1) },
+          uSkew: { value: 0 },
+          uCover: { value: new THREE.Vector2(1, 1) },
+          uFocus: { value: new THREE.Vector2(0.5, 0.5) },
+          uZoom: { value: 1 },
+          uDim: { value: 0 },
+          uGrade: { value: 0.55 },
+        },
+      }),
+    );
+    const mesh = new THREE.Mesh(flatGeo, mat);
+    mesh.frustumCulled = false;
+    flat.scene.add(mesh);
+    return { mesh, tex, u: mat.uniforms };
   };
-  for (let i = 0; i < 4; i++) {
-    const mat = mediaMaterial(photoTex[i], () => W / H);
-    covered.push(mat);
-    const mesh = new THREE.Mesh(pageGeo, mat);
-    mesh.renderOrder = 4 - i;
-    pages.scene.add(mesh);
-    pages.list.push(mesh);
-  }
+  const setBox = (m, x, y, w, h, skew) => {
+    m.u.uBox.value.set(x, y, w, h);
+    m.u.uSkew.value = skew;
+    m.u.uCover.value.copy(cover((w + Math.abs(skew) * h) / h, m.tex.userData.aspect));
+  };
+  const doom = flatMesh(videoTex[VID.doom]);
+  doom.u.uGrade.value = 0;
+  // Where the eye is in the clip (measured on its frames).
+  const EYE = TALL ? new THREE.Vector2(0.364, 0.607) : new THREE.Vector2(0.433, 0.711);
+  let panels = [];
+  const panelPool = new Map(); // one mesh per picture and page, reused when the phone is turned
   function layoutPages() {
-    const { w, h } = pageSize();
-    pages.list.forEach((m, i) => {
-      m.scale.set(w, h, 1);
-      m.position.set(-w / 2, 0, PAGE_Z - i * 0.04);
+    const isTall = tall();
+    const skew = isTall ? 0.07 : 0.17;
+    const gap = Math.max(6, Math.min(W, H) * 0.012);
+    const artH = H * ART;
+    panels.forEach((q) => (q.mesh.visible = false));
+    panels = [];
+    PAGES.forEach((page, i) => {
+      const rows = page[isTall ? "tall" : "wide"];
+      const rowH = (artH - gap * (rows.length - 1)) / rows.length;
+      rows.forEach((row, r) => {
+        const cy = H / 2 - rowH / 2 - r * (rowH + gap);
+        const total = row.reduce((a, c) => a + c.w, 0);
+        const over = (skew * rowH) / 2 + 2; // the outer panels run past the screen's edge
+        const inner = W - gap * (row.length - 1);
+        let x = -W / 2;
+        row.forEach((c, k) => {
+          const key = `${i}:${c.p ?? "v" + c.v}`;
+          if (!panelPool.has(key)) panelPool.set(key, flatMesh(c.p ? photoTex[c.p - 1] : videoTex[c.v]));
+          const m = panelPool.get(key);
+          let left = x;
+          let right = x + (inner * c.w) / total;
+          x = right + gap;
+          if (k === 0) left -= over;
+          if (k === row.length - 1) right += over;
+          panels.push({ ...m, page: i, k, r, isTall, grow: !!c.grow, skew, cx: (left + right) / 2, cy, w: right - left, h: rowH });
+        });
+      });
     });
+    panels.forEach((q) => (q.mesh.renderOrder = q.grow ? 5 : 1));
   }
 
   // ======== SCENE 3: ROSTER (the ring)
@@ -384,10 +477,25 @@ export function mountCinematicIntro(root, onDone, assets = MEDIA) {
   const R = 3.2;
   const COLS = 24;
   const TILE = { w: 0.75, h: 1 };
+  const TILE_ZOOM = 1.04;
+  const LAST = 11; // the column where the ring stops, facing the camera: the trophy
+  // The camera's distance from a tile when the tile fills the screen...
+  const tileDistance = () => {
+    const tanV = Math.tan(THREE.MathUtils.degToRad(ring.camera.fov / 2));
+    return Math.min(0.5 / tanV, TILE.w / 2 / (tanV * (W / H))) * 0.97;
+  };
+  // ...and how much of a 9:16 clip the screen shows then. The page before the ring and the letter
+  // after it use the same framing, so both hand-overs are invisible.
+  const screenWindow = () => {
+    const h = 2 * tileDistance() * Math.tan(THREE.MathUtils.degToRad(ring.camera.fov / 2));
+    const c = cover(TILE.w / TILE.h, 9 / 16);
+    return new THREE.Vector2(((h * W) / H / TILE.w) * (c.x / TILE_ZOOM), (h / TILE.h) * (c.y / TILE_ZOOM));
+  };
   const tileGeo = keep(new THREE.PlaneGeometry(TILE.w, TILE.h));
   const tileMats = [
     ...videoTex.slice(0, 3).map((t) => mediaMaterial(t, TILE.w / TILE.h)),
     ...photoTex.slice(4).map((t) => mediaMaterial(t, TILE.w / TILE.h)),
+    mediaMaterial(videoTex[VID.trophy], TILE.w / TILE.h),
   ];
   tileMats.forEach((m) => {
     m.uniforms.uEdge.value = 0.85;
@@ -399,7 +507,8 @@ export function mountCinematicIntro(root, onDone, assets = MEDIA) {
     const row = new THREE.Group();
     for (let c = 0; c < COLS; c++) {
       let k;
-      if (r === 1 && c === 0) k = 0; // the first thing seen, full screen: a performance
+      if (r === 1 && c === 0) k = 0; // the first thing seen, full screen: the cheering crowd
+      else if (r === 1 && c === LAST) k = 9; // the last: the camera dives into it
       else if ((c + r * 2) % 3 === 0) k = (c + r) % 3; // a video every third tile
       else k = 3 + ((c * 5 + r * 3) % 6);
       const th = (c / COLS) * Math.PI * 2;
@@ -416,35 +525,83 @@ export function mountCinematicIntro(root, onDone, assets = MEDIA) {
   const LAND_FOV = 30;
   const font = new Font(fontData);
   const GLYPH = 100; // geometry is built at 100 px, then scaled to the title's font size
-  const DEPTH = 15;
+  const DEPTH = 24;
+  const BEVEL = { z: 2.6, size: 1.9 };
   const glyphGeo = {};
   const geoFor = (ch) =>
     (glyphGeo[ch] ||= keep(
-      new TextGeometry(ch, { font, size: GLYPH, depth: DEPTH, curveSegments: phone ? 7 : 12, bevelEnabled: false }),
+      toCreasedNormals(
+        // The bevel grows inwards (bevelOffset), so the letter keeps the exact outline of the title.
+        new TextGeometry(ch, {
+          font,
+          size: GLYPH,
+          depth: DEPTH,
+          curveSegments: phone ? 8 : 14,
+          bevelEnabled: true,
+          bevelThickness: BEVEL.z,
+          bevelSize: BEVEL.size,
+          bevelOffset: -BEVEL.size,
+          bevelSegments: phone ? 2 : 3,
+        }),
+        0.6,
+      ),
     ));
-  const sideMat = keep(
-    new THREE.MeshStandardMaterial({ color: "#16402b", metalness: 0.45, roughness: 0.34 }),
-  );
-  const videoForLetters = videoTex[3];
-  const faceUniforms = {
-    uVideo: { value: videoForLetters },
-    uCover: { value: new THREE.Vector2(1, 1) },
+  const shared = {
     uRect: { value: new THREE.Vector4(0, 0, 1, 1) },
     uLit: { value: 0 },
-    uFlare: { value: 0 },
+    uWin: { value: 0 },
+    uZoom: { value: 1 },
+    uScreen: { value: new THREE.Vector2(1, 1) },
+    uRes: { value: new THREE.Vector2(1, 1) },
   };
-  const key = new THREE.PointLight(DOOM.green, 2.6, 0, 0);
-  const rim = new THREE.PointLight(DOOM.gold, 1.6, 0, 0);
-  const fill = new THREE.DirectionalLight(DOOM.steel, 0.7);
-  letters.scene.add(key, rim, fill, new THREE.AmbientLight("#ffffff", 0.18));
+  // Chrome sides and bevels: they mirror a small studio (dark, with a few light strips), which turns
+  // slowly, so highlights run along the edges. On landing they become the title's gradient too.
+  const sideMat = keep(new THREE.MeshStandardMaterial({ color: "#dfe9e4", metalness: 1, roughness: 0.2 }));
+  sideMat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, { uRect: shared.uRect, uLit: shared.uLit });
+    sh.vertexShader = sh.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec2 vTitle;")
+      .replace("#include <project_vertex>", "#include <project_vertex>\nvTitle = (modelMatrix * vec4(transformed, 1.0)).xy;");
+    sh.fragmentShader = sh.fragmentShader
+      .replace("#include <common>", `#include <common>\nvarying vec2 vTitle;\n${GRAD}`)
+      .replace("#include <dithering_fragment>", "#include <dithering_fragment>\ngl_FragColor.rgb = mix(gl_FragColor.rgb, titleGrad(vTitle), uLit);");
+  };
+  {
+    const studio = new THREE.Scene();
+    studio.background = new THREE.Color("#020604");
+    const box = new THREE.BoxGeometry(1, 1, 1);
+    const strip = (color, power, pos, size) => {
+      const m = new THREE.Mesh(box, new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(power) }));
+      m.position.set(...pos);
+      m.scale.set(...size);
+      studio.add(m);
+    };
+    strip("#ffffff", 9, [0, 6, 2], [9, 0.3, 2.2]);
+    strip("#ffffff", 7, [-4, 1, 6], [0.7, 6, 0.3]);
+    strip(DOOM.green, 10, [-7, 0, 0], [0.3, 7, 3]);
+    strip(DOOM.green, 6, [3, -6, 2], [7, 0.3, 2]);
+    strip(DOOM.gold, 9, [7, 1, 1], [0.3, 5, 1.6]);
+    strip("#cfe9dc", 5, [4, 3, -6], [2, 5, 0.3]);
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const env = keep(pmrem.fromScene(studio, 0.03));
+    letters.scene.environment = env.texture;
+    pmrem.dispose();
+    studio.traverse((o) => o.material?.dispose());
+    box.dispose();
+  }
   const glowMat = keep(
     new THREE.ShaderMaterial({
       vertexShader: UV_VERT,
-      fragmentShader: GLOW_FRAG,
+      fragmentShader: RAYS_FRAG,
       transparent: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
-      uniforms: { uOpacity: { value: 0 }, uColor: { value: new THREE.Color(DOOM.green) } },
+      uniforms: {
+        uOpacity: { value: 0 },
+        uTime: { value: 0 },
+        uColor: { value: new THREE.Color(DOOM.green).convertLinearToSRGB() },
+        uGold: { value: new THREE.Color(DOOM.gold).convertLinearToSRGB() },
+      },
     }),
   );
   const glow = new THREE.Mesh(keep(new THREE.PlaneGeometry(1, 1)), glowMat);
@@ -489,37 +646,45 @@ export function mountCinematicIntro(root, onDone, assets = MEDIA) {
     if (letters.list.length !== m.glyphs.length) {
       letters.list.forEach((l) => letters.scene.remove(l.mesh));
       letters.list = m.glyphs.map((g, i) => {
+        const geo = geoFor(g.ch);
+        geo.computeBoundingBox();
+        const b = geo.boundingBox;
+        const cell = CELLS[i] ?? i % 10;
+        const solo = cell < 0;
         const face = keep(
           new THREE.ShaderMaterial({
             vertexShader: FACE_VERT,
             fragmentShader: FACE_FRAG,
-            uniforms: { ...faceUniforms, uOrigin: { value: new THREE.Vector2() }, uS: { value: 1 } },
+            uniforms: {
+              ...shared,
+              uVideo: { value: videoTex[solo ? VID.trophy : VID.letters] },
+              // Cells are counted from the top left; textures from the bottom left.
+              uCell: { value: solo ? new THREE.Vector4(0, 0, 1, 1) : new THREE.Vector4((cell % 5) / 5, cell < 5 ? 0.5 : 0, 0.2, 0.5) },
+              uBounds: { value: new THREE.Vector4(b.min.x, b.min.y, b.max.x - b.min.x, b.max.y - b.min.y) },
+              uCover: { value: cover((b.max.x - b.min.x) / (b.max.y - b.min.y), solo ? 9 / 16 : 384 / 540) },
+            },
           }),
         );
-        const mesh = new THREE.Mesh(geoFor(g.ch), [face, sideMat]);
+        const mesh = new THREE.Mesh(geo, [face, sideMat]);
         letters.scene.add(mesh);
-        return {
-          mesh,
-          face,
-          seed: { z: -(2.4 + rand() * 2.6), y: (rand() - 0.5) * 1.6, x: (rand() - 0.5) * 1.2, ry: (rand() - 0.5) * 1.8, rx: (rand() - 0.5) * 1.1, d: i * 0.11 },
-        };
+        const side = i < 2 ? -1 : i > 2 ? 1 : 0;
+        const far = Math.min(Math.abs(i - 2), 4);
+        return { mesh, seed: { x: side * (0.8 + far * 0.35), y: (rand() - 0.5) * 0.7, z: -(1 + far * 0.7), ry: side * 2.2, still: i === 2, d: far * 0.1 } };
       });
     }
     letters.list.forEach((l, i) => {
       const g = m.glyphs[i];
-      l.home = new THREE.Vector3(wx(g.x), wy(g.base), -DEPTH * s);
+      l.home = new THREE.Vector3(wx(g.x), wy(g.base), -(DEPTH + BEVEL.z) * s);
       l.mesh.scale.setScalar(s);
-      l.face.uniforms.uOrigin.value.set(wx(g.x), wy(g.base));
-      l.face.uniforms.uS.value = s;
     });
     const r = m.rect;
-    faceUniforms.uRect.value.set(wx(r.left), wy(r.top), r.width, r.height);
-    faceUniforms.uCover.value.copy(cover(r.width / r.height, videoForLetters.userData.aspect));
+    shared.uRect.value.set(wx(r.left), wy(r.top), r.width, r.height);
+    shared.uScreen.value.copy(screenWindow());
     const C = new THREE.Vector3(wx(r.left + r.width / 2), wy(r.top + r.height / 2), 0);
     layout.C = C;
     const u = m.fs;
-    glow.position.set(C.x, C.y, -4 * u);
-    glow.scale.set(14 * u, 14 * u, 1);
+    glow.position.set(C.x, C.y, -5 * u);
+    glow.scale.set(Math.max(16 * u, W * 2.2), Math.max(13 * u, H * 1.9), 1);
     if (!sky) {
       sky = new THREE.Points(
         starField(
@@ -541,39 +706,37 @@ export function mountCinematicIntro(root, onDone, assets = MEDIA) {
     sky.position.copy(C);
     sky.scale.setScalar(u);
     skyMat.uniforms.uScale.value = H * 0.5;
-    // The camera's path, relative to the title centre in font-size units (u); the last key is the
-    // landing frame: straight on, at the distance where 1 unit is 1 CSS px.
-    const D = H / 2 / Math.tan(THREE.MathUtils.degToRad(LAND_FOV / 2));
-    const rel = (x, y, z) => new THREE.Vector3(C.x + x * u, C.y + y * u, z * u);
-    const portrait = W < H;
-    const k = portrait ? 1 : 1.35;
-    layout.path = new THREE.CatmullRomCurve3([
-      rel(-1.8 * k, -0.7, 0.85),
-      rel(-0.3 * k, -0.95, 1.6),
-      rel(1.7 * k, 0.35, 2.7),
-      rel(0.7 * k, 0.8, Math.min(5.2, (D / u) * 0.78)),
-      new THREE.Vector3(0, 0, D),
-    ]);
-    layout.look = new THREE.CatmullRomCurve3([
-      rel(-0.7 * k, 0.05, -0.2),
-      rel(0.1 * k, 0.05, 0),
-      rel(0, 0, 0),
-      rel(0, 0, 0),
-      new THREE.Vector3(0, 0, 0),
-    ]);
+    // The camera starts inside the T (its bar on a wide screen, its stem on a tall one), so close that
+    // the screen sees only the clip, and ends straight on where 1 unit is 1 CSS px.
+    const tan = Math.tan(THREE.MathUtils.degToRad(LAND_FOV / 2));
+    const g = m.glyphs[2];
+    // astraFont.json has 2000 units per em. T: the bar is 11.7-784.5 x 1357.7-1600, the stem 260.7-535.5.
+    const em = (v) => (v / 2000) * u;
+    const inset = (4 * BEVEL.size * u) / 100;
+    const wide = W >= H;
+    const roomW = (wide ? em(772.8) : em(274.8)) - inset;
+    const roomH = (wide ? em(242.3) : em(1600)) - inset;
+    layout.J = new THREE.Vector3(wx(g.x) + em(398), wy(g.base) + em(wide ? 1478.8 : 800), 0);
+    layout.D = H / 2 / tan;
+    layout.d0 = (Math.min(roomH, roomW / (W / H)) * 0.92) / 2 / tan;
+    // The show distance: the title nearly fills the screen.
+    layout.D1 = layout.D * Math.max(r.width / (W * 0.9), r.height / (H * 0.72));
     return true;
   }
 
   // ---- sizes
   function resize() {
-    W = innerWidth;
+    W = root.clientWidth || innerWidth;
     H = innerHeight;
     renderer.setSize(W, H, false);
-    for (const c of [spark.camera, pages.camera, ring.camera, letters.camera]) {
+    for (const c of [ring.camera, letters.camera]) {
       c.aspect = W / H;
       c.updateProjectionMatrix();
     }
-    sparkMat.uniforms.uScale.value = H * 0.5;
+    Object.assign(flat.camera, { left: -W / 2, right: W / 2, top: H / 2, bottom: -H / 2 });
+    flat.camera.updateProjectionMatrix();
+    words.style.setProperty("--art", `${ART * 100}%`);
+    layoutWords();
     ring.camera.fov = W < H ? 62 : 46;
     ring.camera.updateProjectionMatrix();
     layoutPages();
@@ -586,31 +749,24 @@ export function mountCinematicIntro(root, onDone, assets = MEDIA) {
   function wordsAt(t) {
     wordEls.forEach(({ el, rows }, i) => {
       const s = T.pages + i * T.page;
-      const outA = i === 3 ? T.roster - 0.35 : s + T.page - 0.42;
-      const outB = i === 3 ? T.roster - 0.05 : s + T.page - 0.05;
-      const out = easeIn(ramp(t, outA, outB));
-      const visible = t > s && t < outB;
+      const e = i === PAGES.length - 1 ? T.roster - 0.35 : s + T.page + 0.06;
+      const visible = t >= s && t < e;
       el.style.visibility = visible ? "visible" : "hidden";
       if (!visible) return;
+      const out = easeIn(ramp(t, e - 0.28, e));
       rows.forEach((row, r) => {
-        const a = easeExpo(ramp(t, s + 0.1 + r * 0.07, s + 0.75 + r * 0.07));
-        row.style.clipPath = `inset(-0.2em ${((1 - a) * 100).toFixed(2)}% -0.2em 0)`;
-        row.style.transform = `translate3d(${((1 - a) * -1.2 - out * 4).toFixed(3)}rem,0,0)`;
-        row.style.opacity = (1 - out).toFixed(3);
+        const a = easeExpo(ramp(t, s + 0.08 + r * 0.07, s + 0.7 + r * 0.07));
+        row.style.transform = `translate3d(0,${((1 - a) * 108 - out * 108).toFixed(2)}%,0)`;
       });
     });
     words.style.opacity = t > T.pages - 0.1 && t < T.roster ? "1" : "0";
   }
   function flashAt(t) {
-    const f = Math.max(
-      ramp(t, T.pages - 0.28, T.pages) * (1 - ramp(t, T.pages, T.pages + 0.45)),
-      0.75 * ramp(t, T.roster - 0.18, T.roster) * (1 - ramp(t, T.roster, T.roster + 0.4)),
-      ramp(t, T.letters - 0.45, T.letters) * (1 - ramp(t, T.letters, T.letters + 0.75)),
-    );
-    flash.style.opacity = f.toFixed(3);
+    // One flash in the whole film: the light of the eye.
+    flash.style.opacity = (ramp(t, T.pages - 0.3, T.pages - 0.03) * (1 - ramp(t, T.pages, T.pages + 0.4))).toFixed(3);
   }
   function hudAt(t) {
-    hud.style.opacity = (ramp(t, T.pages + 0.1, T.pages + 0.9) * (1 - ramp(t, T.letters - 0.6, T.letters))).toFixed(3);
+    hud.style.opacity = (ramp(t, T.roster + 0.6, T.roster + 1.4) * (1 - ramp(t, T.letters - 1.2, T.letters - 0.5))).toFixed(3);
   }
   function filmsAt(t) {
     films.forEach((v, i) => {
@@ -621,97 +777,113 @@ export function mountCinematicIntro(root, onDone, assets = MEDIA) {
     });
   }
 
-  function drawSpark(t) {
-    const p = ramp(t, 0, T.pages);
-    const cam = spark.camera;
-    cam.position.set(0, 0, -mix(0, 62, easeIn(p) * 0.85 + p * 0.15));
-    cam.rotation.z = p * 0.6;
-    sparkMat.uniforms.uOpacity.value = ramp(t, 0, 0.35);
-    return spark;
+  function drawDoom(t) {
+    panels.forEach((q) => (q.mesh.visible = false));
+    doom.mesh.visible = true;
+    setBox(doom, 0, 0, W, H, 0);
+    // A slow push in, then (the eyes are lit from ~1.5 s) straight into the eye.
+    const dive = Math.pow(ramp(t, 1.75, T.pages), 2.6);
+    doom.u.uZoom.value = (1.02 + 0.1 * ramp(t, 0, T.pages)) * Math.pow(26, dive);
+    doom.u.uFocus.value.set(0.5, 0.5).lerp(EYE, 1 - Math.pow(1 - ramp(t, 1.6, 2.5), 2));
+    const c = doom.u.uCover.value;
+    const z = doom.u.uZoom.value;
+    // Never look past the picture's edge while the focus travels.
+    for (const k of ["x", "y"]) {
+      const half = c[k] / z / 2;
+      doom.u.uFocus.value[k] = Math.min(1 - half, Math.max(half, doom.u.uFocus.value[k]));
+    }
+    doom.u.uDim.value = 1 - ramp(t, 0, 0.7);
+    return flat;
   }
   function drawPages(t) {
-    const cam = pages.camera;
-    const p = ramp(t, T.pages, T.roster);
-    cam.position.set(Math.sin(p * 5) * 0.05, Math.cos(p * 4) * 0.03, -0.42 * p);
-    cam.rotation.set(0, 0, 0);
-    pages.list.forEach((m, i) => {
-      const s = T.pages + i * T.page;
-      const u = m.material.uniforms;
-      // Ken Burns inside the photo.
-      u.uZoom.value = 1 + 0.07 * ramp(t, s - T.page, s + T.page);
-      if (i < 3) {
-        const turn = easeInOut(ramp(t, s + T.page - 0.55, s + T.page + 0.05));
-        m.rotation.y = turn * 1.95;
-        u.uDim.value = turn * 0.65;
-        m.visible = turn < 1;
+    doom.mesh.visible = false;
+    const seen = screenWindow();
+    panels.forEach((q) => {
+      const s = T.pages + q.page * T.page;
+      const e = q.page === PAGES.length - 1 ? T.roster - 0.05 : s + T.page + 0.08;
+      q.mesh.visible = t >= s && t < e + (q.grow ? 1 : 0);
+      if (!q.mesh.visible) return;
+      const d = q.isTall ? q.r * 0.09 + q.k * 0.06 : q.k * 0.075;
+      const a = 1 - easeExpo(ramp(t, s + d, s + d + 0.62));
+      const out = q.grow ? 0 : easeIn(ramp(t, e - 0.34, e));
+      // Wide: panels slam in from above and below in turn. Tall: from the left and right.
+      const dir = (q.isTall ? q.r + q.k : q.k) % 2 ? -1 : 1;
+      const slide = (a - out) * dir;
+      let x = q.cx + (q.isTall ? slide * W * 1.25 : slide * q.skew * H);
+      let y = q.cy + (q.isTall ? 0 : slide * H * 1.05);
+      let { w, h, skew } = q;
+      let zoom = 1.06 + 0.3 * a + 0.07 * ramp(t, s, s + 1.6);
+      if (q.grow) {
+        const g = easeInOut(ramp(t, T.roster - 0.75, T.roster - 0.03));
+        x = mix(x, 0, g);
+        y = mix(y, 0, g);
+        w = mix(w, W, g);
+        h = mix(h, H, g);
+        skew = mix(skew, 0, g);
+        zoom = mix(zoom, cover(W / H, q.tex.userData.aspect).x / seen.x, g);
       }
-      // The first page arrives out of the spark.
-      if (i === 0) {
-        const a = easeOut(ramp(t, T.pages - 0.1, T.pages + 0.7));
-        m.position.z = PAGE_Z + (1 - a) * 1.6;
-      }
-      // A page about to be revealed sits a little darker and catches up.
-      if (i > 0) {
-        const prev = T.pages + (i - 1) * T.page;
-        u.uDim.value = Math.max(i < 3 ? u.uDim.value : 0, 0.45 * (1 - ramp(t, prev + T.page - 0.5, prev + T.page + 0.15)));
-      }
+      setBox(q, x, y, w, h, skew);
+      q.u.uZoom.value = zoom;
     });
-    return pages;
+    return flat;
   }
   function drawRing(t) {
     const cam = ring.camera;
-    const tanV = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
-    const d0 = Math.min(0.5 / tanV, (TILE.w / 2) / (tanV * (W / H))) * 0.97;
-    const pull = easeOut(ramp(t, T.roster, T.roster + 2.2));
-    const spin = 0.18 * ramp(t, T.roster, T.roster + 2.2) + 2.6 * Math.pow(ramp(t, T.roster + 1.6, T.letters), 2.1);
+    const d0 = tileDistance();
+    const out = easeInOut(ramp(t, T.roster, T.roster + 1.9)) * (1 - easeInOut(ramp(t, T.letters - 1.05, T.letters)));
+    const p = ramp(t, T.roster + 0.4, T.letters - 0.55);
+    // Slow, fast, then braking onto the last tile (same speed where the two halves meet).
+    const K = 0.6;
+    const turn = p < K ? (p * p) / K : 1 - Math.pow(1 - p, 2) / (1 - K);
+    const spin = (LAST / COLS) * Math.PI * 2 * turn;
     cam.rotation.set(0, -spin, 0);
-    const dir = new THREE.Vector3(-Math.sin(-spin), 0, -Math.cos(-spin));
-    cam.position.copy(dir.multiplyScalar((R - d0) * (1 - pull)));
-    const warp = easeIn(ramp(t, T.letters - 0.9, T.letters));
-    cam.fov = (W < H ? 62 : 46) + warp * 40;
-    cam.updateProjectionMatrix();
+    cam.position.set(Math.sin(spin), 0, -Math.cos(spin)).multiplyScalar((R - d0) * (1 - out));
     ring.rows.forEach((row, r) => {
       row.rotation.y = (r - 1) * 0.42 * easeInOut(ramp(t, T.roster + 0.8, T.letters));
     });
     tileMats.forEach((m) => {
-      m.uniforms.uZoom.value = 1.04;
-      m.uniforms.uEdge.value = 0.85 * pull;
+      m.uniforms.uZoom.value = TILE_ZOOM;
+      m.uniforms.uEdge.value = 0.85 * out;
     });
     return ring;
   }
   function drawLetters(t) {
     if (!layout && !layoutLetters()) return null;
     const cam = letters.camera;
-    const p = ramp(t, T.letters, T.land);
-    const s = 1 - Math.pow(1 - p, 2.4); // fast after the flash, settling to a stop on the title
-    layout.path.getPoint(s, cam.position);
-    layout.look.getPoint(s, camTarget);
-    cam.fov = mix(52, LAND_FOV, easeInOut(p));
-    cam.updateProjectionMatrix();
-    const roll = 0.2 * (1 - s);
-    cam.up.set(Math.sin(roll), Math.cos(roll), 0);
+    const { C, J, D, d0, D1, fs: u } = layout;
+    const L = T.letters;
+    const pull = easeInOut(ramp(t, L, L + 2.5));
+    const settle = easeInOut(ramp(t, T.land - 2.1, T.land));
+    const shown = d0 * Math.pow(D1 / d0, pull);
+    const dist = mix(shown, D, settle);
+    const q = ramp(t, L + 1.5, T.land);
+    const bell = Math.pow(Math.sin(Math.PI * q), 2);
+    const yaw = 0.62 * bell * Math.cos(Math.PI * q);
+    const pitch = -0.16 * bell;
+    // From the T to the middle of the title as it opens, then to the page's own centre.
+    camTarget.copy(J).lerp(C, clamp01((shown - d0) / (D1 - d0))).multiplyScalar(1 - settle);
+    cam.position.set(
+      camTarget.x + Math.sin(yaw) * Math.cos(pitch) * dist,
+      camTarget.y + Math.sin(pitch) * dist,
+      Math.cos(yaw) * Math.cos(pitch) * dist,
+    );
+    cam.up.set(0, 1, 0);
     cam.lookAt(camTarget);
-    if (p >= 1) {
-      // The landing frame, exactly: straight on, nothing left over from the curve.
-      cam.position.set(0, 0, H / 2 / Math.tan(THREE.MathUtils.degToRad(LAND_FOV / 2)));
-      cam.up.set(0, 1, 0);
-      cam.lookAt(0, 0, 0);
-    }
-    const u = layout.fs;
-    letters.list.forEach((l) => {
-      const a = easeOut(ramp(t, T.letters + l.seed.d, T.letters + 2.4 + l.seed.d));
-      const b = 1 - a;
-      l.mesh.position.set(l.home.x + l.seed.x * u * b, l.home.y + l.seed.y * u * b, l.home.z + l.seed.z * u * b);
-      l.mesh.rotation.set(l.seed.rx * b, l.seed.ry * b, 0);
+    // On landing the letters press flat onto the page: the hero's title has no depth.
+    const flatten = 1 - 0.985 * easeInOut(ramp(t, T.land - 1.2, T.land - 0.15));
+    letters.list.forEach(({ mesh, home, seed }) => {
+      const b = seed.still ? 0 : 1 - easeOut(ramp(t, L + 0.75 + seed.d, L + 2.1 + seed.d));
+      mesh.position.set(home.x + seed.x * u * b, home.y + seed.y * u * b, home.z * flatten + seed.z * u * b);
+      mesh.scale.z = mesh.scale.x * flatten;
+      mesh.rotation.set(0, seed.ry * b, 0);
     });
-    const C = layout.C;
-    const orbit = t * 0.9;
-    key.position.set(C.x + Math.cos(orbit) * 3 * u, C.y + 1.2 * u, Math.sin(orbit) * 3 * u + 2 * u);
-    rim.position.set(C.x - Math.cos(orbit * 0.7) * 4 * u, C.y - 1.5 * u, -2.5 * u);
-    fill.position.set(0, 1, 1);
-    faceUniforms.uLit.value = easeInOut(ramp(t, T.land - 1.3, T.land - 0.1));
-    faceUniforms.uFlare.value = 1 - ramp(t, T.letters, T.letters + 1.2);
-    glowMat.uniforms.uOpacity.value = 0.32 * ramp(t, T.letters, T.letters + 0.8) * (1 - ramp(t, T.land - 1.2, T.land));
+    renderer.getDrawingBufferSize(shared.uRes.value);
+    shared.uWin.value = easeInOut(ramp(t, L + 0.3, L + 1.9));
+    shared.uZoom.value = 1.16 - 0.12 * ramp(t, L + 1, T.land);
+    shared.uLit.value = easeInOut(ramp(t, T.land - 1.0, T.land - 0.1));
+    letters.scene.environmentRotation.set(0.25 * Math.sin(t * 0.6), t * 0.85, 0);
+    glowMat.uniforms.uTime.value = t;
+    glowMat.uniforms.uOpacity.value = 0.5 * ramp(t, L + 0.6, L + 2.2) * (1 - ramp(t, T.land - 1.2, T.land));
     skyMat.uniforms.uOpacity.value = 1 - ramp(t, T.land - 1.4, T.land - 0.2);
     sky.rotation.y = t * 0.02;
     return letters;
@@ -753,7 +925,7 @@ export function mountCinematicIntro(root, onDone, assets = MEDIA) {
     flashAt(t);
     hudAt(t);
     let shot;
-    if (t < T.pages) shot = drawSpark(t);
+    if (t < T.pages) shot = drawDoom(t);
     else if (t < T.roster) shot = drawPages(t);
     else if (t < T.letters) shot = drawRing(t);
     else shot = drawLetters(t);
@@ -772,7 +944,7 @@ export function mountCinematicIntro(root, onDone, assets = MEDIA) {
       // Before painting: a resize blanks the canvas, so it must never come after a frame is drawn.
       // And never while landing, where any blank frame would show.
       if (t < T.land - 1) adapt(now);
-      // One decoded photo onto the GPU per frame, early in the film (they are needed from 2.1 s).
+      // One decoded photo onto the GPU per frame, early in the film (they are needed from 2.9 s).
       if (uploads.length) renderer.initTexture(uploads.shift());
       filmsAt(t);
       paint(t);
@@ -914,10 +1086,10 @@ export function mountCinematicIntro(root, onDone, assets = MEDIA) {
   let jumpWhenReady = false;
   async function prepare() {
     resize();
-    renderer.render(spark.scene, spark.camera);
+    paint(0);
     layoutLetters();
     await nextFrame();
-    for (const shot of [pages, ring, letters]) {
+    for (const shot of [flat, ring, letters]) {
       if (!active) return;
       try {
         await within(renderer.compileAsync(shot.scene, shot.camera), 1500);
@@ -936,6 +1108,24 @@ export function mountCinematicIntro(root, onDone, assets = MEDIA) {
       stopped = true;
       held = jumpWhenReady ? JUMP_TO : 0;
     } else raf = requestAnimationFrame(draw);
+  }
+  if (process.env.NODE_ENV === "development") {
+    window.__astraFilm = async (t) => {
+      stopped = true;
+      held = t;
+      cancelAnimationFrame(raf);
+      while (uploads.length) renderer.initTexture(uploads.shift());
+      for (const [i, v] of films.entries()) {
+        const [a, b] = filmWindows[i];
+        if (t < a || t >= b || !v.duration) continue;
+        v.pause();
+        v.currentTime = (t - a) % v.duration;
+        await new Promise((r) => (v.addEventListener("seeked", r, { once: true }), setTimeout(r, 700)));
+        await within(new Promise((r) => v.requestVideoFrameCallback?.(r)), 80);
+        videoTex[i].needsUpdate = true;
+      }
+      paint(t);
+    };
   }
   prepare().catch((e) => {
     console.warn("Intro skipped because it could not start.", e);
