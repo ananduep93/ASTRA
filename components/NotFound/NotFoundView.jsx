@@ -4,7 +4,7 @@
 import Link from "next/link";
 import { colors, fonts } from "@/lib/theme";
 
-const s = {
+export const s = {
   main: {
     minHeight: "100svh",
     display: "grid",

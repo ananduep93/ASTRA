@@ -6,7 +6,9 @@
  *   1. an accent-blue panel wipes up from the bottom edge (clip-path, ~0.7 s), a label rises in it
  *   2. under full cover: router.push(href)
  *   3. once the new path has rendered (two frames after the path changes): it wipes off the top
- * Reduced motion: no curtain, a plain navigation. A fail-safe lifts it if the page never changes.
+ * Slow page: after SLOW_MS the curtain says it is still loading. After FAIL_MS it offers Try again (a
+ * full page load) or Stay here (the curtain lifts off the page you were on), so it never just hangs.
+ * Reduced motion: no curtain, a plain navigation.
  */
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
@@ -15,15 +17,31 @@ import { CURTAIN_EVENT, curtainState } from "@/lib/curtain";
 import { REDUCED_MOTION_QUERY } from "@/lib/motion";
 import "./curtain.css";
 
+const SLOW_MS = 1500;
+const FAIL_MS = 10000;
+const COPY = {
+  slow: "Loading the page…",
+  failed: "This page is taking too long to open. Check your connection.",
+  retry: "Try again",
+  stay: "Stay here",
+};
+
 export default function PageCurtain() {
   const router = useRouter();
   const pathname = usePathname();
   const root = useRef(null);
   const [label, setLabel] = useState("");
-  const pending = useRef(null); // { from, at } while covering for a navigation
+  const [status, setStatus] = useState("idle"); // "idle" | "slow" | "failed"
+  const pending = useRef(null); // { from, href } while covering for a navigation
+  const retry = useRef(null);
 
   useEffect(() => {
     const el = root.current;
+    let timers = [];
+    const clearTimers = () => {
+      timers.forEach(clearTimeout);
+      timers = [];
+    };
     const onGo = (e) => {
       const { href, label: text } = e.detail || {};
       if (!href) return;
@@ -32,6 +50,8 @@ export default function PageCurtain() {
         return;
       }
       curtainState.busy = true;
+      clearTimers();
+      setStatus("idle");
       setLabel(text || "");
       pending.current = { from: window.location.pathname + window.location.search, href };
       gsap.killTweensOf(el);
@@ -45,10 +65,13 @@ export default function PageCurtain() {
           ease: "power4.inOut",
           onComplete: () => {
             router.push(href);
-            // Same path (a query change only): lift after a moment; fail-safe otherwise.
+            // Same path (a query change only): lift after a moment; otherwise wait for the new path.
             const target = new URL(href, window.location.href);
-            if (target.pathname === window.location.pathname) setTimeout(lift, 350);
-            else setTimeout(() => pending.current && lift(), 4000);
+            if (target.pathname === window.location.pathname) timers.push(setTimeout(lift, 350));
+            else {
+              timers.push(setTimeout(() => setStatus("slow"), SLOW_MS));
+              timers.push(setTimeout(() => setStatus("failed"), FAIL_MS));
+            }
           },
         }
       );
@@ -63,6 +86,7 @@ export default function PageCurtain() {
     const lift = () => {
       if (!pending.current) return;
       pending.current = null;
+      clearTimers();
       gsap.to(el, {
         clipPath: "inset(0% 0% 100% 0%)",
         duration: 0.8,
@@ -71,12 +95,16 @@ export default function PageCurtain() {
         onComplete: () => {
           el.style.visibility = "hidden";
           curtainState.busy = false;
+          setStatus("idle");
         },
       });
     };
     PageCurtain.lift = lift;
     window.addEventListener(CURTAIN_EVENT, onGo);
-    return () => window.removeEventListener(CURTAIN_EVENT, onGo);
+    return () => {
+      clearTimers();
+      window.removeEventListener(CURTAIN_EVENT, onGo);
+    };
   }, [router]);
 
   // The new page is in: lift once it has painted.
@@ -92,13 +120,31 @@ export default function PageCurtain() {
     };
   }, [pathname]);
 
+  // The buttons appear in place of the page: keyboard focus goes to them.
+  useEffect(() => {
+    if (status === "failed") retry.current?.focus({ preventScroll: true });
+  }, [status]);
+
   return (
-    <div ref={root} className="page-curtain" aria-hidden="true">
+    <div ref={root} className="page-curtain" data-status={status}>
       <div className="curtain-inner">
-        <span className="curtain-mark">ASTRA 2027</span>
-        <span className="curtain-label-wrap">
+        <span className="curtain-mark" aria-hidden="true">ASTRA 2027</span>
+        <span className="curtain-label-wrap" aria-hidden="true">
           <span className="curtain-label">{label}</span>
         </span>
+        <p className="curtain-status" role="status">
+          {COPY[status] ?? ""}
+        </p>
+        {status === "failed" && (
+          <div className="curtain-actions">
+            <button ref={retry} type="button" onClick={() => pending.current && window.location.assign(pending.current.href)}>
+              {COPY.retry}
+            </button>
+            <button type="button" onClick={() => PageCurtain.lift?.()}>
+              {COPY.stay}
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );
