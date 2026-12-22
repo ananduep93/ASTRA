@@ -60,8 +60,17 @@ export default function TitleHero() {
       <div ref={stage} className="fxw-stage">
         <div className="fxw-glow" aria-hidden="true" />
         <div className="astra-cinematic-stack fxw-stack">
-          {/* eslint-disable-next-line @next/next/no-img-element -- the same mark the intro ends on */}
-          <img ref={mark} className="astra-cinematic-mark fxw-mark" src="/brand/astra-mark.webp" alt="" width="140" height="140" />
+          {/* The emblem in a briefing frame: corner brackets, ruled ticks and one scan line (fresh.css .fxw-hud). */}
+          <div ref={mark} className="fxw-mark">
+            <span className="fxw-hud" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+              <i />
+            </span>
+            {/* eslint-disable-next-line @next/next/no-img-element -- the same mark the intro ends on */}
+            <img className="astra-cinematic-mark" src="/brand/astra-mark.webp" alt="" width="140" height="140" />
+          </div>
           <h1 id="fxw-title" ref={title} className="astra-cinematic-title fxw-title" aria-label="ASTRA 2027">
             <span className="line" aria-hidden="true">ASTRA</span>{" "}
             <span className="line" aria-hidden="true">2027</span>

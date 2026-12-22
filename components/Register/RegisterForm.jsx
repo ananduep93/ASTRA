@@ -217,10 +217,10 @@ function MissionFile({ program }) {
       <div className="reg-file-text">
         <p className="reg-file-squad">{program.squad}</p>
         <p className="reg-file-name">{program.name}</p>
-        <p className="reg-file-meta">
-          <span>{program.fee}</span>
-          <span>{teamText(program)}</span>
-        </p>
+        <dl className="reg-file-meta">
+          <div><dt>{COPY.fee}</dt><dd>{program.fee}</dd></div>
+          <div><dt>{COPY.team}</dt><dd>{teamText(program)}</dd></div>
+        </dl>
       </div>
     </div>
   );

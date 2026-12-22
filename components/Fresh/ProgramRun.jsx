@@ -21,6 +21,7 @@ import { useLivePrograms } from "@/lib/livePrograms";
 import { prizeRows } from "@/lib/prizes";
 import { catSlug } from "@/lib/category";
 import { goTo } from "@/lib/curtain";
+import { cardFx } from "@/lib/cardFx";
 import { REDUCED_MOTION_QUERY } from "@/lib/motion";
 import { addScene, remeasure } from "./engine";
 import { COPY, CATEGORY_LABEL } from "./copy";
@@ -28,12 +29,13 @@ import { COPY, CATEGORY_LABEL } from "./copy";
 const pad = (n) => String(n).padStart(2, "0");
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
-function Art({ kind, seed, image }) {
+function Art({ kind, seed, image, fx }) {
   // The program's own picture (public/programs/<id>.webp, the same as on the old site) where it has
   // one; otherwise the CSS shapes below.
   if (image) {
     return (
-      <span className="fxp-art fxp-art--img fxp-art--char" aria-hidden="true">
+      <span className="fxp-art fxp-art--img fxp-art--char" data-fx={fx ?? undefined} aria-hidden="true">
+        {fx && <span className="fxp-fx" />}
         <span className="fxp-art-in">
           {/* eslint-disable-next-line @next/next/no-img-element -- 1280 px WebPs, sized by CSS */}
           <img src={image} alt="" loading="lazy" decoding="async" draggable={false} />
@@ -87,6 +89,7 @@ export default function ProgramRun() {
     const g = { run: 1, cards: [], cats: [], vw: 1, vh: 1 };
     let skew = 0;
     let shown = -1;
+    let near = null;
 
     const onMeasure = ({ vw, vh }) => {
       g.vw = vw;
@@ -147,6 +150,12 @@ export default function ProgramRun() {
         shown = best.n;
         counter.current.textContent = pad(best.n);
         catName.current.textContent = best.cat;
+      }
+      // The card in the middle plays its character effect (fresh.css [data-near]).
+      if (best?.el !== near) {
+        if (near) delete near.dataset.near;
+        near = best?.el ?? null;
+        if (near) near.dataset.near = "";
       }
       if (tp <= 0 && shown !== 0 && g.cards[0]) {
         // Before the run starts: the first card's numbers.
@@ -220,7 +229,7 @@ export default function ProgramRun() {
                       <span className="fxp-card-n">{pad(n)}</span>
                       <span className="fxp-card-cat">{CATEGORY_LABEL[p.squad] ?? p.squad}</span>
                     </span>
-                    <Art kind={catSlug(p.squad)} seed={n} image={p.card} />
+                    <Art kind={catSlug(p.squad)} seed={n} image={p.card} fx={cardFx(p.id)} />
                     <span className="fxp-card-name" aria-hidden="true">
                       {listName(p)}
                     </span>

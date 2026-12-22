@@ -22,17 +22,19 @@ import { useLivePrograms } from "@/lib/livePrograms";
 import { prizeRows } from "@/lib/prizes";
 import { catSlug } from "@/lib/category";
 import { goTo } from "@/lib/curtain";
+import { cardFx } from "@/lib/cardFx";
 import { remeasure } from "./engine";
 import { site } from "@/data/site";
 import { COPY, CATEGORY_LABEL } from "./copy";
 
 const pad = (n) => String(n).padStart(2, "0");
 
-function Art({ kind, seed, image }) {
+function Art({ kind, seed, image, fx }) {
   // The program's own picture (public/programs/<id>.webp) where it has one; otherwise CSS shapes.
   if (image) {
     return (
-      <span className="fxp-art fxp-art--img fxp-art--char fxg-art" aria-hidden="true">
+      <span className="fxp-art fxp-art--img fxp-art--char fxg-art" data-fx={fx ?? undefined} aria-hidden="true">
+        {fx && <span className="fxp-fx" />}
         <span className="fxp-art-in">
           {/* eslint-disable-next-line @next/next/no-img-element -- 1280 px WebPs, sized by CSS */}
           <img src={image} alt="" loading="lazy" decoding="async" draggable={false} />
@@ -159,7 +161,7 @@ export default function ProgramGrid() {
                   onClick={pick(p)}
                   aria-label={`${p.name}, ${p.squad}. ${COPY.programs.entry} ${fee}. ${prize ? `${COPY.programs.firstPrize} ${prize.amount}` : COPY.programs.prizeSoon}. ${isOpen ? COPY.programs.register : COPY.programs.soon}`}
                 >
-                  <Art kind={catSlug(p.squad)} seed={n} image={p.card} />
+                  <Art kind={catSlug(p.squad)} seed={n} image={p.card} fx={cardFx(p.id)} />
                   <span className="fxg-body" aria-hidden="true">
                     <span className="fxg-top">
                       <span className="fxg-n">{pad(n)}</span>
