@@ -90,6 +90,7 @@ export default function ProgramRun() {
     let skew = 0;
     let shown = -1;
     let near = null;
+    let entered = "";
 
     const onMeasure = ({ vw, vh }) => {
       g.vw = vw;
@@ -164,12 +165,35 @@ export default function ProgramRun() {
         catName.current.textContent = g.cards[0].cat;
       }
       bar.current.style.transform = `scaleX(${Math.max(0.02, tp).toFixed(4)})`;
-      el.dataset.entered = S.e > 0.55 ? "true" : "false";
+      const now = S.e > 0.55 ? "true" : "false";
+      if (now !== entered) el.dataset.entered = entered = now;
     };
 
     const off = addScene(el, draw, { onMeasure });
     return off;
   }, [groups]);
+
+  // Get the graphics card ready for the cards while the page (or the intro's loader) comes up: the title,
+  // a squad word and the first card are drawn once, too faint to see. Without it the first scroll froze for ~0.3 s.
+  useEffect(() => {
+    if (window.matchMedia(REDUCED_MOTION_QUERY).matches) return undefined;
+    const warm = document.createElement("div");
+    warm.className = "fxp-warm";
+    warm.inert = true;
+    warm.setAttribute("aria-hidden", "true");
+    for (const part of [".fxp-intro", ".fxp-cat", ".fxp-card"]) {
+      const copy = track.current.querySelector(part)?.cloneNode(true);
+      if (!copy) continue;
+      copy.querySelectorAll("[id]").forEach((n) => n.removeAttribute("id")); // ids stay unique
+      warm.append(copy);
+    }
+    document.getElementById("fx-root")?.append(warm);
+    const timer = setTimeout(() => warm.remove(), 1500);
+    return () => {
+      clearTimeout(timer);
+      warm.remove();
+    };
+  }, []);
 
   const pick = (p) => (e) => {
     e.preventDefault();

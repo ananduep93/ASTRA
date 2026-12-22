@@ -40,7 +40,7 @@ export default function TitleHero() {
     const upright = window.matchMedia("(orientation: portrait)");
     let last = -1;
     const draw = (S) => {
-      if (reduced.matches) return;
+      if (reduced.matches || !foot.current) return; // the page is being left (a last frame can still arrive)
       const p = S.p;
       if (p === last) return;
       last = p;

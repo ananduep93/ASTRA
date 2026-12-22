@@ -42,7 +42,6 @@ import { tripActive } from "@/lib/scrollStore";
 import { SKIP_EVENT, endIntro } from "@/lib/siteUi";
 import { storyStatus } from "@/lib/storyStatus";
 import { SCROLL_KEY } from "@/lib/introCss";
-import { startWarmup } from "@/lib/warmup";
 
 const LOCK = "intro";
 
@@ -134,9 +133,6 @@ export default function IntroPoster() {
       }
       if (introStatus.state === "running" && introStatus.drawn) {
         hide();
-        // The intro is the loading screen: its canvas is up (its own files are in), so the rest of
-        // the site starts downloading behind it (lib/warmup.js; runs once).
-        startWarmup();
       }
       if (!introActive() && introStatus.variant !== "static") hide();
       if (locked) {

@@ -18,7 +18,8 @@ import { COPY } from "./copy";
 
 // The ten 2026 photos, exported again from the full-size originals in "program images/gallery"
 // (gal001, gal003..gal011) at 1200 and 2200 px: the 1600 px set under /memories was too soft
-// once a photo fills the screen.
+// once a photo fills the screen. Only the last one does: the others never show wider than about half
+// the screen, so sharp desktop screens get a 1600 px size of them (the big one made each photo stutter in).
 const photoSrc = (i, w) => `/home/photos/astra-2026-${String(i + 1).padStart(2, "0")}-${w}.webp`;
 
 const clamp01 = (t) => (t < 0 ? 0 : t > 1 ? 1 : t);
@@ -63,6 +64,7 @@ export default function PhotoTunnel() {
     };
 
     const draw = (S) => {
+      if (!title.current) return; // the page is being left (a last frame can still arrive)
       // The camera travels from in front of the title (z 0) to the last photo's resting place.
       // The reels slide over this stage's last screen: everything finishes before that (pc).
       const pc = Math.max(0.5, (S.h - 2 * S.vh) / Math.max(1, S.h - S.vh));
@@ -77,6 +79,9 @@ export default function PhotoTunnel() {
       title.current.style.transform = `translate3d(-50%,-50%,${Math.min(tz, g.persp * 0.9).toFixed(1)}px)`;
       title.current.style.opacity = ta.toFixed(3);
       let cap = -1;
+      // The first photos all come up together. Each big picture costs the graphics card a moment the first time
+      // it is drawn, so while this sheet slides in they are drawn one after another, too faint to see.
+      const warm = 1 + Math.floor(S.e * 5);
       els.forEach((el, i) => {
         const spot = SPOTS[i % SPOTS.length];
         const z = -lead - (i + 1) * g.gap + cam; // < 0: ahead of the camera
@@ -102,7 +107,7 @@ export default function PhotoTunnel() {
           const k = g.persp / Math.max(1, g.persp - z);
           scale = 1 + (cover / k - 1) * open;
         }
-        el.style.opacity = (fadeIn * fadeOut * reveal).toFixed(3);
+        el.style.opacity = Math.max(fadeIn * fadeOut * reveal, i < warm ? 0.004 : 0).toFixed(3);
         el.style.transform = `translate3d(calc(-50% + ${sx.toFixed(1)}px), calc(-50% + ${sy.toFixed(1)}px), ${z.toFixed(1)}px) scale(${scale.toFixed(4)})`;
         if (z > -g.gap * 0.9 && z < g.persp * 0.6) cap = i;
       });
@@ -139,8 +144,8 @@ export default function PhotoTunnel() {
               {/* eslint-disable-next-line @next/next/no-img-element -- sharp re-exports from the originals, sized by CSS */}
               <img
                 src={photoSrc(i, 1200)}
-                srcSet={`${photoSrc(i, 1200)} 1200w, ${photoSrc(i, 2200)} 2200w`}
-                sizes={i === memoryPosters.length - 1 ? "100vw" : "(max-width: 700px) 92vw, 62vw"}
+                srcSet={`${photoSrc(i, 1200)} 1200w, ${i === memoryPosters.length - 1 ? "" : `${photoSrc(i, 1600)} 1600w, `}${photoSrc(i, 2200)} 2200w`}
+                sizes={i === memoryPosters.length - 1 ? "100vw" : "(max-width: 700px) 92vw, 54vw"}
                 alt={m.alt}
                 loading="lazy"
                 decoding="async"

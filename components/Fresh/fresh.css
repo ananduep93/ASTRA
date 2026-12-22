@@ -1343,6 +1343,13 @@ html.fx-js .fxh-word:not([data-fitted]) {
     opacity: 0;
   }
 
+  /* A stage that is far off screen is not styled, laid out or drawn at all (its size is fixed, so nothing
+     moves when it comes back); the same for the cards of the sideways run. */
+  html.fx-js :is(.fxw-stage, .fxp-stage, .fxt-stage, .fxr-stage),
+  html.fx-js .fxp-card {
+    content-visibility: auto;
+  }
+
   /* programs: slides over the hero's last screen, then the sideways run */
   html.fx-js .fxp {
     margin-top: -100svh;
@@ -1585,7 +1592,7 @@ html.fx-js .fxh-word:not([data-fitted]) {
 
   /* reels: slides over the last photo; the reels swing into a row */
   html.fx-js .fxr {
-    height: 260svh;
+    height: 380svh; /* the last 120svh hold the stage for the web pull (HOLD in ReelStage.jsx) */
     margin-top: -100svh;
   }
   html.fx-js .fxr-stage {
@@ -1614,7 +1621,7 @@ html.fx-js .fxh-word:not([data-fitted]) {
   }
   @media (max-width: 700px) {
     html.fx-js .fxr {
-      height: 320svh;
+      height: 440svh;
     }
     html.fx-js .fxr-reels {
       justify-content: center;
@@ -2424,9 +2431,7 @@ html[data-astra-cinematic] .fx-nav {
    Anandu's cut-out characters (public/programs/posters/<id>.webp, 3:4, transparent): the whole
    figure shows, standing on the bottom of the plate, lit from behind in the accent. */
 .fxp-art--char {
-  background:
-    radial-gradient(60% 55% at 50% 62%, color-mix(in srgb, var(--accent) 38%, transparent), transparent 72%),
-    linear-gradient(180deg, #121417, #08090b);
+  background: url("/home/fx/plate.webp") center / 100% 100% no-repeat #08090b;
 }
 .fxp-art--char .fxp-art-in {
   inset: 6% 4% 0;
@@ -2437,7 +2442,7 @@ html[data-astra-cinematic] .fx-nav {
   filter: drop-shadow(0 10px 24px rgb(0 0 0 / 0.55));
 }
 .fxp-art--char::after {
-  background: linear-gradient(180deg, transparent 70%, rgb(8 9 11 / 0.6));
+  background: url("/home/fx/shade.webp") center / 100% 100% no-repeat;
 }
 .fxp-art--char .fxp-art-num {
   -webkit-text-stroke-color: color-mix(in srgb, var(--paper) 35%, transparent);
@@ -2531,7 +2536,31 @@ html[data-astra-cinematic] .fx-nav {
   opacity: 0;
 }
 
-/* One effect behind each character. It sits under the figure (.fxp-art-in is z 1). */
+/* Copies of the programs' title and one card, drawn too faint to see while the page loads (ProgramRun.jsx): the graphics card
+   gets ready for the cards then, not in the middle of the first scroll. */
+.fxp-warm {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+  overflow: hidden;
+  contain: strict;
+  opacity: 0.004;
+  pointer-events: none;
+}
+.fxp-warm > * {
+  position: absolute;
+  top: 10%;
+  left: 0;
+}
+html.fx-js .fxp-warm :is(.fxp-title-line > span, .fxp-intro > *) {
+  opacity: 1;
+  transform: none;
+  transition: none;
+}
+
+/* One effect behind each character. It sits under the figure (.fxp-art-in is z 1).
+   The glows, rings and bands are small pictures (scripts/make-card-fx.mjs), not CSS gradients: each new
+   kind of gradient froze the scroll the first time a card showed it. */
 .fxp-fx,
 .fxp-fx::before,
 .fxp-fx::after {
@@ -2565,23 +2594,19 @@ html[data-astra-cinematic] .fx-nav {
   width: 60%;
   border: 1px solid var(--fx);
   border-radius: 0;
-  background:
-    linear-gradient(45deg, transparent calc(50% - 0.5px), var(--fx) 0 calc(50% + 0.5px), transparent 0),
-    linear-gradient(-45deg, transparent calc(50% - 0.5px), var(--fx) 0 calc(50% + 0.5px), transparent 0);
+  background: url("/home/fx/sigil.webp") center / 100% 100% no-repeat;
   rotate: 22deg;
 }
 [data-fx="shield"] .fxp-fx::before {
-  background: radial-gradient(closest-side, transparent 58%, var(--fx) 59% 61%, transparent 62% 78%, var(--fx) 79% 81%, transparent 82% 96%, var(--fx) 97%);
+  background: url("/home/fx/shield.webp") center / 100% 100% no-repeat;
 }
 [data-fx="shield"] .fxp-fx::after,
 [data-fx="reactor"] .fxp-fx::after {
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--fx) 55%, transparent), transparent 80%);
+  background: url("/home/fx/glow-steel.webp") center / 100% 100% no-repeat;
   opacity: 0.25;
 }
 [data-fx="reactor"] .fxp-fx::before {
-  background: repeating-conic-gradient(var(--fx) 0 24deg, transparent 24deg 36deg);
-  -webkit-mask: radial-gradient(closest-side, transparent 84%, #000 85% 97%, transparent 98%);
-  mask: radial-gradient(closest-side, transparent 84%, #000 85% 97%, transparent 98%);
+  background: url("/home/fx/reactor.webp") center / 100% 100% no-repeat;
 }
 [data-fx="pulse"] .fxp-fx {
   --fx: var(--astra-gold);
@@ -2601,11 +2626,7 @@ html[data-astra-cinematic] .fx-nav {
 }
 [data-fx="aim"] .fxp-fx::after {
   width: 98%;
-  background:
-    linear-gradient(var(--fx) 0 0) 50% 0 / 1px 16% no-repeat,
-    linear-gradient(var(--fx) 0 0) 50% 100% / 1px 16% no-repeat,
-    linear-gradient(var(--fx) 0 0) 0 50% / 16% 1px no-repeat,
-    linear-gradient(var(--fx) 0 0) 100% 50% / 16% 1px no-repeat;
+  background: url("/home/fx/aim.webp") center / 100% 100% no-repeat;
   border-radius: 0;
 }
 [data-fx="glitch"] .fxp-fx::before {
@@ -2614,7 +2635,7 @@ html[data-astra-cinematic] .fx-nav {
   aspect-ratio: auto;
   translate: none;
   border-radius: 0;
-  background: repeating-linear-gradient(180deg, color-mix(in srgb, var(--fx) 30%, transparent) 0 1px, transparent 1px 6px);
+  background: url("/home/fx/lines.webp") 0 0 / 4px 6px;
 }
 /* a band that crosses the plate: scan (down), sheen (across) */
 :is([data-fx="scan"], [data-fx="glitch"], [data-fx="sheen"]) .fxp-fx::after {
@@ -2623,7 +2644,7 @@ html[data-astra-cinematic] .fx-nav {
   aspect-ratio: auto;
   translate: none;
   border-radius: 0;
-  background: linear-gradient(180deg, transparent 70%, color-mix(in srgb, var(--fx) 40%, transparent) 98%, var(--fx));
+  background: url("/home/fx/scan-band.webp") center / 100% 100% no-repeat;
   opacity: 0;
 }
 [data-fx="scan"] .fxp-fx::before {
@@ -2632,20 +2653,20 @@ html[data-astra-cinematic] .fx-nav {
   height: 1px;
   aspect-ratio: auto;
   border-radius: 0;
-  background: linear-gradient(90deg, transparent, var(--fx), transparent);
+  background: url("/home/fx/scan-line.webp") center / 100% 100% no-repeat;
 }
 [data-fx="sheen"] .fxp-fx {
   --fx: var(--astra-gold);
 }
 [data-fx="sheen"] .fxp-fx::before {
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--fx) 45%, transparent), transparent);
+  background: url("/home/fx/glow-gold-soft.webp") center / 100% 100% no-repeat;
 }
 [data-fx="sheen"] .fxp-fx::after {
-  background: linear-gradient(110deg, transparent 40%, color-mix(in srgb, var(--fx) 55%, transparent) 50%, transparent 60%);
+  background: url("/home/fx/sheen.webp") center / 100% 100% no-repeat;
 }
 [data-fx="flash"] .fxp-fx::before {
   top: 62%;
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--paper) 80%, transparent), transparent);
+  background: url("/home/fx/glow-paper.webp") center / 100% 100% no-repeat;
   opacity: 0.15;
 }
 [data-fx="flash"] .fxp-fx::after {
@@ -2656,15 +2677,18 @@ html[data-astra-cinematic] .fx-nav {
 }
 :is([data-fx="ember"], [data-fx="mist"]) .fxp-fx::before {
   top: 30%;
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--fx) 60%, transparent), transparent);
+  background: url("/home/fx/glow-gold.webp") center / 100% 100% no-repeat;
 }
 :is([data-fx="ember"], [data-fx="mist"]) .fxp-fx::after {
   top: 50%;
   left: 60%;
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--fx) 40%, transparent), transparent);
+  background: url("/home/fx/glow-gold-soft.webp") center / 100% 100% no-repeat;
 }
-[data-fx="mist"] .fxp-fx {
-  --fx: var(--accent);
+[data-fx="mist"] .fxp-fx::before {
+  background-image: url("/home/fx/glow-accent.webp");
+}
+[data-fx="mist"] .fxp-fx::after {
+  background-image: url("/home/fx/glow-accent-soft.webp");
 }
 .fxp-fx::before,
 .fxp-fx::after {
@@ -2829,4 +2853,43 @@ html[data-astra-cinematic] .fx-nav {
   48% {
     transform: none;
   }
+}
+
+/* ---------------------------------------------------------------- reels: Spider-Man's web pull + neon title
+   (from Vivek's PR 14). The section stays bone, so the webs are ink instead of white. */
+.fxr-webs {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 2;
+  pointer-events: none;
+  opacity: 0;
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+/* a light edge, so the ink webs also show over dark videos */
+.fxr-strand {
+  filter: drop-shadow(0 0 1px var(--paper)) drop-shadow(0 0 1px var(--paper));
+}
+@media (prefers-reduced-motion: reduce) {
+  .fxr-webs {
+    display: none;
+  }
+}
+.fxr-title {
+  position: relative;
+}
+.fxr-neon {
+  position: absolute;
+  inset: -0.2em;
+  width: calc(100% + 0.4em);
+  height: calc(100% + 0.4em);
+  pointer-events: none;
+}
+/* The real words stay for screen readers, and show if the neon cannot draw (no WebGL). */
+.fxr-title:has(.fxr-neon[data-lit]) span {
+  color: transparent;
 }

@@ -1,0 +1,105 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Neon lettering field</title>
+<!-- Draws the "Relive the night" lettering that components/Fresh/NeonLogo.jsx lights up, as one grey
+     picture (public/reels/neon-field.webp). It used to be drawn in the visitor's browser when the
+     reels came near, which froze the page for ~0.4 s. To change the lettering: edit the paths
+     below, open this file in Chrome, save the picture, convert it to a lossless WebP. -->
+<body style="background: #222"></body>
+<script>
+const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+const settings = { softness: 0.25 };
+// The title box: ASPECT = width / height of .fxr-neon on the page.
+const WIDTH = 1600;
+const ASPECT = 2.14;
+
+// Hand-drawn "Relive the night" on two rising baselines. Keep a single mask
+// so the moving light crosses the joins and the underline continuously.
+const relive = [
+  'M24 183 C30 135 143 97 135 145 C130 173 79 194 56 195 Q82 198 93 242 Q101 266 128 224 M86 149 Q51 223 33 260',
+  'M118 232 C172 218 163 168 136 198 C104 225 112 281 175 217',
+  'M175 217 C213 179 231 116 208 134 C187 151 138 299 210 221',
+  'M221 195 C195 259 210 262 248 210 M234 166 l2 -4',
+  'M249 194 Q243 228 252 245 Q278 230 292 191 C278 207 299 218 313 212',
+  'M307 229 C359 215 351 168 324 198 C295 225 298 276 363 217',
+].join(' ');
+
+const theNight = [
+  'M431 146 C392 222 370 287 432 215 M381 185 Q415 176 456 180',
+  'M475 135 Q446 193 426 245 C485 156 484 208 469 234 Q464 261 501 220',
+  'M496 229 C548 215 540 168 513 198 C484 225 487 276 550 217',
+  // night
+  'M601 192 L578 245 C641 154 639 202 626 231 Q619 261 665 215',
+  'M673 194 C645 258 662 259 696 216 M687 165 l2 -4',
+  'M739 207 C723 158 658 270 710 242 Q731 227 748 194 C722 286 669 362 659 319 Q654 289 765 222',
+  'M809 134 Q775 202 756 245 C815 155 814 206 800 234 Q796 261 842 213',
+  'M875 142 Q812 283 883 220 M827 184 Q863 176 900 181',
+  // Finishing sweep
+  'M398 297 C560 272 903 245 891 301'
+].join(' ');
+
+const buildField = (canvas, settings, width, height) => {
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext('2d');
+  if (!context) return null;
+  context.setTransform(1, 0, 0, 1, 0, 0);
+  context.shadowColor = 'transparent';
+  context.fillStyle = '#000';
+  context.fillRect(0, 0, width, height);
+
+  // Indent the second line and keep the sweep below it, inside the existing title box.
+  const path = new Path2D();
+  path.addPath(new Path2D(relive), new DOMMatrix([1.08, -0.13, 0, 1, 15, -75]));
+  path.addPath(new Path2D(theNight), new DOMMatrix([1, -0.105, 0, 1, -270, 94]));
+  const paint = (target, offset) => {
+    target.save();
+    target.translate(-offset, 0);
+    target.scale(width / 660, height / 380);
+    target.lineCap = target.lineJoin = 'round';
+    target.lineWidth = 13;
+    target.strokeStyle = '#fff';
+    target.stroke(path);
+    target.restore();
+  };
+  const box = [width / 2, height / 2, width, height];
+  const unit = Math.sqrt(width * height) / 139;
+  const blurUnit = width / 1650;
+  const offset = width * 3 + 64;
+  context.shadowColor = '#fff';
+  context.shadowBlur = (6 + settings.softness * 16) * blurUnit;
+  context.shadowOffsetX = offset;
+  context.shadowOffsetY = 0;
+  paint(context, offset);
+  paint(context, offset);
+  context.shadowColor = 'transparent';
+  return { unit, box };
+};
+
+const measureGain = canvas => {
+  const probe = document.createElement('canvas');
+  const scale = Math.min(1, 320 / Math.max(canvas.width, canvas.height));
+  probe.width = Math.max(1, Math.round(canvas.width * scale));
+  probe.height = Math.max(1, Math.round(canvas.height * scale));
+  const context = probe.getContext('2d', { willReadFrequently: true });
+  if (!context) return 1;
+  context.drawImage(canvas, 0, 0, probe.width, probe.height);
+  const data = context.getImageData(0, 0, probe.width, probe.height).data;
+  let peak = 0;
+  for (let i = 0; i < data.length; i += 4) if (data[i] > peak) peak = data[i];
+  return peak > 0 ? clamp(235 / peak, 1, 4) : 1;
+};
+
+const canvas = document.createElement('canvas');
+buildField(canvas, settings, WIDTH, Math.round(WIDTH / ASPECT));
+// Brightness is evened out here, so the shader can use the picture as it is (gain 1).
+const gain = measureGain(canvas);
+const context = canvas.getContext('2d');
+const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
+for (let i = 0; i < pixels.data.length; i += 4)
+  for (let c = 0; c < 3; c++) pixels.data[i + c] = Math.min(255, Math.round(pixels.data[i] * gain));
+context.putImageData(pixels, 0, 0);
+const image = new Image();
+image.src = canvas.toDataURL('image/png');
+document.body.append(image);
+</script>
