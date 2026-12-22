@@ -83,6 +83,11 @@
 :root[data-page="register"].reg-open body > :not(.reg-screen, .reg-cover, .razorpay-container) {
   visibility: hidden;
 }
+/* The same for the site's nav from the first paint (data-page is set before React starts): on a refresh
+   it sat on top of Close until then. */
+:root[data-page="register"] .nav-register {
+  visibility: hidden;
+}
 .reg-screen-bar {
   position: sticky;
   z-index: 2;

@@ -36,3 +36,42 @@
   line-height: 0.95;
   letter-spacing: -0.035em;
 }
+/* A slow or failed page: a line under the name, then two buttons. The line keeps its height, so the
+   name does not jump when it appears. */
+.curtain-status {
+  min-height: 1.5em;
+  max-width: 32ch;
+  margin: 0;
+  font-family: var(--astra-font-body);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+.page-curtain[data-status="failed"] {
+  pointer-events: auto;
+}
+.curtain-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+.curtain-actions button {
+  min-height: 48px;
+  padding: 0 24px;
+  border: 2px solid var(--astra-black);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--astra-black);
+  font-family: var(--astra-font-body);
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.curtain-actions button:first-child {
+  background: var(--astra-black);
+  color: var(--astra-white);
+}
+.curtain-actions button:focus-visible {
+  outline: 3px solid var(--astra-white);
+  outline-offset: 3px;
+}

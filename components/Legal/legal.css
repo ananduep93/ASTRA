@@ -1,5 +1,11 @@
 /* Policy pages (components/Legal/LegalPage.jsx). Built on the reg-page shell (register.css);
    colours and fonts from the theme vars. Body text white on black, the accent only for marks. */
+/* Sized for the 44rem column, not the window: at the site's h1 size "CANCELLATION" alone was wider
+   than the column and ran to the right edge (seen at 1024px). */
+.legal .reg-title {
+  font-size: clamp(2rem, 6.5vw, 4rem);
+  text-wrap: balance;
+}
 .legal-updated {
   margin-top: 0.75rem;
   font-size: var(--astra-text-small);
