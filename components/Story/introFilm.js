@@ -29,11 +29,16 @@ const DIR = "/intro/v3";
 // This file is only ever imported in the browser (CinematicIntro.jsx), so the shape is known here.
 const TALL = typeof window !== "undefined" && innerWidth < innerHeight;
 export const MEDIA = {
-  photos: Array.from({ length: 10 }, (_, i) => `${DIR}/photo-${i + 1}.webp`),
-  videos: ["crowd", "jacket", "dress", "trophy", TALL ? "doom-tall" : "doom-wide", "letters"].map((n) => `${DIR}/${n}.mp4`),
+  photos: [
+    ...Array.from({ length: 10 }, (_, i) => `${DIR}/photo-${i + 1}.webp`),
+    // The mask, eyes lit and eyes off: the same picture, only the light differs.
+    ...["lit", "dark"].map((n) => `${DIR}/doom-${TALL ? "tall" : "wide"}-${n}.webp`),
+  ],
+  videos: ["crowd", "jacket", "dress", "trophy", "letters"].map((n) => `${DIR}/${n}.mp4`),
 };
-const VID = { crowd: 0, jacket: 1, dress: 2, trophy: 3, doom: 4, letters: 5 };
-const VIDEO_ASPECT = [9 / 16, 9 / 16, 9 / 16, 9 / 16, TALL ? 9 / 16 : 16 / 9, 384 / 540];
+const PIC = { doomLit: 10, doomDark: 11 };
+const VID = { crowd: 0, jacket: 1, dress: 2, trophy: 3, letters: 4 };
+const VIDEO_ASPECT = [9 / 16, 9 / 16, 9 / 16, 9 / 16, 384 / 540];
 
 // The film's beats (seconds).
 const T = { pages: 2.9, page: 1.25, roster: 6.9, letters: 12.7, land: 19.2, end: 20.2 };
@@ -116,6 +121,17 @@ void main(){
   c = mix(c, c * mix(vec3(0.82, 1.06, 0.9), vec3(1.0), l), uGrade);
   gl_FragColor = vec4(c * (1.0 - uDim), 1.0);
 }`;
+// The mask: the smoke drifts, the face stays still, and the eyes come on.
+const DOOM_FRAG = /* glsl */ `
+uniform sampler2D map, uDark; uniform vec2 uCover, uFocus, uFace; uniform float uZoom, uDim, uEyes, uTime; varying vec2 vUv;
+void main(){
+  vec2 uv = vUv * uCover / uZoom + uFocus;
+  float away = smoothstep(0.75, 1.5, length((uv - uFace) / vec2(${TALL ? "0.42, 0.3" : "0.24, 0.42"})));
+  vec2 q = uv * vec2(${TALL ? "5.0, 9.0" : "9.0, 5.0"});
+  uv += away * 0.007 * vec2(sin(q.y * 1.7 + uTime * 1.3) + sin(q.x + q.y - uTime * 0.8), cos(q.x * 1.4 - uTime * 1.1) + sin(q.y * 0.9 + uTime * 0.7));
+  vec3 c = mix(texture2D(uDark, uv).rgb, texture2D(map, uv).rgb, uEyes);
+  gl_FragColor = vec4(c * (1.0 - uDim), 1.0);
+}`;
 const STAR_VERT = /* glsl */ `
 attribute float aSize; attribute vec3 aColor; uniform float uScale; varying vec3 vColor; varying float vFade;
 void main(){
@@ -169,22 +185,11 @@ void main(){
   vec3 c = texture2D(uVideo, uCell.xy + uv * uCell.zw).rgb;
   float l = dot(c, vec3(0.299, 0.587, 0.114));
   c = mix(c, c * mix(vec3(0.82, 1.06, 0.9), vec3(1.0), l), 0.55);
-  c = mix(c, pow(c, vec3(0.88)) * 1.14, uWin); // brighter once it is a letter on black
+  // As a letter it is graded to steel, with a little of its own colour left, so nine clips read as one title.
+  vec3 steel = pow(vec3(l), vec3(0.85)) * vec3(0.93, 1.06, 0.99) * 1.12;
+  c = mix(c, mix(steel, c * 1.06, 0.4), uWin);
   gl_FragColor = vec4(mix(c, titleGrad(vWorld), uLit), 1.0);
 }`;
-// Slow light rays behind the title.
-const RAYS_FRAG = /* glsl */ `
-uniform float uOpacity, uTime; uniform vec3 uColor, uGold; varying vec2 vUv;
-void main(){
-  vec2 p = (vUv - 0.5) * 2.0;
-  float r = length(p), a = atan(p.y, p.x);
-  float ray = 0.5 + 0.5 * sin(a * 9.0 + uTime * 0.35) * sin(a * 14.0 - uTime * 0.22);
-  float fall = pow(1.0 - clamp(r, 0.0, 1.0), 2.4);
-  vec3 c = mix(uColor, uGold, 0.35 * smoothstep(0.75, 1.0, ray)) * fall * (0.5 + 0.5 * ray);
-  float n = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
-  gl_FragColor = vec4(c * uOpacity + (n - 0.5) / 255.0, 1.0);
-}`;
-const UV_VERT = /* glsl */ `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
 
 export function mountCinematicIntro(root, onDone, assets = MEDIA) {
   const events = new AbortController();
@@ -282,6 +287,7 @@ export function mountCinematicIntro(root, onDone, assets = MEDIA) {
   // no 1600px decode or upload lands in the middle of a shot.
   const textures = [];
   const uploads = [];
+  const photoReady = [];
   const photoTex = assets.photos.map((src) => {
     const tex = new THREE.Texture();
     tex.colorSpace = THREE.NoColorSpace;
@@ -291,7 +297,7 @@ export function mountCinematicIntro(root, onDone, assets = MEDIA) {
     const img = new Image();
     img.decoding = "async";
     img.src = src;
-    img
+    photoReady.push(img
       .decode()
       .then(() => {
         if (!active) return;
@@ -301,7 +307,7 @@ export function mountCinematicIntro(root, onDone, assets = MEDIA) {
         coverAll();
         uploads.push(tex);
       })
-      .catch(() => {});
+      .catch(() => {}));
     return tex;
   });
   const films = assets.videos.map((src) => {
@@ -333,7 +339,6 @@ export function mountCinematicIntro(root, onDone, assets = MEDIA) {
     [T.pages - 0.6, T.letters],
     [T.pages + T.page - 0.5, T.letters],
     [T.roster + 0.6, T.end],
-    [0, T.pages + 0.1],
     [T.letters - 0.6, T.end],
   ];
 
@@ -434,10 +439,16 @@ export function mountCinematicIntro(root, onDone, assets = MEDIA) {
     m.u.uSkew.value = skew;
     m.u.uCover.value.copy(cover((w + Math.abs(skew) * h) / h, m.tex.userData.aspect));
   };
-  const doom = flatMesh(videoTex[VID.doom]);
-  doom.u.uGrade.value = 0;
-  // Where the eye is in the clip (measured on its frames).
-  const EYE = TALL ? new THREE.Vector2(0.364, 0.607) : new THREE.Vector2(0.433, 0.711);
+  const doom = flatMesh(photoTex[PIC.doomLit]);
+  doom.mesh.material.fragmentShader = DOOM_FRAG;
+  Object.assign(doom.u, {
+    uDark: { value: photoTex[PIC.doomDark] },
+    uEyes: { value: 0 },
+    uTime: { value: 0 },
+    uFace: { value: TALL ? new THREE.Vector2(0.5, 0.56) : new THREE.Vector2(0.5, 0.6) },
+  });
+  // Where the eye is in the picture (measured).
+  const EYE = TALL ? new THREE.Vector2(0.377, 0.628) : new THREE.Vector2(0.432, 0.719);
   let panels = [];
   const panelPool = new Map(); // one mesh per picture and page, reused when the phone is turned
   function layoutPages() {
@@ -494,7 +505,7 @@ export function mountCinematicIntro(root, onDone, assets = MEDIA) {
   const tileGeo = keep(new THREE.PlaneGeometry(TILE.w, TILE.h));
   const tileMats = [
     ...videoTex.slice(0, 3).map((t) => mediaMaterial(t, TILE.w / TILE.h)),
-    ...photoTex.slice(4).map((t) => mediaMaterial(t, TILE.w / TILE.h)),
+    ...photoTex.slice(4, 10).map((t) => mediaMaterial(t, TILE.w / TILE.h)),
     mediaMaterial(videoTex[VID.trophy], TILE.w / TILE.h),
   ];
   tileMats.forEach((m) => {
@@ -576,12 +587,12 @@ export function mountCinematicIntro(root, onDone, assets = MEDIA) {
       m.scale.set(...size);
       studio.add(m);
     };
-    strip("#ffffff", 9, [0, 6, 2], [9, 0.3, 2.2]);
-    strip("#ffffff", 7, [-4, 1, 6], [0.7, 6, 0.3]);
-    strip(DOOM.green, 10, [-7, 0, 0], [0.3, 7, 3]);
-    strip(DOOM.green, 6, [3, -6, 2], [7, 0.3, 2]);
-    strip(DOOM.gold, 9, [7, 1, 1], [0.3, 5, 1.6]);
-    strip("#cfe9dc", 5, [4, 3, -6], [2, 5, 0.3]);
+    strip("#ffffff", 8, [0, 6, 2], [9, 0.3, 2.2]);
+    strip("#ffffff", 6, [-4, 1, 6], [0.7, 6, 0.3]);
+    strip("#dbe7e1", 5, [-7, 0, 0], [0.3, 7, 3]);
+    strip("#9fc9b2", 2.5, [3, -6, 2], [7, 0.3, 2]);
+    strip("#eef3f0", 5, [7, 1, 1], [0.3, 5, 1.6]);
+    strip("#cfe0d7", 4, [4, 3, -6], [2, 5, 0.3]);
     const pmrem = new THREE.PMREMGenerator(renderer);
     const env = keep(pmrem.fromScene(studio, 0.03));
     letters.scene.environment = env.texture;
@@ -589,23 +600,6 @@ export function mountCinematicIntro(root, onDone, assets = MEDIA) {
     studio.traverse((o) => o.material?.dispose());
     box.dispose();
   }
-  const glowMat = keep(
-    new THREE.ShaderMaterial({
-      vertexShader: UV_VERT,
-      fragmentShader: RAYS_FRAG,
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      uniforms: {
-        uOpacity: { value: 0 },
-        uTime: { value: 0 },
-        uColor: { value: new THREE.Color(DOOM.green).convertLinearToSRGB() },
-        uGold: { value: new THREE.Color(DOOM.gold).convertLinearToSRGB() },
-      },
-    }),
-  );
-  const glow = new THREE.Mesh(keep(new THREE.PlaneGeometry(1, 1)), glowMat);
-  letters.scene.add(glow);
   const skyMat = starMaterial(H * 0.5);
   let sky = null;
   let layout = null;
@@ -683,8 +677,6 @@ export function mountCinematicIntro(root, onDone, assets = MEDIA) {
     const C = new THREE.Vector3(wx(r.left + r.width / 2), wy(r.top + r.height / 2), 0);
     layout.C = C;
     const u = m.fs;
-    glow.position.set(C.x, C.y, -5 * u);
-    glow.scale.set(Math.max(16 * u, W * 2.2), Math.max(13 * u, H * 1.9), 1);
     if (!sky) {
       sky = new THREE.Points(
         starField(
@@ -792,7 +784,10 @@ export function mountCinematicIntro(root, onDone, assets = MEDIA) {
       const half = c[k] / z / 2;
       doom.u.uFocus.value[k] = Math.min(1 - half, Math.max(half, doom.u.uFocus.value[k]));
     }
-    doom.u.uDim.value = 1 - ramp(t, 0, 0.7);
+    doom.u.uTime.value = t;
+    // The eyes: two short flickers, then on.
+    doom.u.uEyes.value = Math.max(0.55 * (ramp(t, 1.02, 1.06) - ramp(t, 1.08, 1.16)), 0.8 * (ramp(t, 1.2, 1.24) - ramp(t, 1.26, 1.34)), easeOut(ramp(t, 1.38, 1.6)));
+    doom.u.uDim.value = 1 - easeInOut(ramp(t, 0, 0.9));
     return flat;
   }
   function drawPages(t) {
@@ -882,8 +877,6 @@ export function mountCinematicIntro(root, onDone, assets = MEDIA) {
     shared.uZoom.value = 1.16 - 0.12 * ramp(t, L + 1, T.land);
     shared.uLit.value = easeInOut(ramp(t, T.land - 1.0, T.land - 0.1));
     letters.scene.environmentRotation.set(0.25 * Math.sin(t * 0.6), t * 0.85, 0);
-    glowMat.uniforms.uTime.value = t;
-    glowMat.uniforms.uOpacity.value = 0.5 * ramp(t, L + 0.6, L + 2.2) * (1 - ramp(t, T.land - 1.2, T.land));
     skyMat.uniforms.uOpacity.value = 1 - ramp(t, T.land - 1.4, T.land - 0.2);
     sky.rotation.y = t * 0.02;
     return letters;
@@ -1086,7 +1079,17 @@ export function mountCinematicIntro(root, onDone, assets = MEDIA) {
   let jumpWhenReady = false;
   async function prepare() {
     resize();
+    // The mask is the first thing on screen: decoded and on the GPU before the clock starts.
+    await within(Promise.all([PIC.doomLit, PIC.doomDark].map((i) => photoReady[i])), 2500);
+    if (!active) return;
+    while (uploads.length) renderer.initTexture(uploads.shift());
     paint(0);
+    // One letter shape per frame: built together they would freeze the loader for over half a second.
+    for (const ch of new Set("ASTRA2027")) {
+      await nextFrame();
+      if (!active) return;
+      geoFor(ch);
+    }
     layoutLetters();
     await nextFrame();
     for (const shot of [flat, ring, letters]) {
