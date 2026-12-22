@@ -13,6 +13,7 @@
 import { db, rpc } from "@/lib/server/db";
 import { onlinePayment, paymentProvider } from "@/lib/server/payments";
 import { payActionSchema, paymentSchema, codeFor } from "@/lib/server/validate";
+import { UPI_QR_ON } from "@/data/site";
 import { ipOf, json } from "@/lib/server/request";
 import { backupLater } from "@/lib/server/sheetsBackup";
 
@@ -24,7 +25,7 @@ export async function POST(request) {
 
   // The UTR form after the student paid the QR.
   if ((request.headers.get("content-type") ?? "").startsWith("multipart/form-data")) {
-    if (provider.id !== "upi_qr") return json({ ok: false, error: "invalid" }, 400);
+    if (!UPI_QR_ON || provider.id !== "upi_qr") return json({ ok: false, error: "invalid" }, 400);
     let form;
     try {
       form = await request.formData();

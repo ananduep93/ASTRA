@@ -4,7 +4,8 @@ import { isTestMode } from "../../lib/server/testMode.js";
 import { readFilters, registrationsQuery } from "../../lib/server/adminQueries.js";
 import { buildRegisterSchema, payActionSchema, paymentSchema, codeFor } from "../../lib/server/validate.js";
 import { rowFor } from "../../lib/server/sheetsRow.js";
-import { hmacOk } from "../../lib/server/payments/razorpay.js";
+import { hmacOk, razorpay } from "../../lib/server/payments/razorpay.js";
+import { env } from "../../lib/server/env.js";
 import crypto from "node:crypto";
 import { programs } from "../../data/programs.js";
 
@@ -79,6 +80,62 @@ ok(!hmacOk("order_A1b2C3d4|pay_OTHER123", sig("order_A1b2C3d4|pay_Z9y8X7w6", "k1
 ok(!hmacOk("x", "zz", "k1") && !hmacOk("x", sig("x", "k1"), ""), "junk signature or missing secret fails");
 ok(hmacOk('{"event":"payment.captured"}', sig('{"event":"payment.captured"}', "wh"), "wh"), "webhook body signature passes");
 ok(!hmacOk('{"event":"payment.captured" }', sig('{"event":"payment.captured"}', "wh"), "wh"), "a changed webhook body fails");
+
+console.log("\n# razorpay: what counts as Paid (fake Razorpay and database, no network)");
+{
+  Object.assign(env, { razorpayKeyId: "rzp_test_UNITTEST00", razorpayKeySecret: "unit-test-secret-0000", razorpayWebhookSecret: "unit-test-hook" });
+  const O = "order_A1b2C3d4", P = "pay_Z9y8X7w6";
+  const good = { id: P, order_id: O, status: "captured", amount: 10000, currency: "INR", method: "upi", notes: { reference: "AST27-VVVVVV" } };
+  // The database knows `stored` as the current order; any other order only matches by receipt.
+  const world = (payment, { stored = O, receipt = "AST27-ABCDEF" } = {}) => {
+    const calls = [];
+    const client = { rpc: async (_, a) => (calls.push(a), { data: a.p_order_id === stored || a.p_receipt === "AST27-ABCDEF" ? { ok: true, reference: "AST27-ABCDEF", status: "confirmed" } : { ok: false, error: "not_found" } }) };
+    const api = { payments: { fetch: async () => payment }, orders: { fetch: async (id) => ({ id, receipt }) } };
+    return { calls, client, api };
+  };
+  const verify = async (over, opt, signature = sig(`${O}|${P}`, env.razorpayKeySecret)) => {
+    const w = world({ ...good, ...over }, opt);
+    return { ...(await razorpay.verifyCheckout(w.client, { orderId: O, paymentId: P, signature }, w.api)), calls: w.calls };
+  };
+  let r = await verify();
+  ok(r.ok && r.status === "confirmed" && r.calls[0].p_amount === 10000, "captured INR payment is recorded with Razorpay's amount");
+  r = await verify({}, {}, "a".repeat(64));
+  ok(r.error === "bad_signature" && !r.calls.length, "a forged checkout signature never reaches the database");
+  r = await verify({ status: "authorized" });
+  ok(r.status === "processing" && !r.calls.length, "authorized but not captured: not Paid");
+  r = await verify({ status: "failed" });
+  ok(r.error === "not_paid" && !r.calls.length, "a failed payment: not Paid");
+  r = await verify({ currency: "USD" });
+  ok(r.error === "amount_mismatch" && !r.calls.length, "another currency: not Paid");
+  r = await verify({ order_id: "order_OTHER123" });
+  ok(r.error === "bad_signature" && !r.calls.length, "a payment of another order: refused");
+  r = await verify({}, { stored: "order_NEWER999" });
+  ok(r.ok && r.calls.length === 2 && r.calls[1].p_receipt === "AST27-ABCDEF", "an older order is matched by the receipt our server wrote");
+  const hook = async (over, opt, event = "payment.captured", secret = env.razorpayWebhookSecret) => {
+    const w = world(null, opt);
+    const raw = JSON.stringify({ event, payload: { payment: { entity: { ...good, ...over } } } });
+    return { ...(await razorpay.handleWebhook(w.client, raw, sig(raw, secret), w.api)), calls: w.calls };
+  };
+  r = await hook();
+  ok(r.status === 200 && r.paidReference === "AST27-ABCDEF", "webhook: a captured payment is recorded");
+  r = await hook({}, {}, "payment.captured", "wrong");
+  ok(r.status === 400 && !r.calls.length, "webhook: a wrong signature is refused");
+  r = await hook({ status: "authorized" });
+  ok(r.body.ignored && !r.calls.length, "webhook: not captured is ignored");
+  r = await hook({ currency: "USD" });
+  ok(r.body.ignored && !r.calls.length, "webhook: another currency is ignored");
+  r = await hook({}, { stored: "order_NEWER999", receipt: "AST27-QQQQQQ" });
+  ok(!r.paidReference && r.calls.every((c) => c.p_receipt !== "AST27-VVVVVV"), "webhook: a reference in the browser's notes never picks the registration");
+}
+
+console.log("\n# editing a saved registration");
+{
+  const body = { idempotency_key: crypto.randomUUID(), program_slug: "photography", student_name: "Asha K", phone: "9876543210", email: "a@example.com", college_name: "Test College", course: "BCA", year: "2" };
+  const s = buildRegisterSchema("photography");
+  ok(s.safeParse(body).success, "a new registration needs no reference");
+  ok(s.safeParse({ ...body, prior_reference: "ast27-abcdef" }).data?.prior_reference === "AST27-ABCDEF", "an edit carries its reference");
+  ok(!s.safeParse({ ...body, prior_reference: "x' or 1=1" }).success, "a malformed reference is rejected");
+}
 
 console.log("\n# payment actions");
 const pa = (b) => payActionSchema.safeParse(b).success;

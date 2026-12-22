@@ -155,7 +155,8 @@ Set them in `.env.local` and in Vercel → Project → Settings → Environment 
 `20261208000008_marketing_game_2027.sql` (Marketing Game, Department of Commerce: insert only, closed, fee/team TBA),
 `20261209000009_simple_razorpay.sql` (the simple Unpaid → Paid flow, first with Razorpay).
 010 (`cash_at_desk`: pay cash at the desk + QR pass) applied 2026-12-13 via the Supabase MCP.
-011 (`upi_qr`: `submit_upi_payment` now works from Unpaid, `admin_review_payment` refuses a full program, the gateway functions are dropped) written 2026-12-14. **Not applied yet**: apply it with the Supabase MCP or the SQL Editor before the first UPI payment.
+013 (`resubmit_owner`: changing an Unpaid registration needs its reference or the same email) written 2026-12-22. **Not applied yet**: apply it with the Supabase MCP or the SQL Editor.
+011 (`upi_qr`: `submit_upi_payment` now works from Unpaid, `admin_review_payment` refuses a full program, the gateway functions are dropped) applied 2026-12-17, with 010 and 012 (checked against the live migration list 2026-12-22).
 001-009 are applied to `calokrfipiopedzrtxeb` (via the Supabase MCP, `apply_migration`; 007 on 2026-12-08, 008 and 009 on 2026-12-08).
 For a new project: SQL Editor (paste each in order) or `npx supabase db push`.
 

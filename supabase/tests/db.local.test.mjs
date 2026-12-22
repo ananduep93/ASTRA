@@ -125,6 +125,17 @@ ok((await one("select count(*)::int c from public.registrations where phone='900
 const row = await one("select team_members, team_name, is_team, program_name, student_id, course, year from public.registrations where reference=$1", [a.reference]);
 ok(row.team_members[0].phone === "9000000002" && row.team_name === "Team A2" && row.is_team && row.program_name === "Test Team", "one wide row: team jsonb normalised, program name copied");
 
+// Migration 013: a phone number alone cannot change someone's Unpaid registration.
+// (Its own phone: one number may only send 5 forms per window.)
+const own = { ...tp, phone: "9000000011" };
+const o1 = await register(reg({ ...own, idempotency_key: crypto.randomUUID() }));
+const hijack = await register(reg({ ...own, idempotency_key: crypto.randomUUID(), student_name: "Someone Else", email: "other@example.com" }));
+ok(hijack.error === "duplicate" && !hijack.reference, "same phone, another email, no reference: refused, no reference leaked");
+ok((await register(reg({ ...own, idempotency_key: crypto.randomUUID(), email: "other@example.com", prior_reference: "AST27-ZZZZZZ" }))).error === "duplicate", "a wrong reference is refused");
+ok((await one("select student_name from public.registrations where reference=$1", [o1.reference])).student_name === "Test Person", "the first student's details are untouched");
+const edit = await register(reg({ ...own, idempotency_key: crypto.randomUUID(), email: "new@example.com", prior_reference: o1.reference.toLowerCase() }));
+ok(edit.ok && edit.resubmitted && edit.reference === o1.reference, "with its reference, even the email can be corrected (Back from the pay step)");
+
 console.log("\n# UPI QR: send the UTR from an Unpaid registration, an admin verifies");
 const pay = (ref, phone, utr, upi = "anu@okaxis", name = "Anu Test") => server(async () => (await one("select public.submit_upi_payment($1,$2,$3,$4,$5) r", [ref, phone, utr, upi, name])).r);
 ok((await pay(a.reference, "9999999999", "123456789012")).error === "not_found", "wrong phone cannot pay");

@@ -29,6 +29,7 @@ import { prizeRows } from "@/lib/prizes";
 import { messageFor, post } from "@/lib/messages";
 import { registerCopy as COPY, statusLabel } from "@/data/register";
 import { cardImageUrl } from "@/lib/cardImage";
+import { UPI_QR_ON } from "@/data/site";
 import { colors } from "@/lib/theme";
 import HoldButton from "@/components/HoldButton/HoldButton";
 import SlideCommit from "@/components/SlideCommit/SlideCommit";
@@ -39,7 +40,6 @@ import { programs as PROGRAM_DATA } from "@/data/programs";
 const cardFor = (id) => PROGRAM_DATA.find((p) => p.id === id)?.card ?? null;
 
 const QR_SRC = "/payments/upi-qr.png"; // the college UPI QR (the server also sends the path)
-const SHOW_UPI_QR = false; // "Pay by UPI QR" choice on the pay step. Off: Razorpay takes UPI. true brings it back.
 const CHECKOUT_JS = "https://checkout.razorpay.com/v1/checkout.js"; // Razorpay Standard Checkout
 // Valid under the browser's "v" regex flag (a bare "-" inside [...] is not).
 export const PHONE_PATTERN = String.raw`(\+?91|0)?[\s\-]*[6-9]([\s\-]*[0-9]){9}\s*`;
@@ -158,6 +158,7 @@ export default function RegisterForm({ slug, onPick, headingId }) {
           <DetailsForm
             program={program}
             initial={pending?.slug === program.id && !pending.done ? pending.form : null}
+            prior={pending?.slug === program.id && !pending.done ? pending.reference : null}
             onDone={(p) => finishPending(p)}
             onError={(code) => {
               if (code === "sold_out" || code === "closed") {
@@ -311,7 +312,7 @@ function Brief({ live, program, onNext }) {
 }
 
 /* ------------------------------------------------------------ form */
-function DetailsForm({ program, initial, onDone, onError }) {
+function DetailsForm({ program, initial, prior, onDone, onError }) {
   const config = formFor(program.id); // this program's own form (data/registration-forms.js)
   const extra = config.fields ?? [];
   const extraKeys = extra.map((f) => f.key);
@@ -367,6 +368,7 @@ function DetailsForm({ program, initial, onDone, onError }) {
       // Only this program's own questions: the server rejects any other key.
       extra: Object.fromEntries(extraKeys.map((k) => [k, form.extra[k] ?? ""])),
       website: form.website,
+      ...(prior ? { prior_reference: prior } : {}), // editing a saved registration: proof that it is ours
     });
     setBusy(false);
     if (!res.ok) {
@@ -662,12 +664,12 @@ function PayStep({ pending, onDone, setError }) {
         <Field label={COPY.phoneAgain} value={phone} onChange={(e) => setPhone(e.target.value)} type="tel" inputMode="tel" autoComplete="tel-national" required pattern={PHONE_PATTERN} maxLength={20} />
       )}
       {/* How to pay: online (Razorpay: UPI, card, net banking) or cash at the desk on the day.
-          The UPI QR choice is off (SHOW_UPI_QR); its form and the admin UTR check still work. */}
+          The UPI QR choice is off (UPI_QR_ON, data/site.js), here and on the server. */}
       <fieldset className="reg-ways">
         <legend className="reg-label">{COPY.payHow}</legend>
         {[
           showOnline && ["online", COPY.wayOnline, COPY.wayOnlineNote],
-          SHOW_UPI_QR && ["upi", COPY.wayUpi, COPY.wayUpiNote],
+          UPI_QR_ON && ["upi", COPY.wayUpi, COPY.wayUpiNote],
           ["cash", COPY.wayCash, COPY.wayCashNote],
         ].filter(Boolean).map(([id, label, hint]) => (
           <label key={id} className="reg-way" data-on={way === id ? "" : undefined}>

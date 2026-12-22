@@ -8,6 +8,7 @@
 // It creates two hidden test programs (slugs zz-live-*, not in data/programs.js, so the site never
 // shows them), turns the master switch on for the run, and puts everything back at the end:
 // test rows are deleted, the master switch is restored. Nothing else is touched.
+import { UPI_QR_ON } from "../../data/site.js";
 import { createClient } from "@supabase/supabase-js";
 
 const SITE = process.env.SITE ?? "http://localhost:3000";
@@ -100,9 +101,13 @@ try {
   fd.set("reference", twins[0].reference); fd.set("phone", same.phone); fd.set("utr", String(Date.now()).slice(-12).padStart(12, "7"));
   fd.set("payer_upi_id", "livetest@okaxis"); fd.set("payer_name", "Live Test");
   const pay = await fetch(`${SITE}/api/register/payment`, { method: "POST", body: fd }).then((r) => r.json());
+  if (!UPI_QR_ON) {
+    ok(pay.ok === false && pay.error === "invalid", "UPI QR is off: the server refuses a UTR", JSON.stringify(pay));
+  } else {
   ok(pay.ok && pay.status === "payment_submitted" && !("id" in pay), "payment submitted, no internal id returned", JSON.stringify(pay));
   const { data: paid } = await admin.from("registrations").select("payment_method, payer_upi_id, payer_name, paid_at, held_until").eq("idempotency_key", same.idempotency_key).single();
   ok(paid?.payment_method === "upi_qr" && paid.payer_upi_id === "livetest@okaxis" && paid.paid_at && !paid.held_until, "payment columns on the row", JSON.stringify(paid));
+  }
 
   console.log("\n# 6. admin is protected");
   const r = await fetch(`${SITE}/admin/payments`, { redirect: "manual" });

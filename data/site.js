@@ -20,6 +20,13 @@ export const TBA = "TBA";
 export const REGISTRATION_OPEN = true;
 export const REGISTRATION_URL = "/register"; // our own form (app/register). Still off until REGISTRATION_OPEN = true.
 
+/**
+ * "Pay by UPI QR" (scan the college QR, then send the UTR). One switch for the site AND the server:
+ * while it is false the pay step hides the choice and /api/register/payment refuses UTRs, so nobody
+ * can send made-up ones (a sent UTR counts as a seat until an admin rejects it).
+ */
+export const UPI_QR_ON = false;
+
 /** True when Register should be a real, working link. */
 export const registrationLive = () => REGISTRATION_OPEN && REGISTRATION_URL.trim() !== "";
 

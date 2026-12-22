@@ -52,6 +52,7 @@ export async function POST(request) {
       team_members: v.team_members.map((m) => ({ name: m.name, phone: m.phone || "", student_id: m.student_id || "" })),
       extra,
       website: "",
+      ...(v.prior_reference ? { prior_reference: v.prior_reference } : {}),
       // Only this server can ask for a test registration, and only in test mode (never in production).
       ...(isTestMode() ? { test: "true" } : {}),
     },
