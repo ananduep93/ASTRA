@@ -10,7 +10,8 @@
 import { useEffect, useRef } from "react";
 import { reels } from "@/data/memories";
 import { REDUCED_MOTION_QUERY } from "@/lib/motion";
-import { addScene } from "./engine";
+import { addScene, scrollYFor } from "./engine";
+import NeonLogo from "./NeonLogo";
 import { COPY } from "./copy";
 
 const clamp01 = (t) => (t < 0 ? 0 : t > 1 ? 1 : t);
@@ -21,6 +22,9 @@ const easeOut = (t) => 1 - Math.pow(1 - t, 4);
 export default function ReelStage() {
   const section = useRef(null);
   const cards = useRef(null);
+  const climber = useRef(null);
+  const ledge = useRef(null);
+  const webs = useRef(null);
   const title = useRef(null);
 
   useEffect(() => {
@@ -50,7 +54,88 @@ export default function ReelStage() {
     );
     els.forEach((e) => io.observe(e));
 
+    const strands = [...webs.current.querySelectorAll(".fxr-strand")];
+    // The sticky stage moves upwards after release. Counter that travel at
+    // the ledge, without touching the browser scrollbar or its hit area.
+    const drawPerch = (S, distance, progress) => {
+      const climb = span(distance / height, -0.54, -0.16);
+      const step = Math.sin(climb * Math.PI * 3);
+      const rise = easeInOut(climb) - step * step * 0.035;
+      const settle = easeInOut(span(climb, 0.64, 1));
+      const brace = easeInOut(span(progress, 0.46, 0.8));
+      const unit = Math.min(1.65, S.vw / 426, height / 510);
+      const edgeX = S.vw - 8;
+      const edgeY = height * 0.29 + Math.max(0, distance);
+      const ledgeIn = easeOut(span(climb, 0.48, 1));
+      ledge.current.setAttribute("transform",
+        `translate(${edgeX + 70 * unit * (1 - ledgeIn)} ${edgeY}) scale(${unit})`
+      );
+      // Mirror the supplied right-facing pose about the planted hand.
+      const pose = new DOMMatrix()
+        .translate(edgeX, edgeY + height * 0.66 * (1 - rise))
+        .scale(unit)
+        .translate(-34 + (1 - settle) * (5 + 4 * step), 0)
+        .rotate((1 - settle) * (-32 + 9 * step) + 10 * brace)
+        .scale(-1, 1)
+        .translate(-34, -77);
+      climber.current.setAttribute("transform", pose.toString());
+      webs.current.style.opacity = span(climb, 0, 0.12) * (1 - span(progress, 0.91, 1));
+      return pose.transformPoint({ x: 86, y: 25 });
+    };
+
+    const drawExit = (S, progress, wrist, distance) => {
+      const phone = S.vw < 700;
+      const gather = phone ? easeInOut(span(progress, 0, 0.28)) : 0;
+      const pull = easeInOut(span(progress, 0.45, 0.96));
+      const anchorX = wrist.x;
+      const anchorY = wrist.y;
+      const fade = span(progress, 0.83, 0.96);
+      title.current.style.opacity = 1 - span(progress, 0.25, 0.95);
+
+      els.forEach((el, i) => {
+        const side = i - 1;
+        // Fan the phone row back into view before the threads tighten.
+        const start = phone ? (i - 2) * S.vw * 0.65 : homes[i];
+        const home = start + (side * S.vw * 0.29 - start) * gather;
+        const x = home + (anchorX - S.vw / 2 - home) * pull;
+        const rowY = centerY + Math.max(0, distance) * 0.65;
+        const y = rowY + (anchorY - rowY) * pull;
+        const size = phone ? (i === 2 ? 1 : 0.88) * (1 - gather) + 0.44 * gather : 1;
+        const scale = size * (1 - 0.94 * pull);
+        el.style.opacity = 1 - fade;
+        el.style.transform = `translate3d(${x - homes[i]}px,${y - centerY}px,0) rotate(${side * (6 * gather + 32 * pull)}deg) scale(${scale})`;
+
+        const shot = easeOut(span(progress, 0.12 + i * 0.035, 0.34 + i * 0.035));
+        const group = strands[i];
+        group.style.visibility = shot > 0 ? "visible" : "hidden";
+        const dx = S.vw / 2 + x - anchorX;
+        const dy = y - anchorY;
+        group.setAttribute("transform", `translate(${anchorX} ${anchorY})`);
+        // Two loose filaments straighten as the main strand takes the load.
+        const tipX = dx * shot;
+        const tipY = dy * shot;
+        const bow = 18 * shot * (1 - pull);
+        group.firstElementChild.setAttribute("d", `M0 0 L${tipX} ${tipY}`);
+        group.children[1].setAttribute("d",
+          `M0 0 Q${tipX / 2 - bow} ${tipY / 2} ${tipX} ${tipY} Q${tipX / 2 + bow} ${tipY / 2} 0 0`
+        );
+        const spread = easeOut(span(progress, 0.29 + i * 0.035, 0.45)) * scale;
+        group.lastElementChild.setAttribute("transform", `translate(${dx} ${dy}) scale(${spread})`);
+      });
+    };
+
     const draw = (S) => {
+      const distance = S.y - S.top - S.h + height;
+      const progress = span(distance, -0.16 * height, 0.48 * height);
+      const wrist = distance > -0.54 * height ? drawPerch(S, distance, progress) : null;
+      if (progress > 0) {
+        drawExit(S, progress, wrist, distance);
+        return;
+      }
+      if (!wrist) webs.current.style.opacity = 0;
+      for (const strand of strands) strand.style.visibility = "hidden";
+      els.forEach((el) => { el.style.opacity = ""; });
+      title.current.style.opacity = 1;
       const phone = S.vw < 700;
       if (phone) {
         // Phones: the reels are big (60vw wide) and stand in a row; the scroll pans along it,
@@ -93,14 +178,18 @@ export default function ReelStage() {
       const tt = span(S.p, 0.0, 0.7);
       title.current.style.transform = `translate3d(${(6 - tt * 8).toFixed(2)}vw,0,0)`;
     };
-    // Where each reel sits with no transform, as px from the screen centre (phones only).
+    // Cache untransformed card centres so the web tips stay attached at every size.
     const homes = [];
-    const measure = () => {
+    let centerY, height;
+    const measure = ({ vw }) => {
+      const stage = webs.current.getBoundingClientRect();
+      height = stage.height;
+      centerY = cards.current.getBoundingClientRect().top - stage.top + cards.current.offsetHeight / 2;
       els.forEach((el, i) => {
         const prev = el.style.transform;
         el.style.transform = "none";
         const r = el.getBoundingClientRect();
-        homes[i] = r.left + r.width / 2 - window.innerWidth / 2;
+        homes[i] = r.left + r.width / 2 - vw / 2;
         el.style.transform = prev;
       });
     };
@@ -110,6 +199,13 @@ export default function ReelStage() {
       io.disconnect();
     };
   }, []);
+
+  // Tab and Shift+Tab can reach a card outside the clipped phone row.
+  const revealFocused = (event, index) => {
+    if (!event.currentTarget.matches(":focus-visible") || window.matchMedia(REDUCED_MOTION_QUERY).matches) return;
+    const p = document.documentElement.clientWidth < 700 ? [0.1, 0.5, 0.9][index] : 0.7;
+    window.scrollTo({ top: scrollYFor(section.current, p), behavior: "instant" });
+  };
 
   const toggleSound = (e) => {
     const reel = e.currentTarget.closest(".fxr-reel");
@@ -129,21 +225,44 @@ export default function ReelStage() {
     <section ref={section} className="fxr" data-tone="dark" aria-labelledby="fxr-title">
       <div className="fxr-stage">
         <h2 id="fxr-title" ref={title} className="fxr-title">
+          <NeonLogo />
           {COPY.reels.title.map((l) => (
-            <span key={l}>{l}</span>
+            <span key={l}>{l}<i aria-hidden="true" /></span>
           ))}
         </h2>
         <ul ref={cards} className="fxr-reels">
-          {reels.map((r) => (
+          {reels.map((r, i) => (
             <li key={r.src} className="fxr-reel" data-sound="false">
               <video src={r.src} poster={r.poster} muted loop playsInline preload="none" aria-label={r.label} />
-              <button type="button" className="fxr-sound" onClick={toggleSound}>
+              <button type="button" className="fxr-sound" onFocus={(e) => revealFocused(e, i)} onClick={toggleSound}>
                 <span className="fxr-sound-on">{COPY.reels.sound}</span>
                 <span className="fxr-sound-off">{COPY.reels.mute}</span>
               </button>
             </li>
           ))}
         </ul>
+        <svg ref={webs} className="fxr-webs" aria-hidden="true">
+          {reels.map((r) => (
+            <g key={r.src} className="fxr-strand">
+              <path strokeWidth="2.5" />
+              <path strokeWidth="1" />
+              <g>
+                {[0, 60, 120, 180, 240, 300].map((angle) => (
+                  <path key={angle} transform={`rotate(${angle})`}
+                    d="M0 0 L0 -51 M0 -35 Q12 -20 30.31 -17.5 M0 -18 Q6 -10 15.59 -9" />
+                ))}
+              </g>
+            </g>
+          ))}
+          <g ref={ledge} stroke="none" fill="var(--ink)">
+            <path d="M-40 0H0V90L-9 78V28L-40 8Z" />
+            <path d="M-54 -4H0V5H-54Z" />
+            <path fill="var(--accent)" d="M-52 -2H-4V0H-52Z" />
+          </g>
+          {/* User-supplied pose for local preview. Source:
+              https://wallpapers.com/png/spider-man-crouching-web-shooting-pose-h23lplat9natrgd9.html */}
+          <image ref={climber} href="/reels/perch.png" width="100" height="101" />
+        </svg>
       </div>
     </section>
   );
