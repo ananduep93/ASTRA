@@ -1556,6 +1556,7 @@
     width: min(15rem, 100%);
   }
   .reg-pass-program {
+    max-width: calc(100% - 5.75rem);
     font-size: 1.2rem;
   }
 }
