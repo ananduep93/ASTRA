@@ -67,24 +67,26 @@ export default function PhotoTunnel() {
       // The reels slide over this stage's last screen: everything finishes before that (pc).
       const pc = Math.max(0.5, (S.h - 2 * S.vh) / Math.max(1, S.h - S.vh));
       const fly = easeInOut(span(S.p, 0.0, pc * 0.84));
-      const travel = N * g.gap - g.persp * 0.25; // the last photo stops a little in front of the screen plane
+      const lead = g.persp * 0.3; // the photos hang a little deeper than the title
+      const travel = lead + N * g.gap - g.persp * 0.25; // the last photo stops a little in front of the screen plane
       const cam = fly * travel;
       // The title sits at depth 0: it rushes past first.
       const tz = cam;
       const ta = 1 - clamp01((tz - g.persp * 0.35) / (g.persp * 0.45));
+      const reveal = clamp01((tz - g.persp * 0.5) / (g.persp * 0.4)); // the photos come up as the title goes
       title.current.style.transform = `translate3d(-50%,-50%,${Math.min(tz, g.persp * 0.9).toFixed(1)}px)`;
       title.current.style.opacity = ta.toFixed(3);
       let cap = -1;
       els.forEach((el, i) => {
         const spot = SPOTS[i % SPOTS.length];
-        const z = -(i + 1) * g.gap + cam; // < 0: ahead of the camera
+        const z = -lead - (i + 1) * g.gap + cam; // < 0: ahead of the camera
         const last = i === N - 1;
         const far = -4.2 * g.gap;
         if (z < far || (!last && z > g.persp * 0.92)) {
           if (el.style.visibility !== "hidden") el.style.visibility = "hidden";
           return;
         }
-        if (el.style.visibility === "hidden") el.style.visibility = "visible";
+        if (el.style.visibility !== "visible") el.style.visibility = "visible"; // the CSS starts them hidden
         const fadeIn = clamp01((z - far) / (1.8 * g.gap));
         const fadeOut = last ? 1 : 1 - clamp01((z - g.persp * 0.45) / (g.persp * 0.4));
         const sx = (g.phone ? spot.px : spot.x) * g.vw;
@@ -100,7 +102,7 @@ export default function PhotoTunnel() {
           const k = g.persp / Math.max(1, g.persp - z);
           scale = 1 + (cover / k - 1) * open;
         }
-        el.style.opacity = (fadeIn * fadeOut).toFixed(3);
+        el.style.opacity = (fadeIn * fadeOut * reveal).toFixed(3);
         el.style.transform = `translate3d(calc(-50% + ${sx.toFixed(1)}px), calc(-50% + ${sy.toFixed(1)}px), ${z.toFixed(1)}px) scale(${scale.toFixed(4)})`;
         if (z > -g.gap * 0.9 && z < g.persp * 0.6) cap = i;
       });

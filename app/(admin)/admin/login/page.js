@@ -1,5 +1,5 @@
 // /admin/login: email + password, handled by a SERVER ACTION (app/(admin)/admin/actions.js login).
-// No public sign-up. Rate limited per IP and per email, locked for 15 minutes after 5 failures.
+// No public sign-up. 5 failures lock that device / network for 15 minutes (lib/server/session.js loginLimits).
 import { Suspense } from "react";
 import LoginForm from "@/components/AdminLogin";
 

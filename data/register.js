@@ -26,6 +26,7 @@ export const registerCopy = {
   closedNote: "Registration is not open yet. Already registered? Check your status.",
   loading: "Loading…",
   offline: "Live program info is unavailable right now. Please try again in a moment.",
+  tryAgain: "Try again",
   noneOpen: "No program is open for registration yet.",
   opensSoon: "Opens soon",
   soldOut: "Full",
@@ -50,6 +51,8 @@ export const registerCopy = {
   removeMember: (n) => `Remove member ${n}`,
   choose: "Choose…",
   holdNote: "When you continue, your details will be saved as Unpaid. Then you choose how to pay: online (UPI, card or net banking) or cash at the desk.",
+  priorRef: "Reference code (only to change an Unpaid registration)",
+  priorRefHint: "It is on your pay step or cash pass, like AST27-XXXXXX.",
   holdSeat: "Continue to payment", // the note above says the details will be saved first
   holdSeatHold: "Hold to continue to payment", // the HoldButton label: press and hold to save
   holdTapHint: "Press and hold the button until it fills to save your details.",

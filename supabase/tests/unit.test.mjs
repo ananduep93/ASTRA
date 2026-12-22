@@ -5,6 +5,7 @@ import { readFilters, registrationsQuery } from "../../lib/server/adminQueries.j
 import { buildRegisterSchema, payActionSchema, paymentSchema, codeFor } from "../../lib/server/validate.js";
 import { rowFor } from "../../lib/server/sheetsRow.js";
 import { hmacOk, razorpay } from "../../lib/server/payments/razorpay.js";
+import { signDevice, knownDevice, loginLimits } from "../../lib/server/session.js";
 import { env } from "../../lib/server/env.js";
 import crypto from "node:crypto";
 import { programs } from "../../data/programs.js";
@@ -168,6 +169,25 @@ ok(rowFor({ ...reg, status: "confirmed", payment_method: "gateway", payment_prov
 ok(rowFor({ ...reg, status: "confirmed", payment_method: "upi_qr", payment_provider: "upi_qr", payment_mode: "upi" }, "Verified")[7] === "UPI QR", "a verified UPI QR payment named");
 ok(rowFor({ ...reg, status: "payment_submitted", payment_method: "upi_qr", payment_provider: "upi_qr", payment_mode: "upi" }, "UPI payment submitted")[7] === "UPI QR (awaiting verification)", "a UPI QR payment waiting for an admin says so");
 ok(!JSON.stringify(row).includes("@"), "no email in the backup row");
+
+console.log("\n# admin login: a stranger cannot lock an admin out");
+{
+  const had = process.env.SUPABASE_SECRET_KEY;
+  process.env.SUPABASE_SECRET_KEY ??= "unit-test-only";
+  const cookie = await signDevice("admin@example.com");
+  const id = await knownDevice(cookie, "admin@example.com");
+  ok(Boolean(id), "a device that signed in before is known");
+  ok((await knownDevice(cookie, "other@example.com")) === null, "not for another email");
+  ok((await knownDevice(`${crypto.randomUUID()}.${cookie.split(".")[1]}`, "admin@example.com")) === null, "a changed device id is refused");
+  ok((await knownDevice(undefined, "admin@example.com")) === null && (await knownDevice("junk", "admin@example.com")) === null, "no cookie / junk: unknown");
+  ok((await knownDevice(await signDevice("admin@example.com", id), "admin@example.com")) === id, "signing in again keeps the same device");
+  const mine = loginLimits({ ip: "1.1.1.1", email: "admin@example.com", device: id }).map((l) => l.bucket);
+  const same = loginLimits({ ip: "1.1.1.1", email: "admin@example.com", device: null }).map((l) => l.bucket);
+  const far = loginLimits({ ip: "2.2.2.2", email: "admin@example.com", device: null });
+  ok(!mine.some((b) => same.includes(b)), "a stranger on the same Wi-Fi does not use up the admin's own tries");
+  ok(far[0].max === 5 && far[0].bucket !== same[0] && far[1].bucket === same[1], "strangers: 5 per network, one shared total per email");
+  if (had === undefined) delete process.env.SUPABASE_SECRET_KEY;
+}
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

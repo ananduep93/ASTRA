@@ -119,18 +119,20 @@ const tp = { idempotency_key: crypto.randomUUID(), program_slug: "test-team", ph
 const a = await register(reg(tp)), b = await register(reg(tp));
 ok(a.ok && b.ok && a.reference === b.reference, "same key -> same reference");
 ok((await one("select count(*)::int c from public.registrations where idempotency_key=$1", [tp.idempotency_key])).c === 1, "one row for that key");
-const a2 = await register(reg({ ...tp, idempotency_key: crypto.randomUUID(), team_name: "Team A2" }));
+const a2 = await register(reg({ ...tp, idempotency_key: crypto.randomUUID(), team_name: "Team A2", prior_reference: a.reference }));
 ok(a2.ok && a2.reference === a.reference && a2.resubmitted, "same phone + program while Unpaid: details updated, same reference");
 ok((await one("select count(*)::int c from public.registrations where phone='9000000001' and program_slug='test-team'")).c === 1, "still one row");
 const row = await one("select team_members, team_name, is_team, program_name, student_id, course, year from public.registrations where reference=$1", [a.reference]);
 ok(row.team_members[0].phone === "9000000002" && row.team_name === "Team A2" && row.is_team && row.program_name === "Test Team", "one wide row: team jsonb normalised, program name copied");
 
-// Migration 013: a phone number alone cannot change someone's Unpaid registration.
+// Migrations 013 + 014: a phone number, even with the email, cannot change someone's Unpaid registration.
 // (Its own phone: one number may only send 5 forms per window.)
 const own = { ...tp, phone: "9000000011" };
 const o1 = await register(reg({ ...own, idempotency_key: crypto.randomUUID() }));
 const hijack = await register(reg({ ...own, idempotency_key: crypto.randomUUID(), student_name: "Someone Else", email: "other@example.com" }));
 ok(hijack.error === "duplicate" && !hijack.reference, "same phone, another email, no reference: refused, no reference leaked");
+const both = await register(reg({ ...own, idempotency_key: crypto.randomUUID(), student_name: "Someone Else" }));
+ok(both.error === "duplicate" && !both.reference, "same phone AND same email, no reference: refused, no reference leaked");
 ok((await register(reg({ ...own, idempotency_key: crypto.randomUUID(), email: "other@example.com", prior_reference: "AST27-ZZZZZZ" }))).error === "duplicate", "a wrong reference is refused");
 ok((await one("select student_name from public.registrations where reference=$1", [o1.reference])).student_name === "Test Person", "the first student's details are untouched");
 const edit = await register(reg({ ...own, idempotency_key: crypto.randomUUID(), email: "new@example.com", prior_reference: o1.reference.toLowerCase() }));
@@ -237,7 +239,7 @@ ok((await register(reg({ phone: "9600000001", program_slug: "photography" }))).e
 // ... the server's test flag lets it through, same rules otherwise, row marked is_test
 const t1 = await register(reg({ phone: "9600000001", program_slug: "photography", test: "true" }));
 ok(t1.ok && t1.is_test === true && t1.amount_paise === 10000, "test flag: closed program accepted, is_test, draft fee charged");
-ok((await register(reg({ phone: "9600000001", program_slug: "photography", test: "true" }))).reference === t1.reference, "test mode keeps one registration per phone + program (resubmit)");
+ok((await register(reg({ phone: "9600000001", program_slug: "photography", test: "true", prior_reference: t1.reference }))).reference === t1.reference, "test mode keeps one registration per phone + program (resubmit)");
 ok((await pay(t1.reference, "9600000001", "123456789013")).error === "wrong_status", "no UPI payment for a test row");
 ok((await server(async () => (await one("select public.set_gateway_order($1,$2,$3,$4) r", [t1.reference, "9600000001", "order_TTTTTTTT1", 10000])).r)).error === "wrong_status", "no Razorpay order for a test row");
 const tpay = (ref, phone, success) => server(async () => (await one("select public.submit_test_payment($1,$2,$3) r", [ref, phone, success])).r);

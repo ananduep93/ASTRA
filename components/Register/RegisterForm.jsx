@@ -226,10 +226,22 @@ function MissionFile({ program }) {
   );
 }
 
+/** The live program info could not be loaded: say so, and let the visitor load it again. */
+function Offline() {
+  return (
+    <div className="reg-form">
+      <p className="reg-error" role="alert">{COPY.offline}</p>
+      <div className="reg-actions">
+        <button type="button" className="reg-btn reg-btn--ghost" onClick={reloadLivePrograms}>{COPY.tryAgain}</button>
+      </div>
+    </div>
+  );
+}
+
 /* ------------------------------------------------------------ pick */
 function Picker({ live, onPick }) {
   if (live.status === "loading") return <p className="reg-note" aria-live="polite">{COPY.loading}</p>;
-  if (live.status === "failed") return <p className="reg-error" role="alert">{COPY.offline}</p>;
+  if (live.status === "failed") return <Offline />;
   if (!live.open) return <p className="reg-note">{COPY.closedNote}</p>;
   return (
     <ul className="reg-picks">
@@ -272,7 +284,7 @@ function Brief({ live, program, onNext }) {
   const full = program.seatsLeft === 0;
   return (
     <div className="reg-form">
-      {live.status === "failed" && <p className="reg-error" role="alert">{COPY.offline}</p>}
+      {live.status === "failed" && <Offline />}
       <dl className="reg-specs">
         <div><dt>{COPY.fee}</dt><dd>{program.fee}</dd></div>
         <div><dt>{COPY.team}</dt><dd>{teamText(program)}</dd></div>
@@ -331,6 +343,8 @@ function DetailsForm({ program, initial, prior, onDone, onError }) {
     return { ...base, phone: "", email: "", extra: d.extra ?? {}, members, website: "" };
   });
   const [bad, setBad] = useState(null); // field key with a server error
+  const [askRef, setAskRef] = useState(false); // "duplicate": the reference code lets its owner change it
+  const [refCode, setRefCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [tapHint, setTapHint] = useState(false); // a quick tap on the hold button shows "press and hold"
   const formRef = useRef(null);
@@ -368,11 +382,13 @@ function DetailsForm({ program, initial, prior, onDone, onError }) {
       // Only this program's own questions: the server rejects any other key.
       extra: Object.fromEntries(extraKeys.map((k) => [k, form.extra[k] ?? ""])),
       website: form.website,
-      ...(prior ? { prior_reference: prior } : {}), // editing a saved registration: proof that it is ours
+      // Editing a saved registration: its reference code proves that it is ours.
+      ...(prior || refCode.trim() ? { prior_reference: refCode.trim() || prior } : {}),
     });
     setBusy(false);
     if (!res.ok) {
       setBad(FIELD_OF[res.error] ?? null);
+      if (res.error === "duplicate") setAskRef(true);
       return onError(res.error);
     }
     write(DRAFT(program.id), null);
@@ -476,6 +492,18 @@ function DetailsForm({ program, initial, prior, onDone, onError }) {
           <input type="text" name="website" tabIndex={-1} autoComplete="off" value={form.website} onChange={set("website")} />
         </label>
       </div>
+      {askRef && (
+        <Field
+          label={COPY.priorRef}
+          hint={COPY.priorRefHint}
+          value={refCode}
+          onChange={(e) => setRefCode(e.target.value)}
+          autoComplete="off"
+          placeholder="AST27-XXXXXX"
+          pattern="\s*[Aa][Ss][Tt]27-[A-Za-z0-9]{6}\s*"
+          maxLength={20}
+        />
+      )}
       <p className="reg-note">{COPY.holdNote}</p>
       <div className="reg-actions">
         {/* Hold to confirm: a full hold submits the form (requestSubmit runs the browser's own field checks first). */}

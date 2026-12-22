@@ -1001,12 +1001,13 @@ html.fx-js .fxh-word:not([data-fitted]) {
   font-weight: 800;
   font-size: clamp(76px, 17vw, 300px);
   line-height: 0.84;
-  letter-spacing: -0.045em;
+  letter-spacing: -0.02em;
 }
 .fxt-title span {
   display: block;
 }
 .fxt-title span:last-child {
+  letter-spacing: 0.01em; /* outlined digits must not cross each other */
   color: transparent;
   -webkit-text-stroke: 2px var(--accent);
 }
@@ -1515,6 +1516,7 @@ html.fx-js .fxh-word:not([data-fitted]) {
   }
   html.fx-js .fxt-title-wrap {
     position: absolute;
+    z-index: 1; /* nearer than the photos, so never behind them */
     left: 50%;
     top: 50%;
     width: 100%;

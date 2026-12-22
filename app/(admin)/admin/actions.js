@@ -13,7 +13,7 @@ import { authClient, getAdmin, inScope, canWrite, ROLES } from "@/lib/server/aut
 import { db, rpc } from "@/lib/server/db";
 import { clientIp } from "@/lib/server/request";
 import { normPhone } from "@/lib/server/validate";
-import { IDLE_COOKIE, AUTH_COOKIE_OPTIONS, signSeen } from "@/lib/server/session";
+import { IDLE_COOKIE, AUTH_COOKIE_OPTIONS, signSeen, DEVICE_COOKIE, DEVICE_MAX_AGE, signDevice, knownDevice, loginLimits } from "@/lib/server/session";
 import { backupLater } from "@/lib/server/sheetsBackup";
 
 /* ------------------------------------------------------------ helpers */
@@ -54,7 +54,7 @@ async function regInScope(a, registrationId, fd) {
 
 /* ------------------------------------------------------------ login / logout */
 const LOGIN_IP_MAX = 20; // attempts per 15 min per IP
-const LOGIN_FAIL_MAX = 5; // failures per 15 min per email -> locked
+// Failures: 5 per 15 min, counted per device / network (lib/server/session.js loginLimits).
 const WINDOW = 900;
 
 export async function login(_prev, fd) {
@@ -70,12 +70,17 @@ export async function login(_prev, fd) {
   const sb = await authClient();
   if (!data || !sb) return { error: "Sign-in is not available right now." };
 
-  const ipOk = await rpc(data, "rate_limit", { p_bucket: `login:ip:${ip}`, p_max: LOGIN_IP_MAX, p_window: WINDOW, p_peek: false });
-  const emailOk = await rpc(data, "rate_limit", { p_bucket: `login-fail:${email}`, p_max: LOGIN_FAIL_MAX, p_window: WINDOW, p_peek: true });
-  if (ipOk !== true || emailOk !== true) return { error: "Too many attempts. Try again in 15 minutes." };
+  const jar = await cookies();
+  const device = await knownDevice(jar.get(DEVICE_COOKIE)?.value, email);
+  const limits = loginLimits({ ip, email, device });
+  const limit = (bucket, max, peek) => rpc(data, "rate_limit", { p_bucket: bucket, p_max: max, p_window: WINDOW, p_peek: peek });
+  // Everyone on the college Wi-Fi can share one IP: the total per IP does not count for a known device.
+  const ipOk = device ? true : await limit(`login:ip:${ip}`, LOGIN_IP_MAX, false);
+  const room = await Promise.all(limits.map((l) => limit(l.bucket, l.max, true)));
+  if (ipOk !== true || room.some((r) => r !== true)) return { error: "Too many attempts. Try again in 15 minutes." };
 
   const fail = async () => {
-    await rpc(data, "rate_limit", { p_bucket: `login-fail:${email}`, p_max: LOGIN_FAIL_MAX, p_window: WINDOW, p_peek: false });
+    await Promise.all(limits.map((l) => limit(l.bucket, l.max, false)));
     return generic;
   };
   const { data: auth, error } = await sb.auth.signInWithPassword({ email, password });
@@ -90,7 +95,9 @@ export async function login(_prev, fd) {
     actor: auth.user.id, actor_email: auth.user.email, action: "admin.login", entity: "admins", entity_id: auth.user.id, ip,
   });
   const seen = await signSeen(auth.user.id);
-  (await cookies()).set(IDLE_COOKIE, seen, { ...AUTH_COOKIE_OPTIONS, maxAge: 60 * 60 * 12 });
+  jar.set(IDLE_COOKIE, seen, { ...AUTH_COOKIE_OPTIONS, maxAge: 60 * 60 * 12 });
+  const dev = await signDevice(email, device ?? undefined);
+  if (dev) jar.set(DEVICE_COOKIE, dev, { ...AUTH_COOKIE_OPTIONS, path: "/admin", maxAge: DEVICE_MAX_AGE });
   redirect("/admin");
 }
 
