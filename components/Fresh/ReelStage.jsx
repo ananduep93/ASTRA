@@ -3,8 +3,8 @@
 /**
  * REELS (2026-12-21 redesign): the three 2026 reels. A sticky stage: the title sits big behind,
  * the middle reel rises and grows from the centre while the two others swing in from the sides,
- * then all three hold in a row, playing muted. One "Sound on" button per reel; only one plays
- * with sound at a time. Videos load nothing heavy before they come near (preload="none" + poster)
+ * then all three hold in a row, playing muted. Browsers only allow sound after a press, so
+ * each reel has one sound button that covers the whole video; only one plays with sound at a time. Videos load nothing heavy before they come near (preload="none" + poster)
  * and pause off screen. Reduced motion: no autoplay, the browser's own controls.
  */
 import { useEffect, useRef } from "react";
@@ -17,6 +17,16 @@ const clamp01 = (t) => (t < 0 ? 0 : t > 1 ? 1 : t);
 const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const span = (p, a, b) => clamp01((p - a) / (b - a));
 const easeOut = (t) => 1 - Math.pow(1 - t, 4);
+
+/** A small speaker: crossed out while muted, with waves while the reel plays aloud. */
+function Speaker({ on }) {
+  return (
+    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor" />
+      <path d={on ? "M15.5 9a4.2 4.2 0 0 1 0 6M18.3 6.5a8 8 0 0 1 0 11" : "m16 9.5 5 5m0-5-5 5"} />
+    </svg>
+  );
+}
 
 export default function ReelStage() {
   const section = useRef(null);
@@ -138,8 +148,8 @@ export default function ReelStage() {
             <li key={r.src} className="fxr-reel" data-sound="false">
               <video src={r.src} poster={r.poster} muted loop playsInline preload="none" aria-label={r.label} />
               <button type="button" className="fxr-sound" onClick={toggleSound}>
-                <span className="fxr-sound-on">{COPY.reels.sound}</span>
-                <span className="fxr-sound-off">{COPY.reels.mute}</span>
+                <span className="fxr-sound-on"><Speaker />{COPY.reels.sound}</span>
+                <span className="fxr-sound-off"><Speaker on />{COPY.reels.mute}</span>
               </button>
             </li>
           ))}

@@ -1108,10 +1108,11 @@ html.fx-js .fxh-word:not([data-fitted]) {
   left: 50%;
   bottom: 12px;
   translate: -50% 0;
-  padding: 8px 12px;
+  min-height: 44px;
+  padding: 0 16px;
   border-radius: 999px;
   border: 0;
-  background: rgb(11 11 12 / 0.6);
+  background: rgb(11 11 12 / 0.78);
   color: var(--paper);
   font: 600 11px/1 var(--astra-font-body), sans-serif;
   letter-spacing: 0.1em;
@@ -1120,16 +1121,31 @@ html.fx-js .fxh-word:not([data-fitted]) {
   cursor: pointer;
   backdrop-filter: blur(6px);
 }
+/* The button reaches over the whole reel (which clips it), so a press anywhere on the video works. */
+.fxr-sound::after {
+  content: "";
+  position: absolute;
+  inset: -100vmax;
+}
+.fxr-sound span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.fxr-sound:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
 .fxr-reel[data-sound="true"] .fxr-sound {
   background: var(--accent);
   color: var(--ink);
 }
-.fxr-sound-off,
+.fxr-sound .fxr-sound-off,
 .fxr-reel[data-sound="true"] .fxr-sound-on {
   display: none;
 }
 .fxr-reel[data-sound="true"] .fxr-sound-off {
-  display: inline;
+  display: inline-flex;
 }
 @media (max-width: 700px) {
   /* Phones: big reels (60vw wide, about two thirds of the screen tall). Without the scroll
@@ -1148,9 +1164,7 @@ html.fx-js .fxh-word:not([data-fitted]) {
     scroll-snap-align: center;
   }
   .fxr-sound {
-    padding: 12px 16px;
     font-size: 11px;
-    min-height: 44px;
   }
   .fxr-title {
     font-size: clamp(48px, 15vw, 90px);

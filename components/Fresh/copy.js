@@ -42,8 +42,8 @@ export const COPY = {
   },
   reels: {
     title: ["Relive", "the night"],
-    sound: "Sound on",
-    mute: "Sound off",
+    sound: "Tap for sound", // what a press does: "Sound on" read as if it already was
+    mute: "Mute",
   },
   about: {
     eyebrow: "About ASTRA",
