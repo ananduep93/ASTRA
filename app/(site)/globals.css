@@ -628,12 +628,6 @@ html[data-world="live"] .hero-title-wrap {
     display: none;
   }
 }
-.reg-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--astra-accent);
-}
 .reg-pill[data-live="true"] {
   border-color: transparent;
   background: var(--nav-fg, var(--astra-black));

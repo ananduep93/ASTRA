@@ -180,7 +180,7 @@ export default function Hero() {
 
         <div ref={head} className="fxh-head">
           <p className="fxh-eyebrow fxh-later">
-            <i className="fx-dot" /> {COPY.hero.eyebrow}
+            {COPY.hero.eyebrow}
           </p>
           <div className="fxh-word-box">
             <h1 id="fxh-title" className="fxh-word" ref={word} aria-label={`${WORD} ${COPY.hero.year}`}>

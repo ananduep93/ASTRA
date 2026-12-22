@@ -15,7 +15,6 @@ export default function SiteError({ error, retry }) {
     <main style={s.main}>
       <div style={s.box}>
         <p style={s.kicker}>
-          <span style={s.dot} aria-hidden="true" />
           Something went wrong
         </p>
         <h1 style={{ ...s.code, fontSize: "clamp(40px, 10vw, 72px)" }}>This page did not load</h1>

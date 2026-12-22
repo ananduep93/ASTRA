@@ -123,7 +123,7 @@ export default function PhotoTunnel() {
       <div ref={stage} className="fxt-stage">
         <div ref={title} className="fxt-title-wrap">
           <p className="fx-eyebrow">
-            <i className="fx-dot" /> {COPY.tunnel.sub}
+            {COPY.tunnel.sub}
           </p>
           <h2 id="fxt-title" className="fxt-title">
             {COPY.tunnel.title.map((l) => (

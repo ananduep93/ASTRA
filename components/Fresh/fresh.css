@@ -72,15 +72,6 @@ html.fx-locked body {
 }
 
 /* ---------------------------------------------------------------- shared bits */
-.fx-dot {
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--accent);
-  margin-right: 0.5em;
-  vertical-align: 0.06em;
-}
 .fx-eyebrow {
   font-size: 12px;
   font-weight: 600;

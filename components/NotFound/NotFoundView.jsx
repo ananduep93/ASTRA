@@ -33,7 +33,6 @@ export const s = {
     alignItems: "center",
     gap: 10,
   },
-  dot: { width: 8, height: 8, background: colors.accent, display: "inline-block" },
   text: { margin: 0, fontSize: 16, lineHeight: 1.5, opacity: 0.8 },
   links: { display: "flex", flexWrap: "wrap", gap: 12, justifyContent: "center", marginTop: 8 },
   link: {
@@ -57,7 +56,6 @@ export default function NotFoundView() {
         {/* eslint-disable-next-line @next/next/no-img-element -- a 16 KB mark, no optimiser needed on a 404 */}
         <img src="/brand/astra-mark.webp" alt="ASTRA 2027" width={56} height={56} />
         <p style={s.kicker}>
-          <span style={s.dot} aria-hidden="true" />
           Page not found
         </p>
         <h1 style={s.code}>404</h1>

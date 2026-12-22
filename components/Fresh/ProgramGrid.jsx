@@ -123,7 +123,7 @@ export default function ProgramGrid() {
       <div className="fxg-inner">
         <header id="top" tabIndex={-1} className="fxg-head">
           <p className="fx-eyebrow fxg-rise" style={{ "--d": 0 }}>
-            <i className="fx-dot" /> {site.name} · {site.facts[0].value} · {site.college}
+            {site.name} · {site.facts[0].value} · {site.college}
           </p>
           <h2 id="fxg-title" className="fxg-title" aria-label={`${total} ${COPY.programs.headline.join(" ")}`}>
             <span className="fxg-w" style={{ "--d": 1 }} aria-hidden="true">

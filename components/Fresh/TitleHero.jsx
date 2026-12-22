@@ -67,10 +67,7 @@ export default function TitleHero() {
             <span className="line" aria-hidden="true">2027</span>
           </h1>
           <div ref={foot} className="fxw-foot">
-            <p className="astra-cinematic-date">
-              <i />
-              February 5
-            </p>
+            <p className="astra-cinematic-date">February 5</p>
             <p className="astra-cinematic-cue fxw-cue" aria-hidden="true">
               Scroll
             </p>

@@ -35,7 +35,6 @@ export default function RegisterPill({ variant = "nav", className = "" }) {
           openRegisterPage(null, e.currentTarget);
         }}
       >
-        <span className="reg-dot" aria-hidden="true" />
         <span className="reg-k">{site.register.label}</span>
       </a>
     );

@@ -175,7 +175,7 @@ export default function ProgramRun() {
         <div ref={track} className="fxp-track">
           <div className="fxp-intro">
             <p className="fx-eyebrow">
-              <i className="fx-dot" /> {COPY.programs.eyebrow} · {total}
+              {COPY.programs.eyebrow} · {total}
             </p>
             <h2 id="fxp-title" className="fxp-title">
               <span className="fxp-title-line">

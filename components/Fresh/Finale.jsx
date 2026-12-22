@@ -75,7 +75,7 @@ export default function Finale() {
     <>
       <section ref={about} className="fxa" data-tone="dark" aria-labelledby="fxa-title">
         <p id="fxa-title" className="fx-eyebrow">
-          <i className="fx-dot" /> {COPY.about.eyebrow}
+          {COPY.about.eyebrow}
         </p>
         <p className="fxa-text">
           {LEAD.map((w, i) => (
