@@ -6,7 +6,7 @@ reduced motion go straight to the page (`lib/introCss.js`).
 
 Comic pages, then photo prints thrown onto a pile one at a time (`PRINTS` in `introFilm.js`: one per squad,
 everyone, the trophy), the chrome ASTRA 2027 with a clip in every letter, then the letters land on the
-hero's real title (measured from the page, so it also fits the phone hero). No Doom (removed 2026-12-23).
+hero's real title (measured from the page, on phones it is one line, like desktop). No Doom (removed 2026-12-23).
 
 | File | What it does |
 | --- | --- |
