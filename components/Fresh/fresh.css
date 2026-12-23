@@ -2285,134 +2285,14 @@ html:not([data-astra-cinematic]) .fxw-glow {
   }
 }
 
-/* ---- the hero on upright screens: the last frame of the intro as a poster. The title runs the width of
-   the screen (introStage.js measures it, so the film lands on it whatever its size), and the crowd
-   (public/home/crowd*.webp, drawn by the film itself) fills the bottom. The emblem is already in the navbar. */
-.fxw-house,
-.fxw-venue {
-  display: none;
-}
+/* ---- the hero on upright screens (phones): the same card as on a wide screen, with ASTRA 2027 on one
+   line, as wide as the screen allows. Both intro films measure the title, so they land on it as it is. */
 @media (orientation: portrait) {
-  .fxw-stage {
-    place-items: start stretch;
-    --fxw-side: clamp(1rem, 4.4vw, 3rem);
-    --fxw-pad: max(5.6rem, 13svh);
-    --fxw-size: min(calc((100vw - 2 * var(--fxw-side)) / 2.17), 25svh);
-    /* where the crowd begins: right under the date and venue */
-    --fxw-crowd: calc(var(--fxw-pad) + 1.8 * var(--fxw-size) + 2.6svh + min(11.5vw, 6.4svh) + 2.6rem);
-    padding: var(--fxw-pad) var(--fxw-side) 0;
-  }
-  .fxw .astra-cinematic-stack {
-    top: 0;
-    text-align: center;
-  }
-  .fxw-mark {
-    display: none;
-  }
   .fxw .fxw-title {
-    display: block;
-    width: fit-content;
-    margin-inline: auto;
-    font-size: var(--fxw-size);
-    line-height: 0.9;
-    transform-origin: 50% 60%;
+    font-size: min(calc((100vw - 2rem) / 4.4), 31svh);
   }
-  .fxw-foot {
-    margin-top: clamp(1rem, 2.6svh, 2rem);
-  }
-  .fxw-foot .astra-cinematic-date {
-    margin: 0;
-    font: 800 clamp(2.3rem, min(11.5vw, 6.4svh), 4.4rem) / 1 "Big Shoulders", "Arial Narrow", sans-serif;
-    letter-spacing: -0.005em;
-    text-transform: none;
-  }
-  .fxw-venue {
-    display: block;
-    margin: 0.35rem 0 0;
-    font-size: clamp(0.95rem, 4vw, 1.35rem);
-    color: #dfe8e2;
-  }
-  .fxw-foot .fxw-cue {
-    /* at the foot of the screen, over the dark front rows */
-    margin: calc(100svh - var(--fxw-crowd) - 5rem) 0 0;
-    font-size: 0.8rem;
-    letter-spacing: 0;
-    text-transform: none;
-    text-align: center;
-  }
-  .fxw-house {
-    position: absolute;
-    inset: 0;
-    z-index: 0;
-    display: block;
-    overflow: hidden;
-    pointer-events: none;
-  }
-  .fxw-crowd {
-    position: absolute;
-    inset: 0;
-    top: var(--fxw-crowd);
-    background: url("/home/crowd.webp") 50% 0 / max(100%, 58svh) auto no-repeat;
-    -webkit-mask: linear-gradient(transparent, #000 2.5rem);
-    mask: linear-gradient(transparent, #000 2.5rem);
-  }
-  .fxw-crowd.is-lights {
-    background-image: url("/home/crowd-lights.webp");
-    mix-blend-mode: screen;
-    opacity: 0.25;
-  }
-  /* three spotlights from above the screen */
-  .fxw-house i {
-    position: absolute;
-    left: var(--x);
-    top: -6svh;
-    width: 62vw;
-    height: 78svh;
-    margin-left: -31vw;
-    clip-path: polygon(47% 0, 53% 0, 100% 100%, 0 100%);
-    background: linear-gradient(rgb(255 246 230 / 0.2), rgb(214 240 224 / 0.06) 55%, transparent 92%);
-    transform-origin: 50% 0;
-    transform: rotate(var(--a));
-  }
-  .fxw-house i:nth-child(1) {
-    --x: 14%;
-    --a: -9deg;
-  }
-  .fxw-house i:nth-child(2) {
-    --x: 52%;
-    --a: 2deg;
-  }
-  .fxw-house i:nth-child(3) {
-    --x: 88%;
-    --a: 11deg;
-  }
-}
-@media (orientation: portrait) and (prefers-reduced-motion: no-preference) {
-  .fxw-house i {
-    transition: opacity 1.2s var(--ease-out);
-  }
-  html[data-astra-cinematic] .fxw-house i {
-    opacity: 0;
-  }
-  html:not([data-astra-cinematic]) .fxw-house i {
-    animation: fxw-beam 7s ease-in-out infinite alternate;
-  }
-  html:not([data-astra-cinematic]) .fxw-house i:nth-child(2) {
-    animation-duration: 9s;
-    animation-direction: alternate-reverse;
-  }
-  html:not([data-astra-cinematic]) .fxw-crowd.is-lights {
-    animation: fxw-lights 2.8s ease-in-out infinite alternate;
-  }
-  @keyframes fxw-beam {
-    to {
-      transform: rotate(calc(var(--a) * -0.5));
-    }
-  }
-  @keyframes fxw-lights {
-    to {
-      opacity: 0.95;
-    }
+  .fxw .fxw-title .line {
+    display: inline;
   }
 }
 

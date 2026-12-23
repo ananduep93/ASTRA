@@ -13,14 +13,12 @@
  *    and the stage dims (scrubbed by the scroll, components/Fresh/engine.js).
  *  - At rest: a light sweep crosses the title every few seconds and a spark runs down the cue
  *    line (fresh.css .fxw). Both wait until the intro has gone.
- *  - Upright screens (phones) get a poster: the title as wide as the screen, everything centred,
- *    the date and venue under it, and the intro's crowd along the bottom.
+ *  - Phones get the same card as wide screens (fresh.css only sets the title's size there).
  * Reduced motion: no scrub, no sweep; the card simply shows.
  */
 import { useEffect, useRef } from "react";
 import { addScene } from "./engine";
 import { REDUCED_MOTION_QUERY } from "@/lib/motion";
-import { EVENT_VENUE } from "@/data/programs";
 
 const clamp01 = (t) => (t < 0 ? 0 : t > 1 ? 1 : t);
 const span = (p, a, b) => clamp01((p - a) / (b - a));
@@ -37,7 +35,6 @@ export default function TitleHero() {
 
   useEffect(() => {
     const reduced = window.matchMedia(REDUCED_MOTION_QUERY);
-    const upright = window.matchMedia("(orientation: portrait)");
     let last = -1;
     const draw = (S) => {
       if (reduced.matches || !foot.current) return; // the page is being left (a last frame can still arrive)
@@ -48,9 +45,8 @@ export default function TitleHero() {
       const f = easeOut3(span(p, 0, 0.35));
       foot.current.style.opacity = (1 - f).toFixed(3);
       foot.current.style.transform = `translate3d(0, ${(f * 4).toFixed(2)}svh, 0)`;
-      // Upright the title starts right under the navbar: it only settles back, it does not climb into it.
       const t = easeOut3(span(p, 0, 0.9));
-      title.current.style.transform = `translate3d(0, ${(-t * (upright.matches ? 1 : 14)).toFixed(2)}svh, 0) scale(${(1 - 0.1 * t).toFixed(4)})`;
+      title.current.style.transform = `translate3d(0, ${(-t * 14).toFixed(2)}svh, 0) scale(${(1 - 0.1 * t).toFixed(4)})`;
       mark.current.style.transform = `translate3d(0, ${(-t * 20).toFixed(2)}svh, 0)`;
       mark.current.style.opacity = (1 - span(p, 0, 0.3)).toFixed(3);
       stage.current.style.transform = p > 0 ? `scale(${(1 - 0.06 * easeIn2(p)).toFixed(4)})` : "";
@@ -64,14 +60,6 @@ export default function TitleHero() {
     <section id="top" ref={section} className="fxw" data-tone="dark" aria-labelledby="fxw-title" tabIndex={-1}>
       <div ref={stage} className="fxw-stage">
         <div className="fxw-glow" aria-hidden="true" />
-        {/* Upright screens only (fresh.css): the intro's spotlights and its crowd stay on the page. */}
-        <div className="fxw-house" aria-hidden="true">
-          <i />
-          <i />
-          <i />
-          <span className="fxw-crowd" />
-          <span className="fxw-crowd is-lights" />
-        </div>
         <div className="astra-cinematic-stack fxw-stack">
           {/* The emblem in a briefing frame: corner brackets, ruled ticks and one scan line (fresh.css .fxw-hud). */}
           <div ref={mark} className="fxw-mark">
@@ -90,7 +78,6 @@ export default function TitleHero() {
           </h1>
           <div ref={foot} className="fxw-foot">
             <p className="astra-cinematic-date">February 5</p>
-            <p className="fxw-venue">{EVENT_VENUE}</p>
             <p className="astra-cinematic-cue fxw-cue" aria-hidden="true">
               Scroll
             </p>

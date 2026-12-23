@@ -25,8 +25,8 @@ the code fails, the page simply shows.
 | `public/intro/cinematic-v1/` | The two webfonts (also used by the hero) |
 
 To change a photo, add a file with a NEW name (these files are cached) and point `SQUADS` at it.
-On upright screens (phones) the hero is a poster: the title as wide as the screen, date and venue under
-it, and the intro's crowd along the bottom (`.fxw-crowd` in `components/Fresh/fresh.css`, pictures
-`public/home/crowd.webp` and `crowd-lights.webp`). The film fades its own crowd out before this one shows. The pictures were drawn by the film: `window.__astraFilm(14.59, "crowd")` / `"lights"`.
+On phones the hero is the same card as on desktop: emblem, ASTRA 2027 on one line, date, Scroll. The film
+measures that title, and its upright camera (`buildPath`: `back`, `seat`, `lens`) keeps the whole line in view.
+`public/home/crowd*.webp` belonged to the earlier phone hero and are not used now.
 
 In development, `window.__astraFilm(6.2)` holds the film at 6.2 seconds. Reload to play it again.

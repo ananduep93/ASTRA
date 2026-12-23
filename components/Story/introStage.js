@@ -669,7 +669,7 @@ export function mountCinematicIntro(root, onDone, assets = MEDIA) {
       });
     const floorY = wy(m.glyphs[8].base) - 0.016 * u; // just under the round letters' overshoot
     const O = new THREE.Vector3((wx(m.glyphs[0].x) + wx(m.glyphs[4].right)) / 2, floorY, -(DEPTH / 2) * s);
-    // On a phone the title is two lines: ASTRA stands on the floor until 2027 rises and lifts it.
+    // If the title is ever on two lines, ASTRA stands on the floor until 2027 rises and lifts it.
     const lift = m.glyphs[8].base - m.glyphs[0].base;
     letters.forEach((l, i) => {
       const g = m.glyphs[i];
@@ -718,19 +718,24 @@ export function mountCinematicIntro(root, onDone, assets = MEDIA) {
       : [x + 0.12, 0.26 + 0.08 * p, 1.85 - 0.15 * p, x + 0.34, 0.36, -0.3, 50];
   }
   function buildPath() {
-    const { home } = layout;
+    const { home, half } = layout;
+    // Upright: far enough back for the whole title (one line) to be in view as 2027 rises.
+    const back = Math.min(home.z - 1, (half * 1.1) / (Math.tan(THREE.MathUtils.degToRad(23)) * (W / H)));
+    // ...then a seat just behind the last row (placeCrowd), with a lens that still holds the whole title.
+    const seat = Math.min(home.z - 0.5, 12.8);
+    const lens = 2 * THREE.MathUtils.radToDeg(Math.atan((half * 1.14) / (seat * (W / H))));
     path = [
       { t: T.turn, v: strikeCam(T.turn) },
       { t: 5.6, v: [2.3, 0.85, 0.4, 0.35, 0.3, 0.1, 54] },
       { t: 6.35, v: isTall() ? [1.4, 2.5, -2.5, 0.1, -0.2, 1.9, 54] : [1.5, 1.55, -2.1, 0.1, -0.2, 1.6, 54] },
       { t: 7.6, v: isTall() ? [-0.9, 2.75, -2.5, -0.05, -0.3, 2.4, 52] : [-0.9, 1.75, -2.3, -0.05, -0.36, 2, 50] },
       { t: 8.35, v: isTall() ? [-2.5, 2, 0.1, 0.75, -0.3, 2.5, 52] : [-2.9, 1.8, -0.2, 0.3, 0, 1.4, 50] },
-      { t: 9.4, v: isTall() ? [-1.5, 1.05, 4.6, layout.cx, 0.3, 0, 46] : [-1.9, 1.05, 3.1, layout.cx * 0.6, 0.45, 0, 43] },
+      { t: 9.4, v: isTall() ? [layout.cx - 1.5, 1.6, back, layout.cx, 0.3, 0, 46] : [-1.9, 1.05, 3.1, layout.cx * 0.6, 0.45, 0, 43] },
       // The hold: down among the audience, drifting, their phones between us and the lit title.
       ...(isTall()
         ? [
-            { t: T.hold, v: [layout.cx - 0.25, 0.42, home.z - 0.5, layout.cx, home.y - 0.25, 0, LAND_FOV + 5] },
-            { t: T.dim, v: [layout.cx + 0.1, 0.34, home.z - 0.2, layout.cx, home.y - 0.2, 0, LAND_FOV + 4] },
+            { t: T.hold, v: [layout.cx - 0.25, 0.42, seat, layout.cx, -0.1, 0, lens] },
+            { t: T.dim, v: [layout.cx + 0.1, 0.34, seat + 0.3, layout.cx, -0.05, 0, lens - 1] },
           ]
         : [
             { t: T.hold, v: [layout.cx - 0.5, 0.3, home.z - 0.6, layout.cx, -0.12, 0, LAND_FOV + 7] },
