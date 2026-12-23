@@ -2361,53 +2361,20 @@ html:not([data-astra-cinematic]) .fxw-glow {
     mix-blend-mode: screen;
     opacity: 0.25;
   }
-  /* three spotlights from above the screen */
-  .fxw-house i {
-    position: absolute;
-    left: var(--x);
-    top: -6svh;
-    width: 62vw;
-    height: 78svh;
-    margin-left: -31vw;
-    clip-path: polygon(47% 0, 53% 0, 100% 100%, 0 100%);
-    background: linear-gradient(rgb(255 246 230 / 0.2), rgb(214 240 224 / 0.06) 55%, transparent 92%);
-    transform-origin: 50% 0;
-    transform: rotate(var(--a));
-  }
-  .fxw-house i:nth-child(1) {
-    --x: 14%;
-    --a: -9deg;
-  }
-  .fxw-house i:nth-child(2) {
-    --x: 52%;
-    --a: 2deg;
-  }
-  .fxw-house i:nth-child(3) {
-    --x: 88%;
-    --a: 11deg;
+  /* one soft, round spotlight on the title: a pool of light, no rays */
+  .fxw-glow {
+    background:
+      radial-gradient(
+        78vw 27svh at 50% calc(10svh + var(--fxw-pad) + 0.9 * var(--fxw-size)),
+        rgb(226 255 238 / 0.2),
+        rgb(47 209 115 / 0.09) 48%,
+        transparent
+      );
   }
 }
 @media (orientation: portrait) and (prefers-reduced-motion: no-preference) {
-  .fxw-house i {
-    transition: opacity 1.2s var(--ease-out);
-  }
-  html[data-astra-cinematic] .fxw-house i {
-    opacity: 0;
-  }
-  html:not([data-astra-cinematic]) .fxw-house i {
-    animation: fxw-beam 7s ease-in-out infinite alternate;
-  }
-  html:not([data-astra-cinematic]) .fxw-house i:nth-child(2) {
-    animation-duration: 9s;
-    animation-direction: alternate-reverse;
-  }
   html:not([data-astra-cinematic]) .fxw-crowd.is-lights {
     animation: fxw-lights 2.8s ease-in-out infinite alternate;
-  }
-  @keyframes fxw-beam {
-    to {
-      transform: rotate(calc(var(--a) * -0.5));
-    }
   }
   @keyframes fxw-lights {
     to {

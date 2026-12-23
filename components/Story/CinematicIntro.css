@@ -51,7 +51,7 @@ html[data-astra-cinematic="pending"] .astra-cinematic::before{content:'';positio
 /* Before the script has started (first paint): the counter waits, the stars and the mark breathe. */
 .astra-loader:not(.is-live) .astra-loader-count{opacity:.5}
 
-/* ---- the film, v2 (introFilm.js): a Three.js canvas, with the briefing words, a flash and a HUD frame
+/* ---- the film, v2 (introFilm.js): a Three.js canvas, with the briefing words and a HUD frame
    over it as plain DOM (sharp text at any size). Under the loader (3), the veil (3) and Skip (4). */
 .astra-film-canvas{position:absolute;inset:0;z-index:1;display:block;width:100%;height:100%}
 .astra-film-source{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
@@ -62,7 +62,6 @@ html[data-astra-cinematic="pending"] .astra-cinematic::before{content:'';positio
 .astra-film-line{font:800 1rem/.86 'Big Shoulders','Arial Narrow',sans-serif;letter-spacing:-.01em;text-transform:uppercase;color:#fafafa}
 .astra-film-line b{padding:.02em 0}
 .astra-film-sub{font:700 clamp(.8rem,3.2vw,1.35rem)/1.5 'Instrument Sans',sans-serif;letter-spacing:.24em;text-transform:uppercase;color:var(--astra-gold,#d4a94a)}
-.astra-film-flash{position:absolute;inset:0;z-index:2;background:radial-gradient(circle at 50% 50%,#f6fff9 0,#c8f7da 38%,#2fd173 120%);opacity:0;pointer-events:none;will-change:opacity}
 .astra-film-hud{position:absolute;inset:clamp(.9rem,3vw,1.6rem);z-index:2;pointer-events:none;opacity:0}
 .astra-film-hud i{position:absolute;width:18px;height:18px;border:0 solid var(--astra-accent,#2fd173);opacity:.85}
 .astra-film-hud i:nth-child(1){top:0;left:0;border-width:2px 0 0 2px}

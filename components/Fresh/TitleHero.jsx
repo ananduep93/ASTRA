@@ -64,11 +64,8 @@ export default function TitleHero() {
     <section id="top" ref={section} className="fxw" data-tone="dark" aria-labelledby="fxw-title" tabIndex={-1}>
       <div ref={stage} className="fxw-stage">
         <div className="fxw-glow" aria-hidden="true" />
-        {/* Upright screens only (fresh.css): the intro's spotlights and its crowd stay on the page. */}
+        {/* Upright screens only (fresh.css): a crowd along the bottom. */}
         <div className="fxw-house" aria-hidden="true">
-          <i />
-          <i />
-          <i />
           <span className="fxw-crowd" />
           <span className="fxw-crowd is-lights" />
         </div>
