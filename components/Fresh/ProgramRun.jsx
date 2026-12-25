@@ -9,6 +9,7 @@
  *
  *  - The track leans with the scroll speed (skew, eased), each card's art drifts against it
  *    (parallax), and the counter / category under it follow the card in the middle of the screen.
+ *  - Phones and tablets: a sideways swipe goes card to card too (swipe.js); it moves the same scroll.
  *  - A card opens /register for that program behind the page curtain (lib/curtain.js).
  *  - Fees, open / closed: live from the admin panel (lib/livePrograms.js), like the old site.
  *    Prizes: data/programs.js only. Unknown values read TBA, never guessed.
@@ -23,7 +24,8 @@ import { catSlug } from "@/lib/category";
 import { goTo } from "@/lib/curtain";
 import { cardFx } from "@/lib/cardFx";
 import { REDUCED_MOTION_QUERY } from "@/lib/motion";
-import { addScene, remeasure } from "./engine";
+import { addScene, readY, remeasure, scrollYFor } from "./engine";
+import { addSwipe } from "./swipe";
 import { COPY, CATEGORY_LABEL } from "./copy";
 
 const pad = (n) => String(n).padStart(2, "0");
@@ -170,7 +172,18 @@ export default function ProgramRun() {
     };
 
     const off = addScene(el, draw, { onMeasure });
-    return off;
+    // One px of track is one px of scroll, so the cards stay under the finger. It rests on the title,
+    // on each card in the middle of the screen, and on the end panel.
+    const offSwipe = addSwipe(stage.current, () => {
+      if (!live() || !g.cards.length) return null;
+      const top = scrollYFor(el);
+      const mids = g.cards.map((c) => c.mid - g.vw / 2).filter((s) => s > 0 && s < g.run);
+      return { pos: clamp(readY() - top, 0, g.run), stops: [0, ...mids, g.run], gain: 1, toY: (pos) => top + pos };
+    });
+    return () => {
+      off();
+      offSwipe();
+    };
   }, [groups]);
 
   // Get the graphics card ready for the cards while the page (or the intro's loader) comes up: the title,
@@ -224,7 +237,8 @@ export default function ProgramRun() {
             </h2>
             <p className="fxp-lead">{COPY.programs.lead}</p>
             <p className="fxp-hint" aria-hidden="true">
-              {COPY.programs.hint} <i>→</i>
+              <span className="fxp-hint-scroll">{COPY.programs.hint}</span>
+              <span className="fxp-hint-swipe">{COPY.programs.hintTouch}</span> <i>→</i>
             </p>
           </div>
 

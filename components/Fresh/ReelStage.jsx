@@ -6,23 +6,30 @@
  * then all three hold in a row, playing muted. Browsers only allow sound after a press, so
  * each reel has one sound button that covers the whole video; only one plays with sound at a time. Videos load nothing heavy before they come near (preload="none" + poster)
  * and pause off screen. Reduced motion: no autoplay, the browser's own controls.
+ * Phones: the reels stand in a row; scrolling pans along it, and so does a sideways swipe (swipe.js).
  * On the way out Spider-Man climbs up at the right edge, webs the three reels and pulls them away
  * (scroll-linked, so it reverses). The title is drawn as neon lettering (NeonLogo.jsx). Both from PR 14.
  */
 import { useEffect, useRef } from "react";
 import { reels } from "@/data/memories";
 import { REDUCED_MOTION_QUERY } from "@/lib/motion";
-import { addScene } from "./engine";
+import { addScene, readY, scrollYFor, viewSize } from "./engine";
+import { addSwipe } from "./swipe";
 import NeonLogo from "./NeonLogo";
 import { COPY } from "./copy";
 
 const clamp01 = (t) => (t < 0 ? 0 : t > 1 ? 1 : t);
 const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+const easeInOutBack = (v) => (v < 0.5 ? Math.cbrt(v / 4) : 1 - Math.cbrt(2 * (1 - v)) / 2); // easeInOut, read backwards
 const span = (p, a, b) => clamp01((p - a) / (b - a));
 const easeOut = (t) => 1 - Math.pow(1 - t, 4);
 // Extra scroll (in screens) at the end of the section, where the stage stays put until Spider-Man has
 // taken every reel. The section heights in fresh.css (.fxr: 380svh / 440svh) include it.
 const HOLD = 1.2;
+// Phones: the stretch of the scrub (0..1) that pans from the first reel to the last, and the step
+// between two reels (share of the screen's width).
+const PAN = [0.08, 0.92];
+const STEP = 0.65;
 // How slowly he pulls the reels in, once the webs are on: 1 = PR 14's speed, higher = more scroll for
 // the same movement. His climb and the web shots keep their speed. HOLD >= 0.128 + 0.352 * PULL_SLOW.
 const PULL_SLOW = 3;
@@ -166,8 +173,8 @@ export default function ReelStage() {
         // Each reel is placed from its own measured spot (homes, px from the screen centre), so
         // the row is right whatever the layout does: reel c sits in the centre, the others a step
         // to each side. c runs from the first reel (0) to the last (2) over the scroll.
-        const step = S.vw * 0.65;
-        const c = 2 * easeInOut(span(p, 0.08, 0.92));
+        const step = S.vw * STEP;
+        const c = 2 * easeInOut(span(p, ...PAN));
         const rise = easeOut(span(p, 0, 0.12));
         els.forEach((el, i) => {
           const pos = i - c;
@@ -217,8 +224,18 @@ export default function ReelStage() {
       });
     };
     const off = addScene(section.current, draw, { onMeasure: measure });
+    const el = section.current;
+    const offSwipe = addSwipe(webs.current.parentElement, () => {
+      if (viewSize.vw >= 700) return null; // wider screens show all three at once
+      const top = scrollYFor(el);
+      const scrub = el.offsetHeight - viewSize.vh - HOLD * height; // the same p as in draw()
+      const toY = (c) => top + scrub * (PAN[0] + (PAN[1] - PAN[0]) * easeInOutBack(c / 2));
+      const pos = 2 * easeInOut(span((readY() - top) / scrub, ...PAN));
+      return { pos, stops: els.map((_, i) => i), gain: 1 / (viewSize.vw * STEP), toY };
+    });
     return () => {
       off();
+      offSwipe();
       io.disconnect();
     };
   }, []);
