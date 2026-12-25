@@ -158,7 +158,7 @@ Set them in `.env.local` and in Vercel → Project → Settings → Environment 
 013 (`resubmit_owner`: changing an Unpaid registration needs its reference or the same email) applied 2026-12-22 via the Supabase MCP.
 014 (`resubmit_reference_only`: only the reference counts, not the email) written 2026-12-22. Applied 2026-12-22 (checked against the live migration list 2026-12-25).
 011 (`upi_qr`: `submit_upi_payment` now works from Unpaid, `admin_review_payment` refuses a full program, the gateway functions are dropped) applied 2026-12-17, with 010 and 012 (checked against the live migration list 2026-12-22).
-015 (`colleges`: the college list, `registrations.college_id` / `college_other`) written 2026-12-25. **Not applied yet**. Order: apply it, import the list, then deploy the site (a site with the college search cannot save or list registrations without it; the site before it keeps working after it).
+015 (`colleges`: the college list, `registrations.college_id` / `college_other`) written 2026-12-25. Applied 2026-12-25 (list not imported yet). Order: import the list, then deploy the site (a site with the college search cannot save or list registrations without it; the site before it keeps working after it).
 001-009 are applied to `calokrfipiopedzrtxeb` (via the Supabase MCP, `apply_migration`; 007 on 2026-12-08, 008 and 009 on 2026-12-08).
 For a new project: SQL Editor (paste each in order) or `npx supabase db push`.
 
