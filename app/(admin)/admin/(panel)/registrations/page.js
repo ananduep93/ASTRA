@@ -1,6 +1,7 @@
 // Registrations: search, filters, sorting, server-side pagination, a detail panel (?id=) with team,
 // payment history, notes and actions. Bulk: check in the selected rows; export the current filters.
 import { Fragment, Suspense } from "react";
+import { COLLEGE_JOIN, collegeOf, collegeWithDistrict } from "@/lib/collegeName";
 import Link from "next/link";
 import { requireAdmin, canWrite, inScope } from "@/lib/server/auth";
 import { readFilters, registrationsQuery, STATUSES, PAGE_SIZE } from "@/lib/server/adminQueries";
@@ -125,7 +126,7 @@ async function List({ searchParams }) {
                       <td data-label="Name">{r.student_name}</td>
                       <td data-label="Phone">{r.phone}</td>
                       <td className="adm-c-hide">{r.email}</td>
-                      <td data-label="College">{r.college_name}</td>
+                      <td data-label="College">{collegeOf(r)}</td>
                       <td className="adm-c-hide">{r.student_id}</td>
                       <td className="adm-c-hide">{r.course}</td>
                       <td className="adm-c-hide">{r.year}</td>
@@ -163,7 +164,7 @@ async function Detail({ a, id, here, closeHref }) {
   const { data: r } = await a
     .db()
     .from("registrations")
-    .select("*")
+    .select(`*, ${COLLEGE_JOIN}`)
     .eq("id", id)
     .maybeSingle();
   if (!r || !inScope(a, r.program_slug)) return <section className="adm-card adm-detail"><p>Not found, or not one of your programs.</p></section>;
@@ -181,6 +182,7 @@ async function Detail({ a, id, here, closeHref }) {
         <dt>Status</dt><dd><Badge status={r.status} />{r.reject_reason ? ` · ${r.reject_reason}` : ""}</dd>
         <dt>Program</dt><dd>{r.program_name}</dd>
         <dt>Student</dt><dd>{r.student_name}</dd>
+        <dt>College</dt><dd>{collegeWithDistrict(r)}{r.college_id ? "" : " · typed"}</dd>
         <dt>College ID</dt><dd>{r.student_id}</dd>
         <dt>Course / year</dt><dd>{r.course} · {r.year}</dd>
         <dt>Amount</dt><dd>{fmtMoney(r.amount_paise)}</dd>
@@ -239,7 +241,7 @@ async function Detail({ a, id, here, closeHref }) {
         <label className="adm-field">Student name<input name="student_name" defaultValue={r.student_name} required minLength={2} maxLength={80} disabled={!write} /></label>
         <label className="adm-field">Phone<input name="phone" type="tel" defaultValue={r.phone} required maxLength={20} disabled={!write} /></label>
         <label className="adm-field">Email<input name="email" type="email" defaultValue={r.email} required maxLength={254} disabled={!write} /></label>
-        <label className="adm-field">College<input name="college_name" defaultValue={r.college_name} required minLength={2} maxLength={160} disabled={!write} /></label>
+        <label className="adm-field">College{r.college_id ? " (changing this text unlinks the listed college)" : ""}<input name="college_name" defaultValue={collegeOf(r)} required minLength={2} maxLength={160} disabled={!write} /></label>
         <label className="adm-field">College ID / roll no.<input name="student_id" defaultValue={r.student_id} required maxLength={40} disabled={!write} /></label>
         <label className="adm-field">Course<input name="course" defaultValue={r.course} required maxLength={60} disabled={!write} /></label>
         <label className="adm-field">Year<input name="year" defaultValue={r.year} required maxLength={20} disabled={!write} /></label>

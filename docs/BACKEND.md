@@ -28,7 +28,7 @@ browser ──► /api/programs, /api/register, /api/register/payment, /api/regi
 
 **registrations** columns: `id`, `reference` (`AST27-XXXXXX`, unique, 6 random characters from 32, no 0/O/1/I),
 `program_slug`, `program_name` (copied), `status` (`held` · `pending_payment` · `payment_submitted` · `confirmed` · `rejected` · `expired` · `cancelled`),
-`held_until`, `idempotency_key` (unique) · `student_name`, `phone`, `email`, `college_name`, `student_id` (college ID / roll no.), `course`, `year` ·
+`held_until`, `idempotency_key` (unique) · `student_name`, `phone`, `email`, `college_id` (a college from the list) or `college_other` (typed), `college_name` (the name when they registered; the only one on rows before 015), `student_id` (college ID / roll no.), `course`, `year` ·
 `is_team`, `team_name`, `team_members` (jsonb `[{name, phone, student_id}]`, max 19, server-validated) ·
 `amount_paise` (copied from `programs.fee_paise` by the database), `payment_method` (`upi_qr` | `gateway`), `utr`, `payer_upi_id`, `payer_name`,
 `payment_screenshot_path` (private bucket), `payment_provider` / `provider_order_id` / `provider_payment_id` (reserved for a future gateway),
@@ -156,13 +156,22 @@ Set them in `.env.local` and in Vercel → Project → Settings → Environment 
 `20261209000009_simple_razorpay.sql` (the simple Unpaid → Paid flow, first with Razorpay).
 010 (`cash_at_desk`: pay cash at the desk + QR pass) applied 2026-12-13 via the Supabase MCP.
 013 (`resubmit_owner`: changing an Unpaid registration needs its reference or the same email) applied 2026-12-22 via the Supabase MCP.
-014 (`resubmit_reference_only`: only the reference counts, not the email) written 2026-12-22. **Not applied yet**: deploy the site first, then apply it.
+014 (`resubmit_reference_only`: only the reference counts, not the email) written 2026-12-22. Applied 2026-12-22 (checked against the live migration list 2026-12-25).
 011 (`upi_qr`: `submit_upi_payment` now works from Unpaid, `admin_review_payment` refuses a full program, the gateway functions are dropped) applied 2026-12-17, with 010 and 012 (checked against the live migration list 2026-12-22).
+015 (`colleges`: the college list, `registrations.college_id` / `college_other`) written 2026-12-25. **Not applied yet**. Order: apply it, import the list, then deploy the site (a site with the college search cannot save or list registrations without it; the site before it keeps working after it).
 001-009 are applied to `calokrfipiopedzrtxeb` (via the Supabase MCP, `apply_migration`; 007 on 2026-12-08, 008 and 009 on 2026-12-08).
 For a new project: SQL Editor (paste each in order) or `npx supabase db push`.
 
 Tests: `npm run test:unit` (test-mode guard, admin filters), `npm run test:db` (101 checks on local Postgres), `npm run test:live` (needs the three env vars and a running site:
 `npm run build && npm start`).
+
+### College list
+`public.colleges`: 1,737 Kerala colleges (AISHE), one per `aishe_code`; names are not unique, the district tells them apart.
+The public may read active rows (RLS); only the server writes. The form gets them from `GET /api/colleges`.
+Import (safe to repeat): `npm run import:colleges -- "path/to/kerala-colleges.csv"` previews, add `--apply` to write. It never
+changes `aliases` or `is_active` of a college already there. Add spellings by hand in `aliases`; hide a college with
+`is_active = false` (never delete it). The site picks up changes within about an hour. Admin search and sort use `college_name`, the name at
+registration time. Full import test: set `COLLEGES_CSV` to the file's path, then `npm run test:db`.
 
 ## 7. Change fees / open a program
 `/admin/programs` (super admin). Fees in ₹. Opening needs fee + **Fee confirmed** + team size. Registration is open only when

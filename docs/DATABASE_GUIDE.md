@@ -12,7 +12,9 @@ The live database has 6 tables. Almost everything an admin needs is in **`regist
 | `student_name` | Name |
 | `phone` | Phone (10 digits) |
 | `email` | Email |
-| `college_name` | College |
+| `college_id` | The college picked from the list (`colleges` table) |
+| `college_other` | The college typed by hand, when it is not in the list |
+| `college_name` | College name as it was when they registered |
 | `student_id` | College ID or roll number |
 | `course` | Course |
 | `year` | Year of study |

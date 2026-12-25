@@ -51,7 +51,7 @@ await admin.from("site_settings").update({ registration_open: true }).eq("id", 1
 
 const body = (slug, over = {}) => ({
   idempotency_key: crypto.randomUUID(), program_slug: slug, student_name: "Live Test", phone: phone(), email: "live-test@example.com",
-  college_name: "Test College", student_id: "LT-001", course: "BSc", year: "1", team_members: [], extra: {}, website: "", ...over,
+  college_other: "Test College", student_id: "LT-001", course: "BSc", year: "1", team_members: [], extra: {}, website: "", ...over,
 });
 const post = (b) => fetch(`${SITE}/api/register`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.json());
 const live = async (slug) => (await admin.from("registrations").select("id", { count: "exact", head: true }).eq("program_slug", slug).in("status", ["held", "pending_payment", "payment_submitted", "confirmed"])).count;
@@ -89,7 +89,7 @@ try {
   ok(t.error === "unknown_field", "tampered fee / status in the request -> rejected (unknown field)", t.error);
   const u = await post(body("zz-live-team", { team_members: [{ name: "M Two" }], extra: { shoe_size: "9" } }));
   ok(u.error === "unknown_field", "question not in the program's form -> rejected", u.error);
-  const real = await post(body("photography", { team_members: [] , extra: { alt_phone: "", game: "BGMI" } }));
+  const real = await post(body("photography", { team_members: [] , extra: { game: "BGMI" } }));
   ok(real.error === "unknown_field", "real program: field from another program's form -> rejected", real.error);
   const fee = await post(body("zz-live-team", { team_members: [{ name: "M Two" }] }));
   ok(fee.ok && fee.amountPaise === 5000, "amount always the database fee", `amount=${fee.amountPaise}`);

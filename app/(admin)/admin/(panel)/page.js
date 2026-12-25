@@ -99,7 +99,7 @@ async function Home({ searchParams }) {
           <section>
             <h3 className="adm-h3">Top colleges</h3>
             {d.top_colleges.length ? (
-              <ol style={{ paddingLeft: "1.25rem" }}>{d.top_colleges.map((c) => <li key={c.name}>{c.name} <span className="adm-sub">({c.count})</span></li>)}</ol>
+              <ol style={{ paddingLeft: "1.25rem" }}>{d.top_colleges.map((c) => <li key={c.id ?? c.name}>{c.name}{c.district ? `, ${c.district}` : ""} <span className="adm-sub">({c.count})</span></li>)}</ol>
             ) : <p className="adm-sub">None yet.</p>}
           </section>
         </div>

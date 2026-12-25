@@ -34,6 +34,8 @@ import { colors } from "@/lib/theme";
 import HoldButton from "@/components/HoldButton/HoldButton";
 import SlideCommit from "@/components/SlideCommit/SlideCommit";
 import PassQR from "./PassQR";
+import SuggestField from "./SuggestField";
+import CollegeField, { collegeFrom, collegePayload } from "./CollegeField";
 import { programs as PROGRAM_DATA } from "@/data/programs";
 
 // The program's character (the same cut-outs as the program cards), or null for the 4 without one.
@@ -45,8 +47,8 @@ const CHECKOUT_JS = "https://checkout.razorpay.com/v1/checkout.js"; // Razorpay 
 export const PHONE_PATTERN = String.raw`(\+?91|0)?[\s\-]*[6-9]([\s\-]*[0-9]){9}\s*`;
 const DRAFT = (slug) => `astra27-draft:${slug}`;
 const PENDING = "astra27-pending";
-const FIELD_OF = { invalid_phone: "phone", invalid_email: "email", invalid_name: "student_name", invalid_college: "college_name", invalid_student_id: "student_id", invalid_course: "course", invalid_team_name: "team_name" };
-const DRAFT_KEYS = ["student_name", "college_name", "course", "year", "team_name"]; // never phone / email
+const FIELD_OF = { invalid_phone: "phone", invalid_email: "email", invalid_name: "student_name", invalid_college: "college", invalid_student_id: "student_id", invalid_course: "course", invalid_team_name: "team_name" };
+const DRAFT_KEYS = ["student_name", "course", "year", "team_name"]; // never phone / email
 
 const read = (k) => {
   try {
@@ -332,7 +334,7 @@ function DetailsForm({ program, initial, prior, onDone, onError }) {
   const minExtra = program.isTeam && program.minTeam != null ? Math.max(0, program.minTeam - 1) : 0;
   const maxExtra = program.isTeam ? (program.maxTeam != null ? Math.max(0, program.maxTeam - 1) : 19) : 0;
   const [form, setForm] = useState(() => {
-    if (initial) return { ...initial, website: "" }; // Back from the pay step: what was sent, to edit
+    if (initial) return { ...initial, college: collegeFrom(initial), website: "" }; // Back from the pay step: what was sent, to edit
     const d = read(DRAFT(program.id)) ?? {};
     const members = Array.from({ length: Math.max(minExtra, Math.min(maxExtra, d.members?.length ?? 0)) }, (_, i) => ({
       name: d.members?.[i]?.name ?? "",
@@ -340,7 +342,7 @@ function DetailsForm({ program, initial, prior, onDone, onError }) {
       student_id: d.members?.[i]?.student_id ?? "",
     }));
     const base = Object.fromEntries(DRAFT_KEYS.map((k) => [k, d[k] ?? ""]));
-    return { ...base, phone: "", email: "", extra: d.extra ?? {}, members, website: "" };
+    return { ...base, college: collegeFrom(d), phone: "", email: "", extra: d.extra ?? {}, members, website: "" };
   });
   const [bad, setBad] = useState(null); // field key with a server error
   const [askRef, setAskRef] = useState(false); // "duplicate": the reference code lets its owner change it
@@ -354,7 +356,8 @@ function DetailsForm({ program, initial, prior, onDone, onError }) {
   useEffect(() => {
     write(DRAFT(program.id), {
       ...Object.fromEntries(DRAFT_KEYS.map((k) => [k, form[k]])),
-      // never store phone numbers (the alternative phone is type "tel")
+      college: form.college,
+      // never store phone numbers (type "tel")
       extra: Object.fromEntries((formFor(program.id).fields ?? []).filter((f) => f.type !== "tel").map((f) => [f.key, form.extra[f.key] ?? ""])),
       members: form.members.map((m) => ({ name: m.name, student_id: m.student_id })),
     });
@@ -374,7 +377,7 @@ function DetailsForm({ program, initial, prior, onDone, onError }) {
       student_name: form.student_name,
       phone: form.phone,
       email: form.email,
-      college_name: form.college_name,
+      ...collegePayload(form.college), // college_id or college_other, never a listed college's name
       course: form.course,
       year: form.year,
       team_name: form.team_name,
@@ -411,7 +414,28 @@ function DetailsForm({ program, initial, prior, onDone, onError }) {
 
   return (
     <form ref={formRef} onSubmit={submit} className="reg-form reg-form--details" aria-busy={busy} noValidate={false}>
-      {BASE_FIELDS.map((f) => (
+      {BASE_FIELDS.map((f) => f.type === "college" ? (
+        <CollegeField
+          key={f.key}
+          label={f.label}
+          value={form.college}
+          onChange={(next) => setForm((x) => ({ ...x, college: typeof next === "function" ? next(x.college) : next }))}
+          invalid={bad === f.key}
+        />
+      ) : f.options ? (
+        <SuggestField
+          key={f.key}
+          label={f.label}
+          options={f.options}
+          value={form[f.key]}
+          onChange={(v) => setForm((x) => ({ ...x, [f.key]: v }))}
+          required={f.required}
+          minLength={f.min}
+          maxLength={f.max}
+          placeholder={f.placeholder}
+          invalid={bad === f.key}
+        />
+      ) : (
         <Field
           key={f.key}
           label={f.label}
@@ -428,7 +452,6 @@ function DetailsForm({ program, initial, prior, onDone, onError }) {
           pattern={f.type === "tel" ? PHONE_PATTERN : undefined}
           invalid={bad === f.key}
           suggest={f.suggest}
-          chips={f.chips}
         />
       ))}
       {extra.map((f) =>
@@ -919,7 +942,7 @@ function Done({ pending, onAnother }) {
 }
 
 /* ------------------------------------------------------------ fields */
-export function Field({ label, hint, invalid, suggest, chips, ...input }) {
+export function Field({ label, hint, invalid, suggest, ...input }) {
   const id = useId();
   return (
     <div className="reg-field">
@@ -929,16 +952,6 @@ export function Field({ label, hint, invalid, suggest, chips, ...input }) {
         <datalist id={`${id}-list`}>
           {suggest.map((s) => <option key={s} value={s} />)}
         </datalist>
-      )}
-      {chips && (
-        // Quick picks: one tap fills the box above (same onChange as typing).
-        <div className="reg-quick" role="group" aria-label={`${label}: quick picks`}>
-          {chips.map((c) => (
-            <button key={c} type="button" className="reg-quick-chip" aria-pressed={input.value === c} onClick={() => input.onChange?.({ target: { value: c } })}>
-              {c}
-            </button>
-          ))}
-        </div>
       )}
       {hint && <p id={`${id}-hint`} className="reg-hint">{hint}</p>}
     </div>

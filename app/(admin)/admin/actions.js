@@ -12,6 +12,7 @@ import { z } from "zod";
 import { authClient, getAdmin, inScope, canWrite, ROLES } from "@/lib/server/auth";
 import { db, rpc } from "@/lib/server/db";
 import { clientIp } from "@/lib/server/request";
+import { COLLEGE_JOIN, collegeOf } from "@/lib/collegeName";
 import { normPhone } from "@/lib/server/validate";
 import { IDLE_COOKIE, AUTH_COOKIE_OPTIONS, signSeen, DEVICE_COOKIE, DEVICE_MAX_AGE, signDevice, knownDevice, loginLimits } from "@/lib/server/session";
 import { backupLater } from "@/lib/server/sheetsBackup";
@@ -148,7 +149,12 @@ export async function editContact(fd) {
     .safeParse(Object.fromEntries(["student_name", "phone", "email", "college_name", "student_id", "course", "year"].map((k) => [k, k === "email" ? str(fd, k).toLowerCase() : str(fd, k)])));
   if (!id.success || !v.success) back(str(fd, "next"), { err: ERR.invalid });
   await regInScope(a, id.data, fd);
-  const { error } = await a.db("registration.edit_contact").from("registrations").update(v.data).eq("id", id.data);
+  // The college: unchanged text keeps its link; changed text becomes a typed college.
+  const { college_name: college, ...patch } = v.data;
+  const { data: now } = await a.db().from("registrations").select(`college_name, ${COLLEGE_JOIN}`).eq("id", id.data).maybeSingle();
+  if (!now) back(str(fd, "next"), { err: ERR.server });
+  if (college !== collegeOf(now)) Object.assign(patch, { college_name: college, college_id: null, college_other: college.length >= 3 && college.length <= 120 ? college : null });
+  const { error } = await a.db("registration.edit_contact").from("registrations").update(patch).eq("id", id.data);
   if (error) back(str(fd, "next"), { err: error.code === "23505" ? "That phone already has a live registration for this program." : ERR.server });
   back(str(fd, "next"), { ok: "Contact details saved." });
 }

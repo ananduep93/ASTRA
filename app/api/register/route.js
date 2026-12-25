@@ -43,7 +43,8 @@ export async function POST(request) {
       student_name: v.student_name,
       phone: v.phone,
       email: v.email,
-      college_name: v.college_name,
+      // One of the two (lib/server/validate.js); the database looks up the name and that it is active.
+      ...(v.college_id ? { college_id: v.college_id } : { college_other: v.college_other }),
       // The form no longer asks for a college ID; the database column still needs a value.
       student_id: v.student_id || "Not asked",
       course: v.course,

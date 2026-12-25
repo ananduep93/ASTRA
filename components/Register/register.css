@@ -336,38 +336,86 @@
   border-style: solid;
   box-shadow: 0 0 0 1px var(--astra-danger);
 }
-/* Quick picks under a field (Year): tap to fill. 44px tall targets, the accent when chosen. */
-.reg-quick {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
+/* A text box with a list under it: College (CollegeField.jsx) and Year (SuggestField.jsx). 52px rows for thumbs. */
+.reg-suggest {
+  scroll-margin-top: calc(env(safe-area-inset-top) + 5rem); /* clear of the sticky top bar */
 }
-.reg-quick-chip {
-  min-height: 44px;
-  padding: 0 1rem;
+.reg-suggest-box {
+  position: relative;
+}
+.reg-suggest-panel {
+  position: absolute;
+  z-index: 1;
+  top: calc(100% + 4px);
+  right: 0;
+  left: 0;
+  max-height: min(26rem, var(--reg-list-room, 26rem));
+  scroll-padding-bottom: 56px; /* the highlighted row stops above the pinned last option */
+  overflow-y: auto;
+  overscroll-behavior: contain;
   border: 1px solid color-mix(in srgb, var(--astra-white) 28%, transparent);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--astra-white);
-  font: inherit;
-  font-size: 0.875rem;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--astra-white) 6%, var(--astra-black));
+}
+.reg-college-note {
+  padding: 0.6rem 0.8rem;
+  font-size: 0.8125rem;
+  opacity: 0.8;
+}
+.reg-suggest-option:first-child {
+  border-top-color: transparent;
+}
+.reg-college-note + ul .reg-suggest-option:first-child {
+  border-top-color: color-mix(in srgb, var(--astra-white) 10%, transparent);
+}
+.reg-suggest-panel ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.reg-suggest-option {
+  display: grid;
+  align-content: center;
+  gap: 0.15rem;
+  min-height: 52px;
+  padding: 0.5rem 0.8rem;
+  border-top: 1px solid color-mix(in srgb, var(--astra-white) 10%, transparent);
   cursor: pointer;
+  overflow-wrap: anywhere;
   -webkit-tap-highlight-color: transparent;
-  transition:
-    background-color var(--astra-dur-fast) var(--astra-ease-out),
-    border-color var(--astra-dur-fast) var(--astra-ease-out),
-    transform var(--astra-dur-fast) var(--astra-ease-out);
 }
-.reg-quick-chip:active {
-  transform: scale(0.96);
+.reg-suggest-option:hover,
+.reg-suggest-option:active,
+.reg-suggest-option[aria-selected="true"] {
+  background: color-mix(in srgb, var(--astra-accent) 20%, transparent);
 }
-.reg-quick-chip[aria-pressed="true"] {
+.reg-suggest-option[aria-selected="true"] {
+  box-shadow: inset 3px 0 0 var(--astra-accent);
+}
+.reg-college-name {
+  line-height: 1.3;
+}
+.reg-college-place {
+  font-size: 0.8125rem;
+  opacity: 0.7;
+}
+.reg-college-other {
+  position: sticky; /* always in sight, however long the list */
+  bottom: 0;
+  background: color-mix(in srgb, var(--astra-white) 10%, var(--astra-black));
+  font-weight: 600;
+}
+.reg-college-other:hover,
+.reg-college-other:active,
+.reg-college-other[aria-selected="true"] {
+  background: color-mix(in srgb, var(--astra-accent) 26%, var(--astra-black));
+}
+.reg-main .reg-college input[data-picked] {
   border-color: var(--astra-accent);
-  background: color-mix(in srgb, var(--astra-accent) 18%, transparent);
 }
-.reg-quick-chip:focus-visible {
-  outline: 2px solid var(--astra-accent);
-  outline-offset: 2px;
+.reg-college-switch {
+  min-height: 44px;
+  justify-self: start;
 }
 .reg-picks {
   display: grid;

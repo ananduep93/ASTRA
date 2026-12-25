@@ -52,7 +52,7 @@ or you set a new one there). Deactivate with the **Active** tick; nothing is del
     `Paid cash` row goes to the Google Sheets backup. The audit log records which admin saved it.
   - Viewers can look but not save. Coordinators only see their own programs.
   Undo is one tap. Attendance per program at the bottom.
-- **Colleges**: spellings that look alike are grouped; tick and merge into one name (a bulk update of
+- **Colleges**: colleges chosen from the list are counted on top and never merged. Typed names: spellings that look alike are grouped; tick and merge into one name (a bulk update of
   `registrations.college_name`, one audit entry per registration).
 - **Programs**: fees in ₹. Opening needs: fee + *Fee confirmed* + team size (Individual, or Team min/max).
 - **Settings**: master registration switch, UPI ID / payee for the payment step, public contacts, banner.

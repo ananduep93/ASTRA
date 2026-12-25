@@ -2,6 +2,7 @@
 //  - Paid (online, free or cash already): "Already saved", the receipt, and Check in.
 //  - Unpaid: collect the cash, press "Cash received: save" -> Paid (cash) + the receipt.
 // The QR on a pass is a link to this page (?ref=AST27-XXXXXX), so a phone's camera app works too.
+import { COLLEGE_JOIN, collegeWithDistrict } from "@/lib/collegeName";
 import { Suspense } from "react";
 import Link from "next/link";
 import { requireAdmin, canWrite } from "@/lib/server/auth";
@@ -14,7 +15,7 @@ export const metadata = { title: "Scan QR" };
 
 const REF = /AST27-[23456789A-HJ-NP-Z]{6}/;
 const FIELDS =
-  "id, reference, status, student_name, phone, email, college_name, course, year, program_slug, program_name, is_team, team_name, team_members, amount_paise, payment_method, payment_provider, payment_mode, paid_at, checked_in_at, is_test";
+  "id, reference, status, student_name, phone, email, college_name, course, year, program_slug, program_name, is_team, team_name, team_members, amount_paise, payment_method, payment_provider, payment_mode, paid_at, checked_in_at, is_test, " + COLLEGE_JOIN;
 
 export default function Page({ searchParams }) {
   return (
@@ -88,7 +89,7 @@ async function Scan({ searchParams }) {
             <dt>Name</dt><dd><strong>{r.student_name}</strong></dd>
             <dt>Phone</dt><dd><a href={`tel:${r.phone}`}>{r.phone}</a></dd>
             <dt>Program</dt><dd>{r.program_name}</dd>
-            <dt>College</dt><dd>{r.college_name}</dd>
+            <dt>College</dt><dd>{collegeWithDistrict(r)}</dd>
             <dt>Class</dt><dd>{r.course}</dd>
             <dt>Year</dt><dd>{r.year}</dd>
             <dt>Amount</dt><dd>{fmtMoney(r.amount_paise)}</dd>
