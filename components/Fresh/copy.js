@@ -23,6 +23,7 @@ export const COPY = {
     headline: ["ways to", "take the", "stage."], // after the count
     lead: "Arts, tech, gaming, business and fun. Pick a program, register online, and show your pass at the desk on the day.",
     hint: "Keep scrolling",
+    hintTouch: "Swipe or scroll", // touch screens
     register: "Register",
     soon: "Opens soon",
     open: "Open",

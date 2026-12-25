@@ -1350,6 +1350,27 @@ html.fx-js .fxh-word:not([data-fitted]) {
     content-visibility: auto;
   }
 
+  /* Sideways swipes are ours (swipe.js); up / down and pinch stay the browser's. */
+  html.fx-js .fxp-stage {
+    touch-action: pan-y pinch-zoom;
+  }
+  @media (max-width: 700px) {
+    html.fx-js .fxr-stage {
+      touch-action: pan-y pinch-zoom;
+    }
+  }
+  .fxp-hint-swipe {
+    display: none;
+  }
+  @media (pointer: coarse) {
+    .fxp-hint-scroll {
+      display: none;
+    }
+    .fxp-hint-swipe {
+      display: inline;
+    }
+  }
+
   /* programs: slides over the hero's last screen, then the sideways run */
   html.fx-js .fxp {
     margin-top: -100svh;
