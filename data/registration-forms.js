@@ -12,8 +12,8 @@
  * listed here is rejected. The DATABASE stays the authority for team size and price
  * (programs.min_team / max_team / fee_paise): /admin/programs changes win over this file.
  *
- * Kept from the 2026 forms on purpose: the "Alternative phone (optional)" question (every form had
- * it). Replaced: "Name of participants" free text -> one row per member; "No of participants" ->
+ * Removed 2026-12-25 (Anandu): the "Alternative phone (optional)" question every 2026 form had (answers
+ * already saved stay in registrations.extra.alt_phone). Replaced: "Name of participants" free text -> one row per member; "No of participants" ->
  * counted from the rows; "Upload payment proof" (required in 2026) -> UPI transaction ID required +
  * screenshot optional on our payment step.
  * `rules2026` is reference text for the organisers: it is NOT shown to the public (the site shows
@@ -25,21 +25,19 @@ export const BASE_FIELDS = [
   { key: "student_name", label: "Student name", type: "text", required: true, min: 2, max: 80, autoComplete: "name" },
   { key: "phone", label: "Mobile number", type: "tel", required: true, autoComplete: "tel-national", hint: "10-digit Indian mobile. You need it to check your status." },
   { key: "email", label: "Email", type: "email", required: true, max: 254, autoComplete: "email" },
-  { key: "college_name", label: "College", type: "text", required: true, min: 2, max: 160, autoComplete: "organization" },
+  // Search in the college list, or type a college that is not in it (components/Register/CollegeField.jsx).
+  { key: "college", label: "College", type: "college", required: true },
   // suggest: the phone's keyboard offers these as you type (a <datalist>); anything else can still be typed.
   { key: "course", label: "Course", type: "text", required: true, min: 1, max: 60, placeholder: "e.g. BCom", autoComplete: "off",
     suggest: ["BCom", "BBA", "BCA", "BSc", "BA", "BVoc", "MCom", "MBA", "MCA", "MSc", "MA"] },
-  // chips: one tap fills the box; the box stays for anything else (e.g. "5th year").
+  // options: suggested in a list under the box (SuggestField.jsx); anything else can be typed (e.g. "5th year").
   { key: "year", label: "Year", type: "text", required: true, min: 1, max: 20, placeholder: "e.g. 2nd year",
-    chips: ["1st year", "2nd year", "3rd year", "PG"] },
+    options: ["1st year", "2nd year", "3rd year", "PG"] },
 ];
 
-/** On every 2026 form, so on every 2027 form. Stored in registrations.extra. */
-const ALT_PHONE = { key: "alt_phone", label: "Alternative phone (optional)", type: "tel", required: false };
-
-const individual = (rules2026, more = {}) => ({ source: "form-2026", mode: "individual", minTeam: 1, maxTeam: 1, fields: [ALT_PHONE], rules2026, ...more });
+const individual = (rules2026, more = {}) => ({ source: "form-2026", mode: "individual", minTeam: 1, maxTeam: 1, fields: [], rules2026, ...more });
 const team = (min, max, rules2026, more = {}) => ({
-  source: "form-2026", mode: "team", minTeam: min, maxTeam: max, teamLabel: "Team name", teamNameRequired: true, fields: [ALT_PHONE], rules2026, ...more,
+  source: "form-2026", mode: "team", minTeam: min, maxTeam: max, teamLabel: "Team name", teamNameRequired: true, fields: [], rules2026, ...more,
 });
 
 /** A 2027-only program: shared fields, individual by default, team size TBA. */
@@ -64,7 +62,7 @@ export const programForms = {
     maxTeam: null,
     teamLabel: "Team name",
     teamNameRequired: true,
-    fields: [ALT_PHONE],
+    fields: [],
     rules2026: "Must follow the designated theme. Teams bring their own props and equipment. Arrive on time. Judges' decision final.",
     needsConfirmation: ["team size (min / max) is not stated in the 2026 form or rules"],
   },
@@ -89,7 +87,6 @@ export const programForms = {
     fields: [
       { key: "game", label: "Game", type: "select", options: ["BGMI", "E-Football"], required: true },
       { key: "entry_type", label: "Team or solo", type: "select", options: ["Team", "Solo"], required: true },
-      ALT_PHONE,
     ],
     rules2026: "No cheating (hacks, scripts, bug exploits, GFX tools, cracked versions). No laptops. Games: BGMI (PUBG) and E-Football.",
     needsConfirmation: [
@@ -112,7 +109,7 @@ export const programForms = {
     mode: null,
     minTeam: null,
     maxTeam: null,
-    fields: [ALT_PHONE],
+    fields: [],
     rules2026: null,
     needsConfirmation: ["2026 form could not be opened (403): send a screenshot of its questions", "entry type and team size"],
   },
@@ -125,8 +122,8 @@ export const programForms = {
   "marketing-game": newProgram(),
 };
 
-/** Config for one program ({ fields: [ALT_PHONE] } when the slug is unknown). */
-export const formFor = (slug) => programForms[slug] ?? { source: "missing", mode: null, fields: [ALT_PHONE] };
+/** Config for one program ({ fields: [] } when the slug is unknown). */
+export const formFor = (slug) => programForms[slug] ?? { source: "missing", mode: null, fields: [] };
 
 /** Program-specific extra fields for a slug. */
 export const extraFieldsFor = (slug) => formFor(slug).fields ?? [];

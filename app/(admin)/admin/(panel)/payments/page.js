@@ -2,6 +2,7 @@
 // details and the proof screenshot (2-minute signed URL from the private bucket), then Approve or
 // Reject with a reason. Flags: UTR seen on another payment, amount different from the registration.
 // Keys: J / K next / previous, A approve, R reject reason.
+import { COLLEGE_JOIN, collegeWithDistrict } from "@/lib/collegeName";
 import { Suspense } from "react";
 import Link from "next/link";
 import { requireAdmin, canWrite } from "@/lib/server/auth";
@@ -34,7 +35,7 @@ async function Queue({ searchParams }) {
   // Payments are columns on the registration row: the queue is every registration awaiting verification.
   let q = c
     .from("registrations")
-    .select("id, reference, student_name, phone, email, college_name, student_id, program_slug, program_name, status, amount_paise, utr, payer_upi_id, payer_name, paid_at, payment_screenshot_path, is_test, payment_method")
+    .select("id, reference, student_name, phone, email, college_name, student_id, program_slug, program_name, status, amount_paise, utr, payer_upi_id, payer_name, paid_at, payment_screenshot_path, is_test, payment_method, " + COLLEGE_JOIN)
     .eq("status", "payment_submitted")
     .order("paid_at", { ascending: true })
     .limit(200);
@@ -117,7 +118,7 @@ async function Queue({ searchParams }) {
                 <dt>College ID</dt><dd>{sel.student_id}</dd>
                 <dt>Phone</dt><dd><a href={`tel:+91${sel.phone}`}>{sel.phone}</a></dd>
                 <dt>Email</dt><dd>{sel.email}</dd>
-                <dt>College</dt><dd>{sel.college_name}</dd>
+                <dt>College</dt><dd>{collegeWithDistrict(sel)}</dd>
                 <dt>Status</dt><dd><Badge status={sel.status} /></dd>
               </dl>
               <p style={{ margin: "0.75rem 0" }}>

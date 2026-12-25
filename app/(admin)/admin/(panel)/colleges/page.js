@@ -1,5 +1,6 @@
-// Colleges: every spelling people typed, grouped when they look like the same college.
+// Colleges: the listed colleges people chose, then every name people TYPED, grouped when they look like the same college.
 // Super admins can merge spellings into one name (audited; registrations keep everything else).
+import { COLLEGE_JOIN, collegeOf } from "@/lib/collegeName";
 import { Suspense } from "react";
 import { requireAdmin } from "@/lib/server/auth";
 import { mergeColleges } from "../../actions";
@@ -23,12 +24,17 @@ export default function Page({ searchParams }) {
 async function Colleges({ searchParams }) {
   const a = await requireAdmin();
   if (a.state !== "ok") return <Gate state={a.state === "anon" ? "denied" : a.state} />;
-  let q = a.db().from("registrations").select("college_name").limit(10000);
+  let q = a.db().from("registrations").select(`college_name, ${COLLEGE_JOIN}`).limit(10000);
   if (a.scope) q = q.in("program_slug", a.scope);
   const { data, error } = await q;
   if (error) return <Gate state="unavailable" />;
   const counts = new Map();
-  for (const r of data) counts.set(r.college_name, (counts.get(r.college_name) ?? 0) + 1);
+  const listed = new Map();
+  for (const r of data) {
+    if (r.college_id) listed.set(r.college_id, { name: collegeOf(r), district: r.college?.district, n: (listed.get(r.college_id)?.n ?? 0) + 1 });
+    else counts.set(collegeOf(r), (counts.get(collegeOf(r)) ?? 0) + 1);
+  }
+  const chosen = [...listed].sort((x, y) => y[1].n - x[1].n);
   const groups = new Map();
   for (const [name, n] of counts) {
     const k = keyOf(name) || name.toLowerCase();
@@ -44,10 +50,16 @@ async function Colleges({ searchParams }) {
     <>
       <div className="adm-head">
         <h1 className="adm-h1">Colleges</h1>
-        <p className="adm-sub">{counts.size} spelling(s). Groups with several spellings are listed first.</p>
+        <p className="adm-sub">{chosen.length} from the list, {counts.size} typed. Groups with several spellings are listed first.</p>
       </div>
       <Notice sp={await searchParams} />
-      {!list.length ? (
+      {chosen.length > 0 && (
+        <section className="adm-card" style={{ marginBottom: "0.75rem" }}>
+          <h2 className="adm-h2" style={{ marginTop: 0 }}>Chosen from the list</h2>
+          <ul>{chosen.map(([id, c]) => <li key={id}>{c.name}{c.district ? `, ${c.district}` : ""} <span className="adm-sub">({c.n})</span></li>)}</ul>
+        </section>
+      )}
+      {!list.length ? chosen.length > 0 ? null : (
         <Empty>No registrations yet.</Empty>
       ) : (
         <div style={{ display: "grid", gap: "0.75rem" }}>

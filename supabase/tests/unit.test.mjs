@@ -8,6 +8,11 @@ import { hmacOk, razorpay } from "../../lib/server/payments/razorpay.js";
 import { signDevice, knownDevice, loginLimits } from "../../lib/server/session.js";
 import { env } from "../../lib/server/env.js";
 import crypto from "node:crypto";
+import { indexColleges, normalise, searchColleges } from "../../lib/collegeSearch.js";
+import { collegeOf, collegeWithDistrict } from "../../lib/collegeName.js";
+import { readAllColleges } from "../../lib/server/colleges.js";
+import { parseCsv, readColleges, planImport } from "../../scripts/import-colleges.mjs";
+import { formFor } from "../../data/registration-forms.js";
 import { programs } from "../../data/programs.js";
 
 let pass = 0, fail = 0;
@@ -46,7 +51,7 @@ const body = (slug, more = {}) => ({
   student_name: "Test Student",
   phone: "9876543210",
   email: "student@example.com",
-  college_name: "Test College",
+  college_other: "Test College",
   student_id: "R123",
   course: "BCom",
   year: "2nd year",
@@ -59,7 +64,9 @@ for (const slug of ["reverse-marketing", "shark-tank", "best-social-worker", "ma
   ok(!buildRegisterSchema(slug).safeParse(body(slug, { extra: { alt_phone: "9876543211" } })).success, `${slug}: no extra fields accepted`);
   ok(!buildRegisterSchema(slug).safeParse(body(slug, { fee_paise: 0 })).success, `${slug}: a tampered price is rejected`);
 }
-ok(buildRegisterSchema("photography").safeParse(body("photography", { extra: { alt_phone: "" } })).success, "an existing program still validates as before");
+ok(buildRegisterSchema("photography").safeParse(body("photography", { extra: {} })).success, "an existing program still validates as before");
+ok(programs.every((p) => !(formFor(p.id).fields ?? []).some((f) => f.key === "alt_phone")), "no program asks for an alternative phone");
+ok(buildRegisterSchema("e-sports").safeParse(body("e-sports", { extra: { game: "BGMI", entry_type: "Solo" } })).success, "e-sports keeps its own two questions");
 
 console.log("\n# UPI QR payment form (UTR)");
 const good = { reference: "ast27-abcdef", phone: "98765 43210", utr: "4123 4567 8901", payer_upi_id: "Anu@OkAxis", payer_name: "Anu Test" };
@@ -131,11 +138,76 @@ console.log("\n# razorpay: what counts as Paid (fake Razorpay and database, no n
 
 console.log("\n# editing a saved registration");
 {
-  const body = { idempotency_key: crypto.randomUUID(), program_slug: "photography", student_name: "Asha K", phone: "9876543210", email: "a@example.com", college_name: "Test College", course: "BCA", year: "2" };
+  const body = { idempotency_key: crypto.randomUUID(), program_slug: "photography", student_name: "Asha K", phone: "9876543210", email: "a@example.com", college_other: "Test College", course: "BCA", year: "2" };
   const s = buildRegisterSchema("photography");
   ok(s.safeParse(body).success, "a new registration needs no reference");
   ok(s.safeParse({ ...body, prior_reference: "ast27-abcdef" }).data?.prior_reference === "AST27-ABCDEF", "an edit carries its reference");
   ok(!s.safeParse({ ...body, prior_reference: "x' or 1=1" }).success, "a malformed reference is rejected");
+}
+
+console.log("\n# college: exactly one of college_id / college_other");
+{
+  const { college_other: _, ...none } = body("photography");
+  const code = (more) => { const r = buildRegisterSchema("photography").safeParse({ ...none, ...more }); return r.success ? "ok" : codeFor(r.error); };
+  ok(code({ college_id: 12 }) === "ok", "a college id passes");
+  ok(code({ college_other: "  Some   New College " }) === "ok", "a typed college passes");
+  ok(code({}) === "invalid_college", "neither is rejected");
+  ok(code({ college_id: 12, college_other: "Some College" }) === "invalid_college", "both are rejected");
+  ok(["12", 0, -1, 1.5, null].every((v) => code({ college_id: v }) === "invalid_college"), "a malformed id is rejected");
+  ok(code({ college_other: " ab " }) === "invalid_college" && code({ college_other: "x".repeat(121) }) === "invalid_college", "typed: 3 to 120 characters after trimming");
+  ok(code({ college_other: "abc" }) === "ok" && code({ college_other: "x".repeat(120) }) === "ok", "typed: 3 and 120 pass");
+  ok(code({ college_other: "<b>College</b>" }) === "invalid_college", "typed: no html");
+  ok(code({ college_id: 12, college_name: "Fake Name" }) === "unknown_field", "a college name from the browser is rejected");
+}
+
+console.log("\n# college search");
+{
+  // Real rows of the AISHE list.
+  const rows = [
+    ["Don Bosco Arts & Science College, Angadikkadavu", "Kannur"], ["Don Bosco College, Kottiyam", "Kollam"],
+    ["Don Bosco College, Mampetta, Mukkam, Thamarassery", "Kozhikode"], ["Don Bosco College, Mannuthy", "Thrissur"],
+    ["KMCT College of Nursing, Mampatta, Kozhikkode", "Kozhikode"], ["KMCT Dental College, Mampatta, Kozhikkode", "Kozhikode"],
+    ["MES Mampad College (Autonomous)", "Malappuram"], ["Christ College", "Idukki"], ["Christ College", "Thiruvananthapuram"],
+    ["St. Joseph's College (Autonomous), Devagiri", "Kozhikode"], ["Government College of Nursing", "Alappuzha"],
+  ].map(([name, district], i) => ({ id: i + 1, name, district }));
+  rows[6].aliases = ["Mampad Kovilakam"];
+  const index = indexColleges(rows);
+  const find = (q) => searchColleges(index, q).results.map((c) => c.name);
+  ok(find("don bosco").length === 4 && find("don bosco").includes(rows[2].name), "don bosco finds Mampetta");
+  ok(find("mampetta")[0] === rows[2].name && find("mampetta").length === 3, "mampetta: the exact one first, then the two spelled Mampatta");
+  ok(find("mampatta").slice(-1)[0] === rows[2].name, "mampatta also finds Mampetta");
+  ok(find("DON-BOSCO, mampetta!")[0] === rows[2].name, "case and punctuation ignored");
+  ok(find("st josephs")[0] === rows[9].name && find("st. joseph's")[0] === rows[9].name, "apostrophes and dots ignored");
+  ok(find("d").length === 0 && find("do").length > 0 && find(" . d").length === 0, "from 2 characters");
+  ok(find("christ college").length === 2, "two colleges with one name are both kept");
+  ok(find("idukki")[0] === "Christ College" && find("kovilakam")[0] === rows[6].name, "district and aliases are searched");
+  ok(find("nursing")[0].includes("Nursing") && find("zzzzqq").length === 0, "a word in the name; nonsense finds nothing");
+  const order = searchColleges(indexColleges([{ id: 1, name: "Marian Hall", district: "Kannur" }, { id: 2, name: "St Kannur College", district: "X" }, { id: 3, name: "Kannur College", district: "X" }, { id: 4, name: "Kanner Hall", district: "X" }]), "kannur").results.map((c) => c.id);
+  ok(JSON.stringify(order) === "[3,2,1,4]", "order: name start, word start, other match, close spelling");
+  const many = searchColleges(indexColleges(Array.from({ length: 30 }, (_, i) => ({ id: i, name: `KMCT ${i}`, district: "X" }))), "kmct");
+  ok(many.results.length === 8 && many.total === 30, "at most 8 shown, the total is known");
+  ok(normalise("M.E.S. College") === "mes college", "initials with dots");
+}
+
+console.log("\n# college shown to admins, list paging, CSV");
+{
+  ok(collegeOf({ college: { name: "A" }, college_other: "B", college_name: "C" }) === "A" && collegeOf({ college: null, college_other: "B", college_name: "C" }) === "B" && collegeOf({ college_name: "C" }) === "C", "linked name, else typed, else the old text");
+  ok(collegeWithDistrict({ college: { name: "Christ College", district: "Idukki" } }) === "Christ College (Idukki)", "the district tells same-named colleges apart");
+  const all = Array.from({ length: 1737 }, (_, i) => ({ id: i + 1 }));
+  for (const cap of [1000, 400]) {
+    const q = { from: () => q, select: () => q, eq: () => q, order: () => q, range: async (a, b) => ({ data: all.slice(a, Math.min(b + 1, a + cap)) }) };
+    ok((await readAllColleges(q)).length === 1737, `all 1737 rows with a server limit of ${cap}`);
+  }
+  ok(JSON.stringify(parseCsv('a,"b, ""c"""\r\nd,\r\n')) === JSON.stringify([["a", 'b, "c"'], ["d", ""]]), "CSV quotes, commas, CRLF");
+  const head = "aishe_code,name,district,university,college_type,aliases\n";
+  const csv = readColleges(head + "C-1,St Teresa\u0092S Trust,Thrissur,U,T,\nC-2,Christ College,Idukki,U,T,\nC-3,Christ College,Kollam,U,T,\n");
+  ok(csv[0].name === "St Teresa'S Trust" && csv.length === 3, "a broken apostrophe is repaired; same names are kept apart");
+  const plan = planImport(csv, [{ ...csv[0] }, { ...csv[1], district: "Old" }, { aishe_code: "C-9", name: "Extra" }]);
+  ok(plan.insert.length === 1 && plan.update.length === 1 && plan.skipped === 1 && plan.onlyInDb === 1, "insert / update / skip counted");
+  ok(!("aliases" in plan.update[0]) && !("is_active" in plan.update[0]), "an update never carries aliases or is_active");
+  let threw = 0;
+  for (const bad of ["C-1,A B,,,,\nC-1,C D,,,,\n", "X,A B,,,,\n", "C-1,A B\n", 'C-1,"A B']) try { readColleges(head + bad); } catch { threw++; }
+  ok(threw === 4, "a repeated code, bad code, short row or cut-off file stops the import");
 }
 
 console.log("\n# payment actions");

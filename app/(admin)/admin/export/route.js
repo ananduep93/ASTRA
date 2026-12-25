@@ -4,6 +4,7 @@
 // formula injection). The export itself is audited.
 // The normal export NEVER contains test rows. ?kind=test exports ONLY test rows (separate file).
 import { getAdmin } from "@/lib/server/auth";
+import { COLLEGE_JOIN, collegeOf } from "@/lib/collegeName";
 import { readFilters, registrationsQuery, csvCell } from "@/lib/server/adminQueries";
 
 const COLUMNS = [
@@ -21,7 +22,7 @@ export async function GET(request) {
   const sp = Object.fromEntries(new URL(request.url).searchParams);
   const testExport = sp.kind === "test";
   const f = { ...readFilters(sp), test: testExport ? "only" : "hide" };
-  const { data: rows, error } = await registrationsQuery(c, a, f, { paged: false, select: "*" }).limit(10000);
+  const { data: rows, error } = await registrationsQuery(c, a, f, { paged: false, select: `*, ${COLLEGE_JOIN}` }).limit(10000);
   if (error) return new Response("Could not load registrations", { status: 500, headers: { "Cache-Control": "no-store" } });
 
   const ist = (iso) => (iso ? new Date(iso).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }) : "");
@@ -29,7 +30,7 @@ export async function GET(request) {
     (Array.isArray(list) ? list : []).map((m) => [m.name, m.phone, m.student_id && `ID ${m.student_id}`].filter(Boolean).join(" / ")).join("; ");
   const lines = rows.map((r) =>
     [
-      r.reference, r.program_name, r.status === "confirmed" ? "Paid" : "Unpaid", r.status, r.student_name, r.phone, r.email, r.college_name, r.student_id, r.course, r.year,
+      r.reference, r.program_name, r.status === "confirmed" ? "Paid" : "Unpaid", r.status, r.student_name, r.phone, r.email, collegeOf(r), r.student_id, r.course, r.year,
       r.is_team ? "yes" : "no", r.team_name, members(r.team_members), (r.amount_paise / 100).toFixed(2), r.payment_method,
       r.provider_order_id, r.provider_payment_id, r.payment_mode, r.utr, r.payer_upi_id, r.payer_name, ist(r.paid_at), ist(r.verified_at), r.reject_reason,
       Object.entries(r.extra ?? {}).map(([k, v]) => `${k}: ${v}`).join("; "), r.admin_notes, ist(r.checked_in_at), ist(r.created_at),

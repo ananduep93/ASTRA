@@ -6,6 +6,8 @@
 // The truly parallel version runs against Supabase through the site: npm run test:live.
 import { PGlite } from "@electric-sql/pglite";
 import { pgcrypto } from "@electric-sql/pglite/contrib/pgcrypto";
+import { readColleges, runImport } from "../../scripts/import-colleges.mjs";
+import { indexColleges, searchColleges } from "../../lib/collegeSearch.js";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -190,6 +192,86 @@ ok(merged.ok && merged.count > 0 && (await one("select count(*)::int c from publ
 const dash = await asAdmin("sa", "select public.admin_dashboard(null) r");
 ok(dash.totals.confirmed === 2 && dash.revenue.confirmed_paise === 60000 && dash.programs.length === 22, "dashboard totals and revenue (19 programs + 3 test fixtures, nothing hard-coded)");
 ok((await asAdmin("co", "select public.admin_dashboard($1) r", [["test-other"]])).programs.length === 1, "dashboard scoped by program_slugs");
+
+console.log("\n# colleges: list, link, typed name");
+{
+  await db.exec(`insert into public.colleges (aishe_code, name, district, is_active) values
+    ('C-900001', 'Christ College', 'Idukki', true), ('C-900002', 'Christ College', 'Thiruvananthapuram', true), ('C-900003', 'Closed College', 'Kollam', false);`);
+  const cid = async (code) => (await one("select id from public.colleges where aishe_code=$1", [code])).id;
+  const c1 = await cid("C-900001"), c2 = await cid("C-900002"), off = await cid("C-900003");
+  for (const role of ["anon", "authenticated"]) await as(role, {}, async () => {
+    const r = await tryq("select aishe_code from public.colleges order by 1");
+    ok(r.rows?.length === 2 && !r.rows.some((x) => x.aishe_code === "C-900003"), `${role}: reads active colleges only`);
+    ok(!!(await tryq("insert into public.colleges (name) values ('Hacked')")).err && !!(await tryq("update public.colleges set name='Hacked'")).err && !!(await tryq("delete from public.colleges")).err, `${role}: cannot write colleges`);
+  });
+  const who = { "x-astra-ip": "203.0.113.77" };
+  const send = (over) => { const { college_name: _, ...b } = reg({ program_slug: "test-other", ...over }); return server(async () => (await one("select public.create_registration($1::jsonb) r", [JSON.stringify(b)])).r, who); };
+  const rowOf = (ref) => one("select college_id, college_other, college_name from public.registrations where reference=$1", [ref]);
+  const a1 = await send({ phone: "9400000001", college_id: c1, college_name: undefined });
+  let r = await rowOf(a1.reference);
+  ok(a1.ok && r.college_id === c1 && r.college_other === null && r.college_name === "Christ College", "college_id: linked, the name read from the table");
+  const fake = await register(reg({ phone: "9400000002", program_slug: "test-other", college_id: c2, college_name: "Fake Name" }));
+  ok(fake.ok && (await rowOf(fake.reference)).college_name === "Christ College", "a name sent with an id is ignored");
+  const t = await send({ phone: "9400000003", college_other: "  New   Typed College " });
+  r = await rowOf(t.reference);
+  ok(t.ok && r.college_id === null && r.college_other === "New Typed College" && r.college_name === "New Typed College", "college_other: trimmed and saved");
+  const bad = [{ college_id: off }, { college_id: 999999 }, { college_id: "1; drop" }, { college_id: c1, college_other: "Both Given" }, { college_other: "ab" }, { college_other: "x".repeat(121) }, {}];
+  const codes = [];
+  for (const [i, b] of bad.entries()) codes.push((await send({ phone: `940000001${i}`, ...b })).error);
+  ok(codes.every((c) => c === "invalid_college"), `inactive, unknown, malformed, both, too short, too long, none: refused (${codes.join(", ")})`);
+  const old = await register(reg({ phone: "9400000004", program_slug: "test-other", college_name: "Old Site Text" }));
+  r = await rowOf(old.reference);
+  ok(old.ok && r.college_name === "Old Site Text" && r.college_id === null && r.college_other === null, "the site before this change (college_name text) still registers");
+  const again = await send({ phone: "9400000001", college_other: "Changed My Mind", prior_reference: a1.reference });
+  r = await rowOf(a1.reference);
+  ok(again.resubmitted && r.college_id === null && r.college_other === "Changed My Mind", "editing from listed to typed clears the link");
+  await send({ phone: "9400000001", college_id: c1, prior_reference: a1.reference });
+  r = await rowOf(a1.reference);
+  ok(r.college_id === c1 && r.college_other === null, "and back again");
+  ok(!!(await tryq("update public.registrations set college_other='Both Now' where reference=$1", [a1.reference])).err, "constraint: never both");
+  ok(!!(await tryq("delete from public.colleges where id=$1", [c1])).err, "a college in use cannot be deleted");
+  const m = await asAdmin("sa", "select public.admin_merge_colleges(array['christ college','new typed college'], 'Merged College') r");
+  ok(m.count === 1 && (await rowOf(t.reference)).college_other === "Merged College" && (await rowOf(a1.reference)).college_name === "Christ College", "merge renames typed names, never a linked college");
+  const top = (await asAdmin("sa", "select public.admin_dashboard(array['test-other']) r")).top_colleges.filter((x) => x.name === "Christ College");
+  ok(top.length === 2 && new Set(top.map((x) => x.district)).size === 2, "dashboard counts two same-named colleges apart");
+  await db.exec("delete from public.registrations where phone like '94000000%'; delete from public.colleges;");
+
+  // The import script against this database (a small stand-in for the Supabase client).
+  const client = { from: () => ({
+    select(cols) { const q = { not: () => q, order: () => q, range: async (from, to) => ({ data: (await db.query(`select ${cols} from public.colleges where aishe_code is not null order by id limit ${Math.min(1000, to - from + 1)} offset ${from}`)).rows }) }; return q; },
+    async upsert(part) {
+      const cols = Object.keys(part[0]);
+      try {
+        await db.query(`insert into public.colleges (${cols}) select ${cols} from jsonb_populate_recordset(null::public.colleges, $1::jsonb)
+          on conflict (aishe_code) do update set ${cols.map((c) => `${c} = excluded.${c}`)}`, [JSON.stringify(part)]);
+        return {};
+      } catch (e) { return { error: { code: e.code, message: e.message } }; }
+    } }) };
+  const file = process.env.COLLEGES_CSV;
+  if (!file) console.log("  SKIP the full import (set COLLEGES_CSV to the path of kerala-colleges.csv)");
+  else {
+    const rows = readColleges(fs.readFileSync(file, "utf8"));
+    ok(rows.length === 1737, `CSV holds 1737 colleges (${rows.length})`);
+    const count = async () => (await one("select count(*)::int c from public.colleges")).c;
+    const dry = await runImport(client, rows);
+    ok(dry.toInsert === 1737 && (await count()) === 0, "preview writes nothing");
+    const first = await runImport(client, rows, { apply: true });
+    ok(first.inserted === 1737 && (await count()) === 1737, `first run inserts ${first.inserted}`);
+    await db.exec("update public.colleges set aliases = '{DBC Mampetta}', is_active = false, district = 'Wrong' where aishe_code = 'C-48435'");
+    const second = await runImport(client, rows, { apply: true });
+    const dbc = await one("select * from public.colleges where aishe_code = 'C-48435'");
+    ok(second.inserted === 0 && second.updated === 1 && second.skipped === 1736 && (await count()) === 1737, `second run: ${second.updated} updated, ${second.skipped} skipped`);
+    ok(dbc.district === "Kozhikode" && dbc.aliases[0] === "DBC Mampetta" && dbc.is_active === false, "aliases and is_active set in the database are kept");
+    const all = (await db.query("select id, name, district, aliases from public.colleges")).rows;
+    const find = (q) => searchColleges(indexColleges(all), q);
+    ok(find("don bosco").results.some((c) => c.name.includes("Mampetta")), "full list: don bosco shows Mampetta");
+    ok(find("mampetta").results[0].name.includes("Don Bosco") && find("mampetta").results.some((c) => c.name.includes("Mampatta")), "full list: mampetta finds Mampetta, then Mampatta");
+    ok(find("kmct").results.length === 8 && find("kmct").results.every((c) => /^kmct/i.test(c.name)), `full list: kmct shows 8 of ${find("kmct").total}`);
+    const idx = indexColleges(all), t0 = performance.now();
+    for (let i = 0; i < 20; i++) searchColleges(idx, "goverment colege");
+    console.log(`  full-list search with typing mistakes: ${((performance.now() - t0) / 20).toFixed(1)} ms; mampetta -> ${find("mampetta").results.map((c) => c.name).join(" | ")}`);
+  }
+}
 
 console.log("\n# Razorpay (next to the UPI QR): order, payment, repeats");
 {
