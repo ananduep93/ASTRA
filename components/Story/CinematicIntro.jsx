@@ -5,23 +5,16 @@ import { skipEmblemIntro, introStatus } from "@/lib/intro";
 import { endIntro } from "@/lib/siteUi";
 import gsap from "gsap";
 import { getLenis } from "@/lib/scrollStore";
+import { duration, ease } from "@/lib/motion";
 import { preloadIntro } from "./introPreload";
 import "./CinematicIntro.css";
 
-// THE LOADER (2026-12-21): "the constellation". While the film's photos and videos download, twelve
-// stars around the ASTRA mark light up one by one and a line links them, the mark fills from the
-// bottom and a counter shows the real percentage (bytes received, introPreload.js). At 100 the
-// stars fall into the mark, the mark flares and the loader fades into the film's first frame.
+// THE LOADER (2026-12-22): one work lamp on a dark stage. While the photos download, the lamp comes
+// up over the ASTRA mark with the real percentage (bytes received, introPreload.js). At 100 the lamp
+// goes out, and in that blackout the film starts (introStage.js).
 // It is in the server HTML, so it shows from the first paint, before any script has loaded.
-const STARS = Array.from({ length: 12 }, (_, i) => {
-  const a = (-90 + i * 30 + ((i * 37) % 11) - 5) * (Math.PI / 180);
-  const r = 74 + ((i * 53) % 17);
-  return { x: +(Math.cos(a) * r).toFixed(2), y: +(Math.sin(a) * r * 0.9).toFixed(2), big: i % 3 === 0 };
-});
-// The link visits the stars in a zig-zag, so it reads as a constellation, not a circle.
-const LINK = [0, 2, 1, 3, 5, 4, 6, 8, 7, 9, 11, 10, 0].map((i) => `${STARS[i].x},${STARS[i].y}`).join(" ");
 // How long the loader waits for the media before the film starts anyway (it then streams).
-const LOADER_CAP_MS = 12000;
+const LOADER_CAP_MS = 8000;
 
 export default function CinematicIntro() {
   const shell = useRef(null);
@@ -62,7 +55,7 @@ export default function CinematicIntro() {
         const lenis = getLenis();
         if (lenis) lenis.scrollTo(0, { immediate: true, force: true });
         window.scrollTo(0, 0);
-        // The film landed on the hero itself (introFilm.js): the overlay is already see-through, so
+        // The film landed on the hero itself (introStage.js): the overlay is already see-through, so
         // there is nothing to fade. Hand back at once; the next scroll moves the page.
         if (root.classList.contains("is-landed")) {
           root.classList.remove("is-landed");
@@ -117,7 +110,7 @@ export default function CinematicIntro() {
           else window.scrollBy(0, distance);
         });
       };
-      // Before the film has loaded only: once it runs, introFilm.js owns Skip and Esc.
+      // Before the film has loaded only: once it runs, introStage.js owns Skip and Esc.
       const earlyEscape = (event) => {
         if (!stop && event.key === "Escape") { event.preventDefault(); finish({ focus: true }); }
       };
@@ -141,8 +134,6 @@ export default function CinematicIntro() {
       html.dataset.astraCinematic = "loading";
       const loader = root.querySelector("[data-loader]");
       const countEl = loader.querySelector("[data-loader-count]");
-      const starEls = [...loader.querySelectorAll(".astra-loader-star")];
-      const linkEl = loader.querySelector(".astra-loader-link");
       loader.classList.add("is-live");
       let target = 0;
       let shown = 0;
@@ -161,8 +152,6 @@ export default function CinematicIntro() {
         shown = d < 0.002 ? target : shown + Math.min(d, Math.max(d * (1 - Math.exp(-dt * 5.5)), 0.15 * dt));
         countEl.textContent = String(Math.round(shown * 100)).padStart(2, "0");
         loader.style.setProperty("--p", shown.toFixed(4));
-        linkEl.style.strokeDashoffset = (1 - shown).toFixed(4);
-        starEls.forEach((el, i) => el.classList.toggle("is-lit", shown >= (i + 1) / (starEls.length + 1)));
         if (!ended) loaderFrame = requestAnimationFrame(tick);
       };
       loaderFrame = requestAnimationFrame(tick);
@@ -173,7 +162,7 @@ export default function CinematicIntro() {
           check();
         });
 
-      // The film starts: stars fall into the mark, it flares, the loader fades over the first frame.
+      // The film starts: the lamp goes out and the loader fades over the first (dark) frame.
       const start = async (runtime, media) => {
         target = 1;
         await counted();
@@ -195,21 +184,20 @@ export default function CinematicIntro() {
         if (!ended) timer = setTimeout(() => finish({ leave: true }), 60000);
         await ready;
         if (ended) return;
-        const q = (sel) => loader.querySelectorAll(sel);
+        // The lamp dips, then goes out: the film opens in the same darkness.
+        const lamp = loader.querySelectorAll("[data-lamp]");
         loaderExit = gsap
           .timeline({ onComplete: () => loader.classList.add("is-done") })
-          .to(starEls, { attr: { cx: 0, cy: 0 }, scale: 0.4, autoAlpha: 0, duration: 0.55, ease: "power3.in", stagger: { each: 0.025, from: "random" } }, 0)
-          .to(linkEl, { autoAlpha: 0, duration: 0.3 }, 0)
-          .to(q(".astra-loader-foot"), { y: 14, autoAlpha: 0, duration: 0.35, ease: "power2.in" }, 0)
-          .to(q(".astra-loader-mark"), { scale: 1.14, duration: 0.5, ease: "power2.in" }, 0.15)
-          .to(q(".astra-loader-flare"), { autoAlpha: 1, scale: 1.6, duration: 0.35, ease: "power2.out" }, 0.45)
-          .to(loader, { autoAlpha: 0, duration: 0.6, ease: "power1.inOut" }, 0.62);
+          .to(lamp, { opacity: 0.45, duration: 0.05, ease: "none" }, 0)
+          .to(lamp, { opacity: 1, duration: 0.07, ease: "none" }, 0.07)
+          .to(lamp, { opacity: 0, duration: 0.1, ease: "none" }, 0.2)
+          .to(loader, { autoAlpha: 0, duration: duration.fast, ease: ease.out }, 0.32);
       };
 
       preloads = new AbortController();
       // If the film's code itself cannot load, the page is not held: the hero shows.
       timer = setTimeout(finish, 20000);
-      import("./introFilm").then((runtime) => {
+      import("./introStage").then((runtime) => {
         if (ended) return;
         // The film's code is here: the safety timer's job is done (the media has its own cap).
         clearTimeout(timer);
@@ -249,33 +237,17 @@ export default function CinematicIntro() {
     <div ref={shell} className="astra-cinematic" role="group" aria-label="ASTRA 2027 intro">
       <div className="astra-loader" data-loader role="status" aria-label="Loading the ASTRA 2027 intro">
         <div className="astra-loader-stage" aria-hidden="true">
-          <svg className="astra-loader-sky" viewBox="-100 -100 200 200">
-            <polyline className="astra-loader-link" points={LINK} pathLength="1" />
-            {STARS.map((st, i) => (
-              <circle
-                key={i}
-                className={`astra-loader-star${st.big ? " is-big" : ""}`}
-                cx={st.x}
-                cy={st.y}
-                r={st.big ? 2.4 : 1.6}
-                style={{ "--d": `${(i * 0.37) % 2.2}s` }}
-              />
-            ))}
-          </svg>
-          <div className="astra-loader-mark">
-            {/* eslint-disable-next-line @next/next/no-img-element -- the same mark as the title card */}
-            <img className="astra-loader-base" src="/brand/astra-mark.webp" alt="" width="140" height="140" />
-            {/* eslint-disable-next-line @next/next/no-img-element -- the lit copy, filled from the bottom */}
-            <img className="astra-loader-fill" src="/brand/astra-mark.webp" alt="" width="140" height="140" />
-            <span className="astra-loader-flare" />
-          </div>
+          <span className="astra-loader-beam" data-lamp />
+          <span className="astra-loader-pool" data-lamp />
+          {/* eslint-disable-next-line @next/next/no-img-element -- the same mark as the title card */}
+          <img className="astra-loader-mark" data-lamp src="/brand/astra-mark.webp" alt="" width="140" height="115" loading="eager" />
         </div>
         <div className="astra-loader-foot" aria-hidden="true">
           <p className="astra-loader-count">
             <span data-loader-count>00</span>
             <small>%</small>
           </p>
-          <p className="astra-loader-label">Assembling the squad</p>
+          <p className="astra-loader-label">Stage lights in standby</p>
         </div>
       </div>
       <button className="astra-cinematic-skip" data-cinematic-skip type="button">Skip intro</button>

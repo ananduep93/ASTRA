@@ -1,5 +1,5 @@
 /**
- * THE INTRO FILM, v4 (2026-12-23, branch `intro`). One continuous move, ~18 s, no cuts:
+ * THE INTRO FILM, v4 (2026-12-23). One continuous move, ~18 s, no cuts:
  *
  *   0.7 - 4.7   PAGES     three comic pages: slanted panels of photos and reels slam in over huge type;
  *                         one panel of the last page grows until it is the whole screen...
