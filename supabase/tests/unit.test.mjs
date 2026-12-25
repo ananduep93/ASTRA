@@ -1,7 +1,7 @@
 // Unit tests for the server-side switches. Run: npm run test:unit
 // (node --conditions=react-server so the "server-only" guard resolves the way it does on the server)
 import { isTestMode } from "../../lib/server/testMode.js";
-import { readFilters, registrationsQuery } from "../../lib/server/adminQueries.js";
+import { readFilters, registrationsQuery, readAllRows, readCollegeRows } from "../../lib/server/adminQueries.js";
 import { buildRegisterSchema, payActionSchema, paymentSchema, codeFor } from "../../lib/server/validate.js";
 import { rowFor } from "../../lib/server/sheetsRow.js";
 import { hmacOk, razorpay } from "../../lib/server/payments/razorpay.js";
@@ -43,6 +43,47 @@ ok(has(run({ test: "hide" }), "eq", "is_test", false), "test=hide -> is_test = f
 ok(has(run({ test: "only" }), "eq", "is_test", true), "test=only -> is_test = true (the separate test export)");
 ok(!run({}).some(([k, col]) => k === "eq" && col === "is_test"), "default list shows both (test rows carry a TEST badge)");
 ok(readFilters({ test: "bogus" }).test === "", "unknown test filter value ignored");
+
+console.log("\n# CSV export and college counts read every registration");
+{
+  // 2500 registrations; every third is a test row. The fake server never returns more than `cap` rows.
+  const table = Array.from({ length: 2500 }, (_, i) => ({ id: i, program_slug: i % 2 ? "photography" : "e-sports", is_test: i % 3 === 0 }));
+  const capped = (cap, failAt = Infinity) => {
+    const requests = [];
+    const from = () => {
+      let rows = table;
+      const order = [];
+      const q = {
+        select: () => q,
+        eq: (k, v) => ((rows = rows.filter((r) => r[k] === v)), q),
+        in: (k, v) => ((rows = rows.filter((r) => v.includes(r[k]))), q),
+        order: (k) => (order.push(k), q),
+        range: async (a, b) => {
+          requests.push({ from: a, order });
+          return requests.length >= failAt ? { data: null, error: { code: "X" } } : { data: rows.slice(a, Math.min(b + 1, a + cap)), error: null };
+        },
+      };
+      return q;
+    };
+    return { from, requests };
+  };
+  const exportRows = (c, a, sp) => readAllRows(() => registrationsQuery(c, a, readFilters(sp), { paged: false, select: "*" }));
+  const sameIds = (got, want) => JSON.stringify(got.map((r) => r.id)) === JSON.stringify(want.map((r) => r.id));
+  const scoped = { scope: ["photography"] };
+  for (const cap of [1000, 400]) {
+    let c = capped(cap);
+    ok(sameIds((await exportRows(c, admin, {})).data, table), `export: all 2500 rows, once each, with a server limit of ${cap}`);
+    ok(c.requests.every((r) => r.order.at(-1) === "id"), "export: every page is ordered, with the unique id last");
+    c = capped(cap);
+    ok(sameIds((await exportRows(c, scoped, { test: "hide" })).data, table.filter((r) => r.program_slug === "photography" && !r.is_test)), "export: filters and the admin's programs hold on every page");
+    c = capped(cap);
+    ok(sameIds((await readCollegeRows(c, admin)).data, table) && c.requests.every((r) => r.order.at(-1) === "id"), "colleges: all 2500 rows, in a fixed order");
+    ok(sameIds((await readCollegeRows(capped(cap), scoped)).data, table.filter((r) => r.program_slug === "photography")), "colleges: only the admin's programs");
+  }
+  const broken = await exportRows(capped(1000, 2), admin, {});
+  ok(broken.error && broken.data === null, "an error on a later page is an error, never a half-complete file");
+  ok((await exportRows(capped(1000), { scope: [] }, {})).data.length === 0, "no matching rows: an empty list");
+}
 
 console.log("\n# registration validation knows every program (incl. the 4 added 2026-12-08)");
 const body = (slug, more = {}) => ({
