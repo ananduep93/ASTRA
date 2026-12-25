@@ -5,7 +5,7 @@
 // The normal export NEVER contains test rows. ?kind=test exports ONLY test rows (separate file).
 import { getAdmin } from "@/lib/server/auth";
 import { COLLEGE_JOIN, collegeOf } from "@/lib/collegeName";
-import { readFilters, registrationsQuery, csvCell } from "@/lib/server/adminQueries";
+import { readFilters, registrationsQuery, readAllRows, csvCell } from "@/lib/server/adminQueries";
 
 const COLUMNS = [
   "reference", "program_name", "paid", "status", "student_name", "phone", "email", "college_name", "student_id", "course", "year",
@@ -22,7 +22,7 @@ export async function GET(request) {
   const sp = Object.fromEntries(new URL(request.url).searchParams);
   const testExport = sp.kind === "test";
   const f = { ...readFilters(sp), test: testExport ? "only" : "hide" };
-  const { data: rows, error } = await registrationsQuery(c, a, f, { paged: false, select: `*, ${COLLEGE_JOIN}` }).limit(10000);
+  const { data: rows, error } = await readAllRows(() => registrationsQuery(c, a, f, { paged: false, select: `*, ${COLLEGE_JOIN}` }));
   if (error) return new Response("Could not load registrations", { status: 500, headers: { "Cache-Control": "no-store" } });
 
   const ist = (iso) => (iso ? new Date(iso).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }) : "");

@@ -1,8 +1,9 @@
 // Colleges: the listed colleges people chose, then every name people TYPED, grouped when they look like the same college.
 // Super admins can merge spellings into one name (audited; registrations keep everything else).
-import { COLLEGE_JOIN, collegeOf } from "@/lib/collegeName";
+import { collegeOf } from "@/lib/collegeName";
 import { Suspense } from "react";
 import { requireAdmin } from "@/lib/server/auth";
+import { readCollegeRows } from "@/lib/server/adminQueries";
 import { mergeColleges } from "../../actions";
 import { Gate, Loading, Notice, Empty } from "@/components/AdminUI";
 import ConfirmButton from "@/components/AdminConfirm";
@@ -24,9 +25,7 @@ export default function Page({ searchParams }) {
 async function Colleges({ searchParams }) {
   const a = await requireAdmin();
   if (a.state !== "ok") return <Gate state={a.state === "anon" ? "denied" : a.state} />;
-  let q = a.db().from("registrations").select(`college_name, ${COLLEGE_JOIN}`).limit(10000);
-  if (a.scope) q = q.in("program_slug", a.scope);
-  const { data, error } = await q;
+  const { data, error } = await readCollegeRows(a.db(), a);
   if (error) return <Gate state="unavailable" />;
   const counts = new Map();
   const listed = new Map();
