@@ -31,7 +31,15 @@ const lookPath = path("focus", [0, 100, -50]);
 const focus = new T.Vector3();
 export function fly(camera, progress, ground, yaw, zoom) {
   const i = Math.min(Math.floor(progress), stops.length - 1);
-  const t = progress - i;
+  const fraction = progress - i;
+  // Match velocity on either side of the valley overlook.
+  const t =
+    i === 0
+      ? fraction + 0.12 * fraction * fraction * (1 - fraction)
+      : i === 1
+        ? fraction - 0.12 * fraction * (1 - fraction) ** 2
+        : fraction;
+
   const eye = camera.position;
   eyePath(eye, i, t);
   lookPath(focus, i, t);
@@ -42,11 +50,13 @@ export function fly(camera, progress, ground, yaw, zoom) {
     const leg = Math.hypot(
       ...stops[i].focus.map((v, k) => v - stops[i - 1].focus[k]),
     );
-    eye.y += Math.min(57, leg * 0.22) * arch;
-    eye.x += Math.sin(i * 2.1) * Math.min(16, leg * 0.09) * arch;
+    eye.y += Math.min(43, leg * 0.18) * arch;
+    eye.x += Math.sin(i * 2.1) * Math.min(11, leg * 0.07) * arch;
   }
   const angle =
-    yaw * Math.min(1, progress * 2) * (progress < 1.5 ? 0.32 : 0.76);
+    yaw *
+    Math.min(1, progress * 2) *
+    (0.32 + 0.44 * T.MathUtils.smoothstep(progress, 1, 2));
   const dx = eye.x - focus.x,
     dz = eye.z - focus.z;
   eye.x = focus.x + dx * Math.cos(angle) + dz * Math.sin(angle);

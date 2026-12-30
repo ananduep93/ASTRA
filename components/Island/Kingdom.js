@@ -2,7 +2,7 @@ import * as T from "three";
 
 // Extend the festival district into a mountain basin. The valley floor meets
 // the original mesh below its riverbanks. Keep the southern flight path open.
-export function kingdom(scene, noise, random, roots, texture) {
+export function kingdom(scene, noise, random, roots, materials) {
   const smooth = T.MathUtils.smoothstep;
   function height(x, z) {
     const d = Math.hypot(x, z - 60);
@@ -26,7 +26,7 @@ export function kingdom(scene, noise, random, roots, texture) {
   const points = land.attributes.position;
   const colors = [];
   const color = new T.Color(),
-    granite = new T.Color(0x616665),
+    granite = new T.Color(0xabb1b3),
     ice = new T.Color(0xd6e5e8);
   for (let i = 0; i < points.count; i++) {
     const x = points.getX(i),
@@ -34,10 +34,10 @@ export function kingdom(scene, noise, random, roots, texture) {
       y = height(x, z);
     const d = Math.hypot(x, z);
     points.setY(i, y - smooth(d, 1150, 2560) * ((d * d) / 14500 + 680));
-    land.attributes.uv.setXY(i, x / 180, z / 180);
+    land.attributes.uv.setXY(i, x / 120, z / 120);
     const snow = y + 65 * noise(x / 60, z / 60);
     color
-      .setHex(0x324735)
+      .setHex(0x839373)
       .lerp(granite, smooth(snow, 145, 290))
       .lerp(ice, smooth(snow, 340, 493));
     color.multiplyScalar(0.61 + 0.65 * noise(x / 120, z / 120));
@@ -58,9 +58,8 @@ export function kingdom(scene, noise, random, roots, texture) {
     land,
     new T.MeshPhongMaterial({
       vertexColors: true,
-      map: texture,
-      bumpMap: texture,
-      bumpScale: 1.6,
+      ...materials.cliff,
+
       specular: 0x101617,
     }),
   );
@@ -117,10 +116,19 @@ export function kingdom(scene, noise, random, roots, texture) {
   ]) {
     const geom =
       list === roofs ? new T.ConeGeometry(1, 1, 6) : new T.BoxGeometry();
+    if (list === blocks) {
+      const uv = geom.attributes.uv;
+      for (let j = 0; j < uv.count; j++) uv.setY(j, uv.getY(j) * 4);
+    }
     const mesh = new T.InstancedMesh(
       geom,
       new T.MeshLambertMaterial({
-        color: tint,
+        ...(list === blocks
+          ? materials.stone
+          : list === roofs
+            ? materials.slate
+            : {}),
+        color: list === blocks ? 0xb0bbb3 : list === roofs ? 0x809195 : tint,
         emissive: list === lights ? tint : 0,
       }),
       list.length,

@@ -1,3 +1,4 @@
+import { galleries, surfaces, project } from "./Architecture";
 import { fly } from "./Flight";
 import { kingdom } from "./Kingdom";
 import { createOrbit, field, planetNoise } from "./Orbit";
@@ -27,46 +28,22 @@ function ground(x, z) {
     );
   return mix(row(Math.floor(v)), row(Math.floor(v) + 1), v % 1);
 }
-// Draw evergreen branch fans once, then cross two cutouts at each trunk.
-function forest(scene, roots, rand) {
-  const image = document.createElement("canvas");
-  image.width = 256;
-  image.height = 512;
-  const c = image.getContext("2d");
-  c.fillStyle = "#544531";
-  c.fillRect(125, 12, 6, 500);
-  for (let i = 0; i < 330; i++) {
-    const y = 450 - i * 1.33;
-    const length = (0.35 + 0.65 * rand()) * y * 0.27 * (i % 2 ? 1 : -1);
-    c.strokeStyle =
-      "hsl(" + (125 + rand() * 36) + " 32% " + (16 + rand() * 34) + "%)";
-    c.lineWidth = 2;
-    c.beginPath();
-    for (let j = 0; j < 35; j++) {
-      const t = j / 35,
-        x = 128 + length * t,
-        h = y + Math.abs(length) * (0.4 * t - 0.35 * t * t);
-      c.moveTo(128, y);
-      c.lineTo(x, h);
-      c.lineTo(x + length * 0.12, h - (rand() - 0.32) * 32);
-    }
-    c.stroke();
-  }
-  const map = new T.CanvasTexture(image);
-  map.colorSpace = T.SRGBColorSpace;
+// Solid tapered trunks with folded sprays of needles distributed radially.
+function forest(scene, roots, rand, materials) {
   const tree = new T.InstancedMesh(
-    new T.PlaneGeometry(1, 1),
-    new T.MeshLambertMaterial({ map, alphaTest: 0.4, side: T.DoubleSide }),
-    roots.size * 2,
+    new T.CylinderGeometry(0.002, 0.019, 1, 6),
+    new T.MeshLambertMaterial({ color: 0x504233 }),
+    roots.size,
   );
   // Irregular boughs give the evergreens depth between the needle silhouettes.
   const vertices = [],
+    uv = [],
     colors = [];
-  for (let i = 0; i < 38; i++) {
-    const u = i / 38,
+  for (let i = 0; i < 48; i++) {
+    const u = i / 48,
       y = 0.15 + 0.8 * u,
       angle = i * 2.4,
-      length = (0.12 + 0.13 * rand()) * (1 - u) ** 0.72;
+      length = (0.13 + 0.11 * rand()) * (1 - u) ** 0.72;
     const x = Math.sin(angle) * length,
       z = Math.cos(angle) * length;
     const top = [0, y + 0.11, 0],
@@ -74,16 +51,37 @@ function forest(scene, roots, rand) {
       left = [x * 0.42 + z * 0.36, y, z * 0.42 - x * 0.36],
       right = [x * 0.42 - z * 0.36, y, z * 0.42 + x * 0.36];
     vertices.push(...top, ...left, ...tip, ...tip, ...right, ...top);
+    const center = ((i % 3) + 0.5) / 3;
+    uv.push(
+      center,
+      0.9,
+      center - 0.138,
+      0.55,
+      center,
+      0.25,
+      center,
+      0.25,
+      center + 0.138,
+      0.55,
+      center,
+      0.9,
+    );
     for (const shade of [0.42, 0.82, 1, 1, 0.66, 0.42])
-      colors.push(shade * 0.061, shade * (0.13 + u * 0.08), shade * 0.093);
+      colors.push(shade * 0.86, shade * (0.94 + u * 0.4), shade * 0.91);
   }
   const branches = new T.BufferGeometry();
   branches.setAttribute("position", new T.Float32BufferAttribute(vertices, 3));
   branches.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
+  branches.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
   branches.computeVertexNormals();
   const boughs = new T.InstancedMesh(
     branches,
-    new T.MeshLambertMaterial({ side: T.DoubleSide, vertexColors: true }),
+    new T.MeshLambertMaterial({
+      side: T.DoubleSide,
+      vertexColors: true,
+      map: materials.needles,
+      alphaTest: 0.3,
+    }),
     roots.size,
   );
   const stones = new T.InstancedMesh(
@@ -111,42 +109,38 @@ function forest(scene, roots, rand) {
       })
     )
       continue;
-    const height = 10 + rand() * 19,
+    const height = 8 + rand() ** 1.22 * 22,
       angle = rand() * Math.PI;
     dummy.position.set(x, y, z);
     dummy.rotation.set(0, angle, 0);
-    dummy.scale.setScalar(height);
+    const width = height * (0.74 + rand() * 0.72);
+    dummy.scale.set(width, height, width);
     dummy.updateMatrix();
-    boughs.setMatrixAt(n / 2, dummy.matrix);
+    boughs.setMatrixAt(n, dummy.matrix);
+    boughs.setColorAt(
+      n,
+      new T.Color().setHSL(0.23 + rand() * 0.12, 0.22, 0.54 + rand() * 0.34),
+    );
     const w = height * 0.098;
     dummy.scale.set(w * 1.7, w * 0.78, w);
     dummy.position.x += w;
     dummy.updateMatrix();
-    stones.setMatrixAt(n / 2, dummy.matrix);
-    dummy.position.set(x, y + height * 0.45, z);
-    dummy.scale.set(height * 0.58, height, 1);
-    const tint = new T.Color().setHSL(
-      0.24 + rand() * 0.16,
-      0.32,
-      0.57 + rand() * 0.4,
-    );
-    for (let j = 0; j < 2; j++) {
-      dummy.rotation.y = angle + (j * Math.PI) / 2;
-      dummy.updateMatrix();
-      tree.setColorAt(n, tint);
-      tree.setMatrixAt(n++, dummy.matrix);
-    }
+    stones.setMatrixAt(n, dummy.matrix);
+    dummy.position.set(x, y + 0.45 * height, z);
+    dummy.scale.setScalar(height);
+    dummy.updateMatrix();
+    tree.setMatrixAt(n++, dummy.matrix);
   }
   tree.count = n;
   tree.castShadow = tree.receiveShadow = true;
-  stones.count = boughs.count = n / 2;
-  stones.receiveShadow = boughs.receiveShadow = true;
+  stones.count = boughs.count = n;
+  boughs.castShadow = stones.receiveShadow = boughs.receiveShadow = true;
   scene.add(tree, stones, boughs);
 }
 const palette = [
   [/Snow/, 0xa0b5b8],
   [/Waterfall/, 0xbceadd],
-  [/Water_/, 0x146e65],
+  [/Water_/, 0x244343],
   [/Grass/, 0x506538],
   [/Moss/, 0x405b43],
   [/Granite|Rock/, 0x465453],
@@ -192,30 +186,12 @@ function atmosphere(scene, noise) {
   scene.environmentIntensity = 0.42;
 }
 
-function dress(scene, model, venues) {
+function dress(scene, model, venues, materials) {
   let seed = 2027;
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const roots = new Map(),
     sample = field(rand);
   atmosphere(scene, sample);
-  const noise = new Uint8Array(256 * 256 * 4);
-  for (let i = 0; i < noise.length; i += 4) {
-    const x = (i / 4) % 256,
-      y = Math.floor(i / 1024);
-    const v =
-      40 +
-      rand() * 68 +
-      sample(x / 32, y / 32) * 84 +
-      sample(x / 8, y / 8) * 70 +
-      sample(x / 2, y / 2) * 46;
-    noise.set([v, v, v, 255], i);
-  }
-  const map = new T.DataTexture(noise, 256, 256);
-  map.wrapS = map.wrapT = T.RepeatWrapping;
-  map.magFilter = T.LinearFilter;
-  map.minFilter = T.LinearMipmapLinearFilter;
-  map.generateMipmaps = true;
-  map.needsUpdate = true;
   model.updateMatrixWorld();
   model.traverse((m) => {
     if (/^(Arch_|Sat_|Celestial_Summit_Beacon)/.test(m.name)) m.visible = false;
@@ -263,25 +239,31 @@ function dress(scene, model, venues) {
       side: T.DoubleSide,
       emissive: /Beacon|Neon|Glass|Fire/.test(name) ? color : 0,
     });
+    if (/Water_|River/.test(name)) {
+      m.material = new T.MeshStandardMaterial({
+        color: 0x294542,
+        roughness: 0.24,
+        metalness: 0.25,
+        normalMap: materials.floor.normalMap,
+        normalScale: new T.Vector2(0.14, 0.14),
+      });
+      project(m, 35);
+    }
     if (rough) {
-      m.material.bumpMap = map;
-      m.material.bumpScale = 0.68;
-      m.material.specular.setHex(0x080908);
-      const p = m.geometry.attributes.position,
-        uv = [];
-      for (let i = 0; i < p.count; i++)
-        uv.push(
-          (p.getX(i) + p.getY(i) * 0.45) / 58,
-          (p.getZ(i) + p.getY(i) * 0.62) / 58,
-        );
-      m.geometry.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
-      m.material.map = map;
+      const grass = /Grass/.test(name);
+      Object.assign(m.material, grass ? materials.floor : materials.cliff);
+      m.material.color.set(
+        grass ? 0x7eaa8d : /Snow/.test(name) ? 0xffffff : 0xb2bcb4,
+      );
+      m.material.specular.setHex(0x090908);
+      project(m, grass ? 19 : 48);
     }
     m.receiveShadow = m.castShadow = true;
   });
   scene.add(model);
-  kingdom(scene, sample, rand, roots, map);
-  forest(scene, roots, rand);
+  kingdom(scene, sample, rand, roots, materials);
+  forest(scene, roots, rand, materials);
+  galleries(scene, materials);
 
   for (const stop of stops.slice(1)) {
     const landmark = venues.getObjectByName(stop.id || "entrance");
@@ -293,20 +275,18 @@ function dress(scene, model, venues) {
     if (!m.isMesh) return;
     m.castShadow = m.receiveShadow = true;
     const mat = m.material;
-    if (/Iron|Brass|Slate/.test(mat.name)) {
-      const point = new T.Vector3(),
-        p = m.geometry.attributes.position,
-        uv = [];
-      for (let i = 0; i < p.count; i++) {
-        point.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld);
-        uv.push(
-          (point.x + 0.57 * point.z) / 12,
-          (point.y + 0.33 * point.z) / 12,
-        );
-      }
-      m.geometry.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
-      mat.map = mat.bumpMap = map;
-      mat.bumpScale = 0.14;
+    if (/Iron|Slate/.test(mat.name)) {
+      const roof = mat.name === "Iron";
+      Object.assign(mat, roof ? materials.slate : materials.stone);
+      mat.color.set(roof ? 0x829a9c : 0xc1cbc7);
+      mat.metalness = 0.07;
+      mat.roughness = 0.81;
+      project(m, roof ? 8 : 10);
+    }
+    if (mat.name === "Brass") mat.color.setHex(0x99724a);
+    if (mat.name === "Flux") {
+      mat.emissiveIntensity = 0.5;
+      mat.color.setHex(0x286958);
     }
     if (mat.metalness > 0.45) mat.metalness = 0.32;
   });
@@ -332,7 +312,7 @@ function dress(scene, model, venues) {
   }
   const steps = new T.InstancedMesh(
     new T.BoxGeometry(),
-    new T.MeshLambertMaterial({ color: 0x4d5046 }),
+    new T.MeshStandardMaterial(materials.cobbles),
     lamps.length,
   );
   steps.receiveShadow = true;
@@ -361,25 +341,29 @@ export async function createWorld(canvas) {
     .setDecoderConfig({ type: "js" })
     .setWorkerLimit(3);
   const loader = new GLTFLoader().setDRACOLoader(draco);
-  const [{ scene: model }, { scene: venues }, map] = await Promise.all([
-    loader.loadAsync("/gate/island.glb"),
-    loader.loadAsync("/gate/venues.glb"),
-    new T.TextureLoader().loadAsync("/gate/planet.png"),
-  ]).finally(() => draco.dispose());
+  const [{ scene: model }, { scene: venues }, map, materials] =
+    await Promise.all([
+      loader.loadAsync("/gate/island.glb"),
+      loader.loadAsync("/gate/venues.glb"),
+      new T.TextureLoader().loadAsync("/gate/planet.png"),
+      surfaces(),
+    ]).finally(() => draco.dispose());
 
   const renderer = new T.WebGLRenderer({
     canvas,
     antialias: devicePixelRatio < 1.5,
     powerPreference: "high-performance",
   });
+  renderer.toneMapping = T.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.28;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.needsUpdate = true;
   const camera = new T.PerspectiveCamera(52, 1, 0.8, 6000),
     scene = new T.Scene();
   scene.background = new T.Color(0xa9cebb);
-  scene.fog = new T.FogExp2(0x93bdaa, 0.00175);
-  const sun = new T.DirectionalLight(0xffe2ab, 4.1);
+  scene.fog = new T.FogExp2(0xa6b7b9, 0.00175);
+  const sun = new T.DirectionalLight(0xffe3bf, 3.9);
   sun.position.set(-420, 540, -235);
   Object.assign(sun.shadow.camera, {
     left: -650,
@@ -395,7 +379,7 @@ export async function createWorld(canvas) {
   const fill = new T.DirectionalLight(0x83dbed, 0.72);
   fill.position.set(350, 140, 490);
   scene.add(fill);
-  dress(scene, model, venues);
+  dress(scene, model, venues, materials);
   const descend = createOrbit(scene, map, canvas.parentElement, planetNoise());
   const ray = new T.Raycaster();
   let firstLandFrame = true;
@@ -433,8 +417,8 @@ export async function createWorld(canvas) {
       descend(camera, flight, yaw);
       scene.fog.density =
         0.000245 * T.MathUtils.smoothstep(flight, 0.43, 0.72) +
-        0.00024 * T.MathUtils.smoothstep(local, 0, 1) +
-        0.00081 * T.MathUtils.smoothstep(local, 1, 2.2);
+        0.00068 * T.MathUtils.smoothstep(local, 0, 1) +
+        0.0018 * T.MathUtils.smoothstep(local, 1, 2.2);
       if (firstLandFrame) {
         renderer.shadowMap.needsUpdate = true;
         firstLandFrame = false;
@@ -446,6 +430,7 @@ export async function createWorld(canvas) {
         if (m.isMesh || m.isPoints) {
           m.geometry.dispose();
           m.material.map?.dispose();
+          m.material.normalMap?.dispose();
           m.material.dispose();
           m.dispose?.();
         }

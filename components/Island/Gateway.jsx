@@ -3,6 +3,26 @@ import { useRef, useEffect } from "react";
 import "./gateway.css";
 import "./passage.css";
 
+let warming = false;
+function prepare() {
+  if (warming || navigator.connection?.saveData) return;
+  warming = true;
+  const hint = document.createElement("link");
+  hint.rel = "prefetch";
+  hint.href = "/explore";
+  document.head.append(hint);
+  for (const path of [
+    "venues.glb",
+    "island.glb",
+    "conifers.webp",
+    "draco/draco_decoder.js",
+  ]) {
+    fetch("/gate/" + path, { priority: "low" })
+      .then((response) => response.arrayBuffer())
+      .catch(() => {});
+  }
+  import("./scene").catch(() => {});
+}
 function enter(event) {
   if (
     event.button ||
@@ -23,10 +43,11 @@ function enter(event) {
     passage.className = "passage";
     document.body.append(passage);
     const timing = {
-      duration: 1000,
+      duration: 1280,
       easing: "cubic-bezier(.45,0,.35,1)",
       fill: "both",
     };
+    if (orb !== a) orb.style.zIndex = "4";
     const zoom =
       orb === a
         ? null
@@ -54,6 +75,7 @@ function enter(event) {
       "pageshow",
       () => {
         passage.remove();
+        orb.style.zIndex = "";
         zoom?.cancel();
       },
       { once: true },
@@ -195,7 +217,13 @@ export default function Gateway() {
         <header>
           <strong aria-label="ASTRA 2027" />
           <nav>
-            <a href="/explore" onClick={enter}>
+            <a
+              href="/explore"
+              onPointerEnter={prepare}
+              onFocus={prepare}
+              onTouchStart={prepare}
+              onClick={enter}
+            >
               Explore
             </a>
             <a href="#memories">Gallery</a>
@@ -236,7 +264,14 @@ export default function Gateway() {
         </a>
       </section>
       <section id="portals">
-        <a className="choice discover" href="/explore" onClick={enter}>
+        <a
+          className="choice discover"
+          href="/explore"
+          onPointerEnter={prepare}
+          onFocus={prepare}
+          onTouchStart={prepare}
+          onClick={enter}
+        >
           <div aria-hidden="true" className="orb">
             <canvas />
             <i />

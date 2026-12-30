@@ -20,7 +20,7 @@ function locationAt(units) {
   const x = t - leg;
   // Reserve a reading interval at the venue without hijacking wheel or touch.
   const u = Math.min(1, Math.max(0, (x - 0.14) / 0.72));
-  return Math.min(last, 2 + leg + u * u * (3 - 2 * u));
+  return Math.min(last, 2 + leg + u * (0.64 + 0.36 * u * (3 - 2 * u)));
 }
 export default function Journey() {
   const canvas = useRef(null);
@@ -40,7 +40,7 @@ export default function Journey() {
     let auto =
       scrollY < 2 &&
       performance.getEntriesByType("navigation")[0]?.type !== "back_forward";
-    let started;
+    let elapsed = 0;
     function interrupt() {
       auto = false;
     }
@@ -132,9 +132,9 @@ export default function Journey() {
         : 1 / 60;
       previous = now;
       if (auto) {
-        started ??= now;
-        const t = motion.matches ? 1 : Math.min(1, (now - started) / 5600);
-        position = 2 + 4 * t * t * (3 - 2 * t);
+        elapsed += dt;
+        const t = motion.matches ? 1 : Math.min(1, elapsed / 6.5);
+        position = 2.32 + 3.68 * (t + 0.6 * t * t * (1 - t));
         window.scrollTo(0, position * step());
         if (t === 1) auto = false;
       }
@@ -150,10 +150,10 @@ export default function Journey() {
         velocity = 0;
         skipping.current = false;
       } else {
-        const speed = 4.8;
+        const speed = 4.35;
         const limit = skipping.current
           ? Math.max(1.65, Math.abs(gap) * 2.3)
-          : 1.65;
+          : 1.12;
         const decay = Math.exp(-speed * dt);
         const weight = (velocity - speed * gap) * dt;
         const delta = gap + (weight - gap) * decay;

@@ -17,6 +17,10 @@
   background:
     radial-gradient(ellipse closest-side at 48% 40%, #edf7d955, transparent),
     radial-gradient(ellipse closest-side at 24% 60%, #26434380, transparent);
+  background-image: url(/gate/cloud-bank.svg);
+  background-size: cover;
+  opacity: 0.58;
+  mix-blend-mode: screen;
   animation: fallThrough 3s ease-in-out infinite alternate;
 }
 @keyframes fallThrough {
@@ -29,8 +33,8 @@
   visibility: hidden;
   pointer-events: none;
   transition:
-    opacity 0.72s ease,
-    visibility 0s 0.72s;
+    opacity 1.15s ease,
+    visibility 0s 1.15s;
 }
 @media (prefers-reduced-motion: reduce) {
   .passage:before {
