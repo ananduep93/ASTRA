@@ -59,7 +59,10 @@ export default function Gateway() {
     const target = root.current.querySelector("#portals");
     const lenis = getLenis();
     if (lenis && !matchMedia("(prefers-reduced-motion: reduce)").matches)
-      lenis.scrollTo(target, { duration: 1.5 });
+      lenis.scrollTo(target, {
+        duration: 2.9,
+        easing: (t) => t * t * (3 - 2 * t),
+      });
     else
       target.scrollIntoView({
         behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -140,9 +143,13 @@ export default function Gateway() {
         const t = Math.min(1, Math.max(0, (p - a) / (b - a)));
         return t * t * (3 - 2 * t);
       };
-      const opening = still.matches ? Number(p > 0.22) : ease(0.02, 0.58);
-      const pass = still.matches ? opening : ease(0.24, 0.79);
-      const reveal = still.matches ? opening : ease(0.51, 0.73);
+      // Walk past the doors before the hall, then leave the stairs unobstructed.
+      const phase = (start, end) =>
+        still.matches ? Number(p >= (start + end) / 2) : ease(start, end);
+      const opening = phase(0.015, 0.29);
+      const pass = phase(0.14, 0.49);
+      const arrival = phase(0.38, 0.64);
+      const reveal = phase(0.77, 0.93);
       const inside = reveal > 0.52;
       if (el.dataset.inside !== String(inside)) {
         el.dataset.inside = String(inside);
@@ -150,11 +157,9 @@ export default function Gateway() {
       }
       stage.style.setProperty("--opening", opening);
       stage.style.setProperty("--through", pass);
+      stage.style.setProperty("--arrival", arrival);
       stage.style.setProperty("--reveal", reveal);
-      stage.style.setProperty(
-        "--fade",
-        still.matches ? opening : ease(0.46, 0.65),
-      );
+      stage.style.setProperty("--fade", phase(0.34, 0.5));
       const u = still.matches ? 0 : x,
         v = still.matches ? 0 : y;
 
@@ -212,11 +217,8 @@ export default function Gateway() {
             <div
               className="throne"
               role="img"
-              aria-label="Doom seated in the citadel"
-            >
-              <div className="armor" />
-              <div className="hood" />
-            </div>
+              aria-label="Doctor Doom descending the citadel steps"
+            />
             <div className="bays">
               {" "}
               <section className="planetBay">

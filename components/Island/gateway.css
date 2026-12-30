@@ -726,8 +726,8 @@ html:has(.worldShell[open]) .gateway * {
 /* The courtyard and the throne room share one pinned viewport. */
 .courtyard {
   position: relative;
-  height: 222svh;
-  --run: 122svh;
+  --run: 250svh;
+  height: calc(100svh + var(--run));
 }
 .landingMark {
   position: absolute;
@@ -740,6 +740,7 @@ html:has(.worldShell[open]) .gateway * {
   top: 0;
   height: 100svh;
   min-height: 0;
+  --arrival: 0;
   --through: 0;
   --fade: 0;
   --reveal: 0;
@@ -771,39 +772,31 @@ html:has(.worldShell[open]) .gateway * {
   z-index: -3;
   overflow: hidden;
 }
+
+/* Only stained glass is visible beyond the opening doors. */
+.hall::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 50% 44%, transparent, #01110bdb 78%),
+    url(/gate/sanctum.webp) center top / max(100vw, 390svh) auto no-repeat;
+  opacity: calc(0.62 - var(--arrival) * 0.62);
+  transform: scale(calc(1 + var(--through) * 0.08));
+}
 .throne {
   position: absolute;
-  top: 50%;
-  left: 50%;
-  width: min(200svh, 130vw);
-  aspect-ratio: 2;
-  transform: translate(-50%, -50%) scale(calc(0.6 + var(--through) * 0.4));
-  background: url(/gate/throne.webp) center/cover;
-  mask-image: radial-gradient(ellipse 51% 61%, black 53%, transparent 99%);
+  inset: 0;
+  background: url(/gate/sanctum.webp) 50% 76% / cover no-repeat;
+  opacity: var(--arrival);
+  transform: scale(calc(0.94 + var(--arrival) * 0.06));
 }
-.armor,
-.hood {
+.throne::after {
+  content: "";
   position: absolute;
-  left: 50%;
-  translate: -50% 0;
-}
-.armor {
-  top: 24%;
-  width: 25.4%;
-  height: 65.4%;
-  background: url(/gate/regent.svg) center/contain no-repeat;
-}
-.hood {
-  top: 18.5%;
-  width: 17%;
-  height: 18%;
-  background: url(/gate/overseer.jpg) 49% center/cover no-repeat;
-  mask-image: radial-gradient(
-    ellipse 48% 61% at center,
-    black 58%,
-    transparent 94%
-  );
-  filter: contrast(1.1) brightness(1.65);
+  inset: 0;
+  background: linear-gradient(90deg, #010906b0, transparent 40% 60%, #010906b0);
+  opacity: var(--reveal);
 }
 .bays {
   position: absolute;
@@ -958,10 +951,10 @@ html:has(.worldShell[open]) .gateway * {
 }
 @media (max-aspect-ratio: 1/1) {
   .throne {
-    top: 32%;
-    transform: translate(-50%, calc(-50% + (1 - var(--through)) * 40%))
-      scale(calc(0.64 + var(--through) * 0.36));
-    width: min(192vw, 120svh);
+    height: 62%;
+    transform-origin: center top;
+    transform: scale(calc(1.61 - var(--reveal) * 0.61));
+    mask-image: linear-gradient(black 86%, transparent);
   }
   .hall section {
     width: 49%;
@@ -1013,8 +1006,7 @@ html:has(.worldShell[open]) .gateway * {
 }
 @media (prefers-reduced-motion: reduce) {
   .courtyard {
-    height: 146svh;
-    --run: 46svh;
+    --run: 110svh;
   }
   .passFace,
   .passFace:before {
@@ -1029,15 +1021,6 @@ html:has(.worldShell[open]) .gateway * {
 .hall .passFace {
   transform: rotateY(var(--lean, 0deg)) rotateX(var(--tilt, 0deg))
     rotateZ(-10deg);
-}
-.hall .armor {
-  mask-image: linear-gradient(black 86%, transparent);
-}
-.hall .throne:after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(transparent 48%, #020c0b59 79%, transparent);
 }
 @media (pointer: coarse) {
   .watch .clouds {
