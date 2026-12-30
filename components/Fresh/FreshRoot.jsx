@@ -102,6 +102,8 @@ function Loader({ onDone,gateway }) {
           el.style.display = "none";
           gsap.ticker.remove(tick);
           html.classList.remove("fx-loading");
+          getLenis()?.scrollTo(0, { immediate: true, force: true });
+          window.scrollTo(0, 0);
           lockScroll(false);
           onDone(true);
         }

@@ -7,4 +7,27 @@
 export const SEEN = "astra:fx-seen";
 export const LOADER_ON = true;
 
-export const EARLY = `(function(){try{var d=document.documentElement;d.classList.add("fx-js");if(${LOADER_ON ? "" : "true||"}sessionStorage.getItem("${SEEN}")==="1")d.classList.add("fx-seen")}catch(e){}})()`;
+// Reset only on a browser reload. Back/Forward keeps its saved position.
+export const EARLY = `(function(){
+  var d=document.documentElement;
+  d.classList.add("fx-js");
+  var nav=performance.getEntriesByType("navigation")[0];
+  if(location.pathname==="/" && nav && nav.type==="reload"){
+    history.scrollRestoration="manual";
+    if(location.hash) history.replaceState(history.state,"",location.pathname+location.search);
+    window.scrollTo(0,0);
+    try { sessionStorage.removeItem("${SEEN}"); } catch(e) {}
+  }
+  try {
+    if(${!LOADER_ON} || sessionStorage.getItem("${SEEN}")==="1") d.classList.add("fx-seen");
+  } catch(e) {}
+})()`;
+
+// The inline journey uses /explore in history, which has its own layout on reload.
+export const EXPLORE_RELOAD = `(function(){
+  var nav=performance.getEntriesByType("navigation")[0];
+  if(nav && nav.type==="reload"){
+    try { sessionStorage.removeItem("${SEEN}"); } catch(e) {}
+    location.replace("/"+location.search);
+  }
+})()`;
