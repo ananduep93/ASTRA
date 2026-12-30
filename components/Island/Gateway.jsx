@@ -2,7 +2,7 @@
 import { useRef, useEffect, useState, useCallback } from "react";
 import "./gateway.css";
 import { createPortal } from "react-dom";
-import Seal from "./Seal";
+import { getLenis } from "@/lib/scrollStore";
 import Journey from "./Journey";
 function enter(event) {
   if (
@@ -18,7 +18,7 @@ function enter(event) {
   const a = event.currentTarget;
   const veil = document.createElement("div");
   veil.className = "crossGate";
-  const target = a.querySelector(".doomSeal") || a.querySelector("h2") || a;
+  const target = a.querySelector(".passArt") || a.querySelector("h2") || a;
   const box = target.getBoundingClientRect();
   const at =
     box.left + box.width / 2 + "px " + (box.top + box.height / 2) + "px";
@@ -53,6 +53,20 @@ export default function Gateway() {
     controller.current = api;
     if (pending) api.enter?.();
   }, []);
+  const fromNav = useRef(false);
+  function unlock(event) {
+    event.preventDefault();
+    const target = root.current.querySelector("#portals");
+    const lenis = getLenis();
+    if (lenis && !matchMedia("(prefers-reduced-motion: reduce)").matches)
+      lenis.scrollTo(target, { duration: 1.5 });
+    else
+      target.scrollIntoView({
+        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? "instant"
+          : "smooth",
+      });
+  }
   function explore(event) {
     if (
       event.button ||
@@ -72,6 +86,11 @@ export default function Gateway() {
       return;
     }
     const orb = root.current.querySelector(".orb");
+    if (root.current.dataset.inside !== "true") {
+      fromNav.current = true;
+      unlock(event);
+      return;
+    }
     const bounds = orb.getBoundingClientRect();
     if (bounds.top < 0 || bounds.bottom > innerHeight)
       orb.scrollIntoView({ block: "center", behavior: "instant" });
@@ -85,6 +104,8 @@ export default function Gateway() {
     const mount = requestAnimationFrame(() => setHost(document.body));
     const surface = el.querySelector(".orb");
     const watch = el.querySelector(".courtyard");
+    const stage = el.querySelector(".watch"),
+      hall = el.querySelector(".hall");
     let frame = 0,
       x = 0,
       y = 0;
@@ -92,6 +113,7 @@ export default function Gateway() {
       spin = 0;
     function press(e) {
       if (!e.isPrimary || e.button) return;
+      fromNav.current = false;
       dragged.current = false;
       if (!surface.contains(e.target)) return;
       drag = { id: e.pointerId, x: e.clientX, start: spin };
@@ -109,36 +131,44 @@ export default function Gateway() {
 
     function draw() {
       frame = 0;
-      const rect = el.querySelector("#enlist").getBoundingClientRect();
-      const p = still.matches
-        ? 0.5
-        : Math.min(
-            1,
-            Math.max(0, (innerHeight - rect.top) / (innerHeight + rect.height)),
-          );
+      const travel = watch.offsetHeight - stage.offsetHeight;
+      const p = Math.max(
+        0,
+        Math.min(1, -watch.getBoundingClientRect().top / Math.max(1, travel)),
+      );
+      const ease = (a, b) => {
+        const t = Math.min(1, Math.max(0, (p - a) / (b - a)));
+        return t * t * (3 - 2 * t);
+      };
+      const opening = still.matches ? Number(p > 0.22) : ease(0.02, 0.58);
+      const pass = still.matches ? opening : ease(0.24, 0.79);
+      const reveal = still.matches ? opening : ease(0.51, 0.73);
+      const inside = reveal > 0.52;
+      if (el.dataset.inside !== String(inside)) {
+        el.dataset.inside = String(inside);
+        hall.inert = !inside;
+      }
+      stage.style.setProperty("--opening", opening);
+      stage.style.setProperty("--through", pass);
+      stage.style.setProperty("--reveal", reveal);
+      stage.style.setProperty(
+        "--fade",
+        still.matches ? opening : ease(0.46, 0.65),
+      );
       const u = still.matches ? 0 : x,
         v = still.matches ? 0 : y;
-      const bounds = surface.getBoundingClientRect();
 
-      controller.current.preview?.(
-        u + spin,
-        v,
-        still.matches
-          ? 0
-          : (bounds.top + bounds.height / 2) / innerHeight - 0.5,
-      );
+      controller.current.preview?.(u + spin, v, 0, reveal);
+      if (fromNav.current && p >= 0.99) {
+        fromNav.current = false;
+        controller.current.enter?.();
+      }
+
       el.style.setProperty("--lean", u * 15 + "deg");
       el.style.setProperty("--tilt", v * -14 + "deg");
       el.style.setProperty("--px", u * 26 + "px");
       el.style.setProperty("--py", v * 18 + "px");
       el.style.setProperty("--beam", 50 + u * 45 + "%");
-      const progress = Math.min(
-        1,
-        Math.max(0, -watch.getBoundingClientRect().top / (innerHeight * 0.6)),
-      );
-      const open = still.matches ? 0 : progress * progress * (3 - 2 * progress);
-      el.style.setProperty("--opening", open);
-      el.style.setProperty("--seal-turn", p * 120 + "deg");
     }
     function queue() {
       if (!frame) frame = requestAnimationFrame(draw);
@@ -175,10 +205,62 @@ export default function Gateway() {
     <div ref={root} className="gateway" id="arrival">
       {host && createPortal(<Journey controller={connect} />, host)}
       <div className="courtyard">
+        <span className="landingMark" id="portals" />
+        <span className="landingMark" id="enlist" />
         <section className="watch">
+          <div className="hall" inert={true}>
+            <div
+              className="throne"
+              role="img"
+              aria-label="Doom seated in the citadel"
+            >
+              <div className="armor" />
+              <div className="hood" />
+            </div>
+            <div className="bays">
+              {" "}
+              <section className="planetBay">
+                <a
+                  draggable={false}
+                  className="choice discover"
+                  href="/explore"
+                  onClick={explore}
+                >
+                  <div aria-hidden="true" className="orb">
+                    <i />
+                    <i />
+                    <i />
+                  </div>
+                  <div className="choiceType">
+                    <small>01　/　THE WORLD</small>
+                    <h2>Explore</h2>
+                    <p>Travel through 19 venues in 3D.</p>
+                  </div>
+                </a>
+              </section>
+              <section className="passBay">
+                <a className="choice" href="/festival" onClick={enter}>
+                  <div className="passArt" aria-hidden="true">
+                    <div className="passFace">
+                      <i />
+                      <strong>ASTRA</strong>
+                      <span>2027</span>
+                      <b>FEST PASS</b>
+                      <div className="bars" />
+                    </div>
+                  </div>
+                  <div className="choiceType">
+                    <small>02　/　THE PROGRAMS</small>
+                    <h2>Register</h2>
+                    <p>Find your event and sign up.</p>
+                  </div>
+                </a>
+              </section>
+            </div>
+          </div>
           <div className="fortress">
             <div className="entry">
-              <div className="horizon" />
+              <div className="facade" />
               <div className="door leftDoor" />
               <div className="door rightDoor" />
               <div className="riftLight" />
@@ -197,15 +279,12 @@ export default function Gateway() {
               </a>
             </nav>
           </header>
-          <div
-            className="overseer"
-            role="img"
-            aria-label="Doctor Doom watches over ASTRA"
-          />
+
           <div className="charge" />
           <a
             href="#portals"
             className="gateTouch"
+            onClick={unlock}
             aria-label="Open the citadel gates"
           />
           <div className="sparks" aria-hidden="true">
@@ -229,40 +308,11 @@ export default function Gateway() {
               <span>Don Bosco College, Mampetta</span>
             </div>
           </div>
-          <a href="#portals" className="descent">
+          <a href="#portals" className="descent" onClick={unlock}>
             <span>↓</span>Enter the citadel
           </a>
         </section>
       </div>
-      <section id="portals">
-        <a
-          draggable={false}
-          className="choice discover"
-          href="/explore"
-          onClick={explore}
-        >
-          <div aria-hidden="true" className="orb">
-            <i />
-            <i />
-            <i />
-          </div>
-          <div className="choiceType">
-            <small>01　/　THE WORLD</small>
-            <h2>Explore</h2>
-            <p>Travel through 19 venues in 3D.</p>
-          </div>
-        </a>
-      </section>
-      <section id="enlist">
-        <a className="choice" href="/festival" onClick={enter}>
-          <Seal />
-          <div className="choiceType">
-            <small>02　/　THE PROGRAMS</small>
-            <h2>Register</h2>
-            <p>Find your event and sign up.</p>
-          </div>
-        </a>
-      </section>
     </div>
   );
 }

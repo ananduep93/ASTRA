@@ -1,0 +1,35 @@
+<svg viewBox="-225 0 450 580" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<linearGradient id="steel"><stop stop-color="#263135"/><stop offset=".06" stop-color="#2b4840"/><stop offset=".1" stop-color="#b4bcaa"/><stop offset=".13" stop-color="#4f6861"/><stop offset=".21" stop-color="#424f4c"/><stop offset=".53" stop-color="#131c1e"/><stop offset=".74" stop-color="#192825"/><stop offset=".81" stop-color="#53625c"/><stop offset=".84" stop-color="#728678"/><stop offset="1" stop-color="#050b0f"/></linearGradient>
+<linearGradient id="cloth"><stop stop-color="#010707"/><stop offset=".24" stop-color="#0b3928"/><stop offset=".38" stop-color="#041912"/><stop offset=".6" stop-color="#0e4934"/><stop offset=".78" stop-color="#061e15"/><stop offset="1" stop-color="#020907"/></linearGradient>
+<radialGradient id="brass"><stop stop-color="#b9965e"/><stop offset=".62" stop-color="#543717"/><stop offset=".85" stop-color="#edcc86"/><stop offset="1" stop-color="#432909"/></radialGradient>
+<g id="side">
+<path d="M0 64Q-119 36 -138 98L-162 209L-116 249L-171 554L0 552" fill="url(#cloth)"/>
+<path d="M0 225L-100 245L-139 365L-92 419L-48 358L0 482" fill="#010908"/>
+<g fill="url(#steel)" stroke="#131d1e" stroke-width="3">
+<path d="M-121 268Q-104 249 -56 288L-65 352L-90 456L-141 463L-139 338Z"/>
+<path d="M-138 288L-108 262L-71 282L-81 333L-119 348L-151 316Z"/>
+<path d="M-142 452L-93 450L-82 501L-147 515L-187 507L-179 491L-141 476Z"/>
+<path d="M-139 431L-97 424L-92 438L-142 448ZM-139 409L-94 404L-95 416L-139 423Z"/>
+<path d="M-128 115L-78 134L-100 232L-161 222Z"/>
+<path d="M-161 210L-131 244L-193 257L-201 228Z"/>
+<path d="M-143 124Q-144 46 -54 68L-71 130L-127 157Z"/>
+<path d="M-142 119L-128 139L-73 112L-70 124L-128 154L-146 132Z"/>
+<path d="M-204 231L-171 224L-153 241L-151 264L-165 255L-173 272L-200 269L-207 250Z"/>
+<path d="M-198 244L-197 269M-189 242L-188 270M-181 244L-179 265"/>
+</g>
+<path d="M0 57L-79 69L-111 123L-76 214L-114 260L-44 288L-29 355L0 337" fill="url(#cloth)"/>
+<path d="M-78 88Q-64 162 -15 187L-78 143L-98 97ZM-53 239L-94 257L-36 275Z" fill="#02120d" opacity=".8"/>
+<g fill="none" stroke="#859d92" stroke-width="2" opacity=".66">
+<path d="M-144 120Q-136 76 -87 72M-142 125L-128 143L-76 119M-133 292L-114 277L-82 289L-93 323L-117 333Z"/>
+<path d="M-135 359L-120 415L-110 354M-121 172L-91 178M-130 183L-96 188M-135 194L-103 201M-147 469L-102 461M-157 481L-101 473"/>
+</g>
+<path d="M0 200L-69 184L-45 107L-78 126L-71 188Z" fill="#010807" opacity=".7"/>
+<circle cx="-76" cy="96" r="23" fill="url(#brass)"/>
+<path d="M0 139Q-48 136 -73 105" stroke="#b59c62" stroke-width="7" stroke-dasharray="6 3" fill="none"/>
+</g>
+</defs>
+<use href="#side"/><use href="#side" transform="scale(-1 1)"/>
+<path d="M-82 195Q0 211 82 195V223Q0 239 -82 223Z" fill="#251b13" stroke="#815a34" stroke-width="3"/>
+<circle cy="216" r="21" fill="url(#brass)"/>
+<filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".44" numOctaves="3" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter><path fill="#fff" opacity=".18" style="mix-blend-mode:overlay" filter="url(#grain)" d="M-119 104L0 65L124 100L145 475H-145Z"/></svg>

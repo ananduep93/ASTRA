@@ -230,16 +230,20 @@ export default function Journey({ controller }) {
         frame = requestAnimationFrame(draw);
       }
     }
-    const orb = layer && document.querySelector("#portals .orb");
+    const orb = layer && document.querySelector(".planetBay .orb");
     let pending = false;
-    function preview(x = 0, y = 0, scroll = 0) {
+    function preview(x = 0, y = 0, scroll = 0, reveal) {
       if (!layer || layer.open || !world) return;
+      const opacity =
+        reveal ?? (orb.closest(".gateway").dataset.inside === "true" ? 1 : 0);
+      layer.style.opacity = String(opacity);
+      if (opacity === 0 && layer.dataset.live) return;
       const box = orb.getBoundingClientRect();
       const diameter =
         (innerHeight * Math.min(1, innerWidth / innerHeight)) /
         ((innerWidth / innerHeight < 0.85 ? 2.56 : 3.14) *
           Math.tan(((innerWidth < innerHeight ? 68 : 52) * Math.PI) / 360));
-      const scale = orb.offsetWidth / diameter;
+      const scale = box.width / diameter;
       const dx = box.left + box.width / 2 - innerWidth / 2,
         dy = box.top + box.height / 2 - innerHeight / 2;
       layer.style.transform =
@@ -247,7 +251,9 @@ export default function Journey({ controller }) {
       layer.style.clipPath = "circle(" + diameter * 0.517 + "px at center)";
       if (layer.dataset.live && (box.bottom < 0 || box.top > innerHeight))
         return;
-      const turn = motion.matches ? 0 : x * 0.44 + scroll * 0.8 + y * 0.14;
+      const turn = motion.matches
+        ? 0
+        : Math.round((x * 0.44 + scroll * 0.8 + y * 0.14) * 90) / 90;
       if (layer.dataset.turn !== String(turn)) {
         world.draw(-1, turn);
         layer.dataset.turn = String(turn);
@@ -269,6 +275,7 @@ export default function Journey({ controller }) {
         clipPath: layer.style.clipPath,
       };
       if (push) history.pushState({ astraTrip: true }, "", "/explore");
+      layer.style.opacity = "1";
       layer.style.removeProperty("clip-path");
       layer.style.removeProperty("transform");
       layer.showModal();

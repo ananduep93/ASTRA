@@ -76,7 +76,7 @@ function Loader({ onDone,gateway }) {
       for(const video of document.querySelectorAll(".fxr video[poster]")){
         const poster=new window.Image();poster.src=video.poster;tasks.push(poster.decode().catch(()=>{}));
       }
-      for(const name of ["threshold.webp","overseer.jpg","citadel.webp"]){
+      for(const name of ["threshold.webp","overseer.jpg","throne.webp","regent.svg"]){
         const art=new window.Image();art.src="/gate/"+name;
         tasks.push(art.decode().catch(()=>{}));
       }

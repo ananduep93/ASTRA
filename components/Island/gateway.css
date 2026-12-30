@@ -116,57 +116,6 @@
 html.fx-js .gateway + .fxt {
   margin-top: 0;
 }
-@media (max-aspect-ratio: 1/1) {
-  .choice {
-    justify-content: center;
-    align-items: end;
-    text-align: center;
-    min-height: 80svh;
-    padding-bottom: 9svh;
-  }
-  .orb {
-    width: min(77vw, 43svh);
-    top: 10%;
-    left: 50%;
-    translate: -50% 0;
-  }
-  .webline {
-    width: 162%;
-    left: -54%;
-    height: 59%;
-    top: 2%;
-  }
-}
-@media (prefers-reduced-motion: no-preference) {
-  @supports (animation-timeline: view()) {
-    .watch {
-      view-timeline-name: --watch;
-    }
-    .mast {
-      animation: lift linear both;
-      animation-timeline: --watch;
-      animation-range: exit 0% exit 95%;
-    }
-    @keyframes lift {
-      to {
-        transform: translateY(-18vh) scale(1.14);
-      }
-    }
-    .orb {
-      animation: rise linear both;
-      animation-timeline: view();
-      animation-range: entry 0% exit 100%;
-    }
-    @keyframes rise {
-      from {
-        rotate: -24deg;
-      }
-      to {
-        rotate: 30deg;
-      }
-    }
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   .gateway * {
     transition: none !important;
@@ -443,15 +392,15 @@ html.fx-js .gateway + .fxt {
     scale: 1.35;
   }
 }
-#portals .orb {
+.planetBay .orb {
   rotate: 0deg;
   animation: none;
   transition: none;
 }
-#portals .orb[data-pending] {
+.planetBay .orb[data-pending] {
   animation: approach 3s ease-out forwards;
 }
-#portals .orb[data-live] {
+.planetBay .orb[data-live] {
   background: none;
 }
 .watch .mast {
@@ -463,12 +412,12 @@ html.fx-js .gateway + .fxt {
   }
 }
 
-#portals .orb {
+.planetBay .orb {
   cursor: grab;
   touch-action: pan-y pinch-zoom;
   user-select: none;
 }
-#portals .orb:active {
+.planetBay .orb:active {
   cursor: grabbing;
 }
 
@@ -491,28 +440,36 @@ html.fx-js .gateway + .fxt {
   z-index: -4;
   background: #05120e;
 }
+
 .entry {
   position: absolute;
-  left: 50%;
   bottom: 0;
-  width: max(100vw, 168svh);
-  aspect-ratio: 1817/866;
-  transform: translateX(-50%) scale(calc(1 + var(--opening) * 0.95));
-  transform-origin: 50% 60%;
-  background: url(/gate/threshold.webp) center/100% 100%;
-  mask-image: linear-gradient(transparent, black 18%);
+  left: 50%;
+  width: max(100vw, 187svh);
+  height: 100%;
+  transform-origin: 50% 56%;
+  transform: translate3d(-50%, 0, 0) scale(calc(1 + var(--through) * 1.5));
+  perspective: 1300px;
+  perspective-origin: 50% 54%;
 }
-.horizon,
+.facade,
 .door,
 .riftLight {
   position: absolute;
   inset: 0;
 }
-.horizon {
-  background:
-    radial-gradient(ellipse 14% 36%, #14e8a922, transparent),
-    url(/gate/citadel.webp) 94% 73% / 59% auto no-repeat;
+.facade,
+.door {
+  background: url(/gate/threshold.webp) center/100% 100% no-repeat;
+}
+.facade {
   clip-path: polygon(
+    evenodd,
+    0 0,
+    100% 0,
+    100% 100%,
+    0 100%,
+    0 0,
     38% 86%,
     39% 49%,
     41% 41%,
@@ -521,22 +478,43 @@ html.fx-js .gateway + .fxt {
     56% 36%,
     59% 41%,
     61% 49%,
-    62% 86%
+    62% 86%,
+    38% 86%
   );
 }
 .door {
-  background: inherit;
-  transition: filter 0.4s;
+  backface-visibility: hidden;
 }
 .leftDoor {
-  clip-path: polygon(38% 86%, 39% 49%, 41% 41%, 44% 36%, 50.2% 29%, 50.2% 86%);
+  clip-path: polygon(
+    37.9% 86.1%,
+    38.9% 49%,
+    40.9% 41%,
+    43.9% 36%,
+    50.2% 29.8%,
+    50.2% 86.1%
+  );
   transform-origin: 38% 56%;
-  transform: perspective(1200px) rotateY(calc(88deg * var(--opening)));
+  transform: rotateY(calc(89deg * var(--opening)));
 }
 .rightDoor {
-  clip-path: polygon(50% 86%, 50% 29%, 56% 36%, 59% 41%, 61% 49%, 62% 86%);
+  clip-path: polygon(
+    50% 86.1%,
+    50% 29.8%,
+    56.1% 36%,
+    59.1% 41%,
+    61.1% 49%,
+    62.1% 86.1%
+  );
   transform-origin: 62% 56%;
-  transform: perspective(1200px) rotateY(calc(-88deg * var(--opening)));
+  transform: rotateY(calc(-89deg * var(--opening)));
+}
+.door:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: var(--opening);
+  background: linear-gradient(90deg, #02110c 38%, #09f6b657 50%, #02110c 62%);
 }
 .riftLight {
   background: radial-gradient(
@@ -545,7 +523,7 @@ html.fx-js .gateway + .fxt {
     transparent
   );
   mix-blend-mode: screen;
-  opacity: calc(0.35 + var(--opening));
+  opacity: calc(0.48 - var(--opening) * 0.42);
   transition:
     filter 0.4s,
     opacity 0.4s;
@@ -602,7 +580,7 @@ html.fx-js .gateway + .fxt {
   pointer-events: none;
   animation: none;
   transform: translateY(calc(-14vh * var(--opening)));
-  opacity: calc(1 - var(--opening));
+  opacity: clamp(0, calc(1 - var(--opening) * 1.55), 1);
   filter: drop-shadow(0 4px 20px #010806);
 }
 #arrival .watch h1 {
@@ -628,16 +606,6 @@ html.fx-js .gateway + .fxt {
   color: #aeffda;
   filter: drop-shadow(0 0 7px #2ae19d99);
 }
-#enlist .doomSeal {
-  position: absolute;
-  width: min(42vw, 66svh);
-  right: 8%;
-  transform: perspective(950px) rotateY(var(--lean, 0deg))
-    rotateX(var(--tilt, 0deg));
-  transition:
-    scale 0.5s,
-    filter 0.5s;
-}
 .doomSeal g {
   transform-origin: center;
   transform-box: fill-box;
@@ -648,10 +616,7 @@ html.fx-js .gateway + .fxt {
 .doomSeal .ward {
   transform: rotate(calc(-1 * var(--seal-turn, 0deg)));
 }
-#enlist .choice:is(:hover, :focus-visible, :active) .doomSeal {
-  scale: 1.07;
-  filter: drop-shadow(0 0 19px #21ff99);
-}
+
 .fxr .fxr-strand {
   stroke: #61fdb5;
   filter: drop-shadow(0 0 4px #25ff91);
@@ -674,12 +639,6 @@ html.fx-js .gateway + .fxt {
   }
   .gateTouch {
     inset: 32% 12% 32%;
-  }
-  #enlist .doomSeal {
-    width: min(78vw, 44svh);
-    top: 10%;
-    right: 50%;
-    translate: 50% 0;
   }
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -726,13 +685,7 @@ html.fx-js .gateway + .fxt {
 html:has(.worldShell[open]) .gateway * {
   animation-play-state: paused !important;
 }
-@media (min-aspect-ratio: 2/1) {
-  .entry {
-    width: 100%;
-    height: 100%;
-    background-size: 100% 100%;
-  }
-}
+
 @media (max-width: 380px) {
   .watch nav {
     gap: 12px;
@@ -768,4 +721,340 @@ html:has(.worldShell[open]) .gateway * {
 }
 .fx .fxr-neon {
   filter: drop-shadow(0 0 13px #44e7b44a);
+}
+
+/* The courtyard and the throne room share one pinned viewport. */
+.courtyard {
+  position: relative;
+  height: 222svh;
+  --run: 122svh;
+}
+.landingMark {
+  position: absolute;
+  top: var(--run);
+  height: 1px;
+  pointer-events: none;
+}
+.gateway .watch {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  min-height: 0;
+  --through: 0;
+  --fade: 0;
+  --reveal: 0;
+}
+.watch .fortress {
+  background: linear-gradient(#041811 8%, transparent 12%);
+  pointer-events: none;
+  opacity: calc(1 - var(--fade));
+  z-index: -2;
+}
+.watch .charge {
+  opacity: calc(1 - var(--fade));
+}
+.watch .descent {
+  opacity: calc(1 - var(--opening) * 2);
+}
+.gateway[data-inside="true"]
+  :is(.gateTouch, .descent, .fortress, .charge, .mast) {
+  visibility: hidden;
+}
+.watch .clouds {
+  mix-blend-mode: normal;
+  opacity: 0.06;
+}
+.hall {
+  position: absolute;
+  inset: 0;
+  background: #010504;
+  z-index: -3;
+  overflow: hidden;
+}
+.throne {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(200svh, 130vw);
+  aspect-ratio: 2;
+  transform: translate(-50%, -50%) scale(calc(0.6 + var(--through) * 0.4));
+  background: url(/gate/throne.webp) center/cover;
+  mask-image: radial-gradient(ellipse 51% 61%, black 53%, transparent 99%);
+}
+.armor,
+.hood {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+}
+.armor {
+  top: 24%;
+  width: 25.4%;
+  height: 65.4%;
+  background: url(/gate/regent.svg) center/contain no-repeat;
+}
+.hood {
+  top: 18.5%;
+  width: 17%;
+  height: 18%;
+  background: url(/gate/overseer.jpg) 49% center/cover no-repeat;
+  mask-image: radial-gradient(
+    ellipse 48% 61% at center,
+    black 58%,
+    transparent 94%
+  );
+  filter: contrast(1.1) brightness(1.65);
+}
+.bays {
+  position: absolute;
+  inset: 0 3%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  opacity: var(--reveal);
+}
+.hall section {
+  width: 32%;
+  height: 80%;
+  margin-top: 7svh;
+}
+.hall .choice {
+  --size: min(24vw, 41svh);
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  gap: 5svh;
+  text-align: center;
+  overflow: visible;
+  background: none;
+}
+.hall .orb,
+.hall .passArt {
+  position: relative;
+  flex: none;
+  inset: auto;
+  translate: 0 0;
+  transform: none;
+  transition: none;
+  width: var(--size);
+  height: var(--size);
+  display: grid;
+  place-items: center;
+}
+.hall .orb {
+  border-radius: 50%;
+  box-shadow: 0 0 64px #17e0973b;
+}
+.hall .passArt {
+  perspective: 900px;
+}
+.passFace {
+  position: relative;
+  height: 93%;
+  aspect-ratio: 0.664;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  color: #f7eac3;
+  box-shadow:
+    0 0 0 2px #a79365,
+    inset 0 0 0 5px #1f2920,
+    inset 0 0 0 6px #af9260,
+    0 18px 30px #000a,
+    0 0 60px #efa43d38;
+  background: linear-gradient(
+    127deg,
+    #101b16,
+    #524b34 18%,
+    #101d16 35%,
+    #071915 70%,
+    #796339
+  );
+  border-radius: 6%;
+  transform: rotateY(var(--lean)) rotateX(var(--tilt)) rotateZ(-10deg);
+  transition:
+    rotate 0.5s,
+    scale 0.5s;
+  container-type: size;
+}
+.passFace:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    115deg,
+    transparent 36%,
+    #fff6b34d,
+    transparent 62%
+  );
+  translate: -110% 0;
+  transition: translate 0.85s;
+}
+.passBay .choice:is(:hover, :focus-visible, :active) .passFace {
+  rotate: 10deg;
+  scale: 1.07;
+}
+.passBay .choice:is(:hover, :focus-visible, :active) .passFace:before {
+  translate: 110% 0;
+}
+.passFace i {
+  width: 53%;
+  height: 28%;
+  background: url(/brand/astra-mark.webp) center/contain no-repeat;
+  filter: sepia(1);
+}
+.passFace strong {
+  font:
+    900 28cqw/0.98 var(--font-big-shoulders),
+    sans-serif;
+  letter-spacing: -0.04em;
+}
+.passFace span {
+  font: 600 9cqw/1.5 monospace;
+  letter-spacing: 0.3em;
+  text-indent: 0.3em;
+}
+.passFace b {
+  margin-top: 6%;
+  padding-top: 6%;
+  width: 84%;
+  border-top: 1px dashed #c3b889;
+  font: 600 7cqw/1.5 monospace;
+  letter-spacing: 0.15em;
+}
+.bars {
+  width: 64%;
+  height: 7%;
+  margin-top: 5%;
+  background: repeating-linear-gradient(
+    90deg,
+    #d5c393 0 1%,
+    transparent 1% 3%,
+    #d5c393 3% 6%,
+    transparent 6% 7%,
+    #d5c393 7% 9%,
+    transparent 9% 12%
+  );
+}
+#arrival .hall h2 {
+  font-size: min(6.5vw, 11svh);
+}
+.hall .choice small {
+  justify-content: center;
+  font: 500 clamp(9px, 0.85vw, 14px) monospace;
+  letter-spacing: 0.14em;
+}
+.hall .choice p {
+  font-size: clamp(12px, 1vw, 18px);
+}
+.hall .passBay small {
+  color: #f0d297;
+}
+@media (max-aspect-ratio: 1/1) {
+  .throne {
+    top: 32%;
+    transform: translate(-50%, calc(-50% + (1 - var(--through)) * 40%))
+      scale(calc(0.64 + var(--through) * 0.36));
+    width: min(192vw, 120svh);
+  }
+  .hall section {
+    width: 49%;
+    height: 100%;
+    margin: 0;
+  }
+  .bays {
+    inset: 48% 1% 1%;
+    background: linear-gradient(transparent, #020806c7 55%, #030808);
+  }
+  .hall .choice {
+    --size: min(37vw, 25svh);
+    gap: 3svh;
+  }
+  #arrival .hall h2 {
+    font-size: min(11.5vw, 7svh);
+  }
+  .hall .choice p {
+    display: none;
+  }
+  .hall .choice small {
+    font-size: clamp(8px, 2.2vw, 13px);
+  }
+  .hall .choiceType {
+    padding: 5px 0 7px;
+    border-bottom: 1px solid #b1ffcd99;
+  }
+  .watch header {
+    padding: 1.5svh 0;
+  }
+}
+@media (max-height: 500px) {
+  .watch .mast {
+    bottom: 17%;
+  }
+  .hall .choice p {
+    display: none;
+  }
+  .watch .descent span {
+    height: 27px;
+    width: 27px;
+  }
+  .watch header strong {
+    width: 44px;
+  }
+  .watch header {
+    padding: 2svh 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .courtyard {
+    height: 146svh;
+    --run: 46svh;
+  }
+  .passFace,
+  .passFace:before {
+    transition: none;
+  }
+}
+
+.hall .passArt,
+.hall .orb {
+  translate: 0 0;
+}
+.hall .passFace {
+  transform: rotateY(var(--lean, 0deg)) rotateX(var(--tilt, 0deg))
+    rotateZ(-10deg);
+}
+.hall .armor {
+  mask-image: linear-gradient(black 86%, transparent);
+}
+.hall .throne:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(transparent 48%, #020c0b59 79%, transparent);
+}
+@media (pointer: coarse) {
+  .watch .clouds {
+    display: none;
+  }
+  .entry {
+    perspective: 940px;
+  }
+  .watch .mast {
+    filter: none;
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  .bays {
+    inset: 49% 1% 1%;
+  }
+  .hall .choice {
+    --size: min(35vw, 24svh);
+  }
 }
