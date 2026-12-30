@@ -341,12 +341,16 @@ export async function createWorld(canvas) {
     .setDecoderConfig({ type: "js" })
     .setWorkerLimit(3);
   const loader = new GLTFLoader().setDRACOLoader(draco);
-  const [{ scene: model }, { scene: venues }, map, materials] =
+  const [{ scene: model }, { scene: venues }, map, materials, relief] =
     await Promise.all([
       loader.loadAsync("/gate/island.glb"),
       loader.loadAsync("/gate/venues.glb"),
       new T.TextureLoader().loadAsync("/gate/planet.png"),
       surfaces(),
+      fetch("/gate/relief.bin")
+        .then((r) => r.arrayBuffer())
+        .then((data) => new Uint8Array(data))
+        .catch(() => null),
     ]).finally(() => draco.dispose());
 
   const renderer = new T.WebGLRenderer({
@@ -355,14 +359,14 @@ export async function createWorld(canvas) {
     powerPreference: "high-performance",
   });
   renderer.toneMapping = T.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.28;
+  renderer.toneMappingExposure = 1.14;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.needsUpdate = true;
   const camera = new T.PerspectiveCamera(52, 1, 0.8, 6000),
     scene = new T.Scene();
   scene.background = new T.Color(0xa9cebb);
-  scene.fog = new T.FogExp2(0xa6b7b9, 0.00175);
+  scene.fog = new T.FogExp2(0x607a80, 0.00175);
   const sun = new T.DirectionalLight(0xffe3bf, 3.9);
   sun.position.set(-420, 540, -235);
   Object.assign(sun.shadow.camera, {
@@ -380,7 +384,16 @@ export async function createWorld(canvas) {
   fill.position.set(350, 140, 490);
   scene.add(fill);
   dress(scene, model, venues, materials);
-  const descend = createOrbit(scene, map, canvas.parentElement, planetNoise());
+  const basin = new T.Group();
+  basin.add(...scene.children.filter((obj) => !obj.isLight));
+  scene.add(basin);
+  const descend = createOrbit(
+    scene,
+    map,
+    canvas.parentElement,
+    planetNoise(),
+    relief,
+  );
   const ray = new T.Raycaster();
   let firstLandFrame = true;
   let w = 0,
@@ -397,7 +410,7 @@ export async function createWorld(canvas) {
         w = innerWidth;
         h = innerHeight;
         renderer.setPixelRatio(
-          Math.min(devicePixelRatio, 1.5, Math.sqrt(1250000 / (w * h))),
+          Math.min(devicePixelRatio, 1.5, Math.sqrt(2350000 / (w * h))),
         );
         renderer.setSize(w, h, false);
         camera.aspect = w / h;
@@ -406,6 +419,9 @@ export async function createWorld(canvas) {
       }
 
       const flight = progress + 1;
+      basin.visible = flight > 0.035;
+      basin.position.y =
+        -570 * (1 - T.MathUtils.smoothstep(flight, 0.04, 0.36));
       // Keep the landing spline inside its domain. Extrapolating it in orbit
       // made valley fog fully opaque at the opening frame.
       const landing = T.MathUtils.clamp((flight - 0.66) / 0.34, 0, 1);
@@ -416,10 +432,10 @@ export async function createWorld(canvas) {
       if (flight >= 0.66) fly(camera, local, ground, yaw, zoom);
       descend(camera, flight, yaw);
       scene.fog.density =
-        0.000245 * T.MathUtils.smoothstep(flight, 0.43, 0.72) +
-        0.00068 * T.MathUtils.smoothstep(local, 0, 1) +
-        0.0018 * T.MathUtils.smoothstep(local, 1, 2.2);
-      if (firstLandFrame) {
+        0.000105 * T.MathUtils.smoothstep(flight, 0.43, 0.72) +
+        0.00023 * T.MathUtils.smoothstep(local, 0, 1) +
+        0.00049 * T.MathUtils.smoothstep(local, 1, 2.2);
+      if (firstLandFrame && flight >= 0.36) {
         renderer.shadowMap.needsUpdate = true;
         firstLandFrame = false;
       }

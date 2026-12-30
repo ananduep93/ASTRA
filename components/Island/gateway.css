@@ -178,7 +178,7 @@ html.fx-js .gateway + .fxt {
   min-height: 480px;
   display: flex;
   align-items: center;
-  background: #030b09;
+  background: #030b09 url(/gate/citadel.webp) left center/cover no-repeat;
   overflow: hidden;
 }
 .watch header {
@@ -237,15 +237,15 @@ html.fx-js .gateway + .fxt {
   z-index: -1;
 }
 .overseer {
-  left: 23%;
+  left: 32%;
   background: url(/gate/overseer.jpg) center 15% / cover no-repeat;
-  mask-image: linear-gradient(90deg, transparent, black 40%);
-  filter: contrast(1.09) saturate(0.86);
+  mask-image: linear-gradient(90deg, transparent 2%, black 38%);
+  filter: contrast(1.15) saturate(0.72) brightness(1.25);
 }
 .charge {
   background:
     radial-gradient(ellipse 40% 58% at var(--beam) 37%, #88ffcf19, transparent),
-    linear-gradient(90deg, #02100dc9, transparent 64%),
+    linear-gradient(90deg, #02100d66, transparent 64%),
     linear-gradient(#000a, transparent 20% 58%, #030808 100%);
 }
 .sparks i {
@@ -258,7 +258,7 @@ html.fx-js .gateway + .fxt {
   opacity: 0.35;
 }
 .mast {
-  margin: 4svh 0 0 7%;
+  margin: 15svh 0 0 7%;
   text-shadow: 0 3px 12px #03100d;
 }
 .kicker,
@@ -347,12 +347,13 @@ html.fx-js .gateway + .fxt {
   .overseer {
     inset: 0 0 21%;
     background-position: 48% top;
-    mask-image: linear-gradient(black 48%, transparent);
+    mask-image: linear-gradient(black 39%, transparent 88%);
   }
   .charge {
     background: linear-gradient(#010b09cf, transparent 23% 40%, #030808 88%);
   }
   .watch {
+    background-position: 13% center;
     justify-content: center;
     align-items: end;
   }
@@ -432,4 +433,41 @@ html.fx-js .gateway + .fxt {
 }
 #enlist {
   background: radial-gradient(ellipse 56% 48% at 72% 48%, #17463f, transparent);
+}
+
+.orb[data-pending] {
+  animation: approach 3s ease-out forwards;
+}
+@keyframes approach {
+  to {
+    scale: 1.35;
+  }
+}
+#portals .orb {
+  rotate: 0deg;
+  animation: none;
+  transition: none;
+}
+#portals .orb[data-pending] {
+  animation: approach 3s ease-out forwards;
+}
+#portals .orb[data-live] {
+  background: none;
+}
+.watch .mast {
+  filter: drop-shadow(0 3px 14px #00110e);
+}
+@media (max-aspect-ratio: 1/1) {
+  .watch .mast {
+    margin: 0 0 18svh;
+  }
+}
+
+#portals .orb {
+  cursor: grab;
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+}
+#portals .orb:active {
+  cursor: grabbing;
 }

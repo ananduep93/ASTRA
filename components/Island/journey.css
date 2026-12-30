@@ -174,3 +174,62 @@
 .vista footer a:hover {
   background: white;
 }
+
+.worldShell {
+  position: fixed;
+  inset: 0;
+  display: block;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  overflow: hidden;
+  overscroll-behavior: contain;
+  color: ivory;
+  background: #010509;
+  scrollbar-width: none;
+}
+.worldShell:not([open]) {
+  visibility: hidden;
+  pointer-events: none;
+  z-index: 3;
+}
+.worldShell:not([open])[data-live] {
+  visibility: visible;
+}
+.worldShell:not([open]) .vista > :not(canvas),
+.worldShell:not([open]) .vista:before {
+  display: none;
+}
+.worldShell[open] {
+  overflow-y: auto;
+}
+.worldShell::backdrop {
+  background: transparent;
+}
+.worldShell .vista {
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+}
+.worldShell canvas,
+.worldShell .vista:before {
+  position: absolute;
+}
+html:has(.worldShell[open]) {
+  overflow: hidden;
+}
+.vista header {
+  z-index: 4;
+}
+.vista header .worldBack {
+  font: 600 15px system-ui;
+  background: #071612d9;
+  color: #effff5;
+  border: 1px solid #ffffff63;
+  border-radius: 34px;
+  padding: 12px 21px;
+}

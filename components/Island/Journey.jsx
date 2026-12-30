@@ -1,6 +1,7 @@
 "use client";
-import Monitor from "./Monitor";
 import Link from "next/link";
+import Monitor from "./Monitor";
+
 import { useEffectEvent, useEffect, useRef, useState } from "react";
 import { stops as island } from "./route";
 import "./journey.css";
@@ -22,27 +23,38 @@ function locationAt(units) {
   const u = Math.min(1, Math.max(0, (x - 0.14) / 0.72));
   return Math.min(last, 2 + leg + u * (0.64 + 0.36 * u * (3 - 2 * u)));
 }
-export default function Journey() {
+export default function Journey({ controller }) {
+  const shell = useRef(null);
+  const [entered, setEntered] = useState(!controller);
+  const [flying, setFlying] = useState(true);
+  const scrollHost = () => shell.current || window;
   const canvas = useRef(null);
   const [ready, setReady] = useState(false);
   const [index, show] = useState(0);
   const [status, setStatus] = useState("");
   const step = () =>
-    (document.documentElement.scrollHeight - innerHeight) / distance;
+    ((shell.current || document.documentElement).scrollHeight - innerHeight) /
+    distance;
   const skipping = useRef(false);
   function go(i) {
     skipping.current = Math.abs(index - i) > 1;
-    window.scrollTo(0, unitsAt(i) * step());
+    scrollHost().scrollTo(0, unitsAt(i) * step());
   }
   const visit = useEffectEvent(go);
   useEffect(() => {
     const motion = matchMedia("(prefers-reduced-motion: reduce)");
+    const layer = shell.current;
+    const scroller = layer || window;
+    const offset = () => (layer ? layer.scrollTop : window.scrollY);
     let auto =
-      scrollY < 2 &&
+      !layer &&
+      offset() < 2 &&
       performance.getEntriesByType("navigation")[0]?.type !== "back_forward";
     let elapsed = 0;
     function interrupt() {
+      if (layer && !layer.open) return;
       auto = false;
+      setFlying(false);
     }
     const inputs = ["wheel", "touchstart", "keydown", "pointerdown"];
     inputs.forEach((type) =>
@@ -52,7 +64,7 @@ export default function Journey() {
       frame,
       world,
       previous = 0,
-      position = Math.max(0, Math.min(distance, scrollY / step())),
+      position = Math.max(0, Math.min(distance, offset() / step())),
       active = -1,
       velocity = 0;
     const surface = canvas.current;
@@ -133,14 +145,14 @@ export default function Journey() {
       previous = now;
       if (auto) {
         elapsed += dt;
-        const t = motion.matches ? 1 : Math.min(1, elapsed / 6.5);
-        position = 2.32 + 3.68 * (t + 0.6 * t * t * (1 - t));
-        window.scrollTo(0, position * step());
-        if (t === 1) auto = false;
+        const t = motion.matches ? 1 : Math.min(1, elapsed / 8.2);
+        position = 6 * t * (1 + 0.52 * t * (1 - t));
+        scroller.scrollTo(0, position * step());
+        if (t === 1) interrupt();
       }
       const goal = auto
         ? position
-        : Math.max(0, Math.min(distance, scrollY / step()));
+        : Math.max(0, Math.min(distance, offset() / step()));
       const gap = goal - position;
       // Critically damped spring. Bound travel on long jumps and never overshoot a stop.
       if (motion.matches || Math.abs(gap) < 0.001) {
@@ -198,25 +210,130 @@ export default function Journey() {
       else frame = 0;
     }
     function wake() {
-      if (!frame && world) {
+      if (!frame && world && (!layer || layer.open)) {
         previous = performance.now() - 8;
         frame = requestAnimationFrame(draw);
       }
+    }
+    const orb = layer && document.querySelector("#portals .orb");
+    let pending = false;
+    function preview(x = 0, y = 0, scroll = 0) {
+      if (!layer || layer.open || !world) return;
+      const box = orb.getBoundingClientRect();
+      const diameter =
+        (innerHeight * Math.min(1, innerWidth / innerHeight)) /
+        ((innerWidth / innerHeight < 0.85 ? 2.56 : 3.14) *
+          Math.tan(((innerWidth < innerHeight ? 68 : 52) * Math.PI) / 360));
+      const scale = orb.offsetWidth / diameter;
+      const dx = box.left + box.width / 2 - innerWidth / 2,
+        dy = box.top + box.height / 2 - innerHeight / 2;
+      layer.style.transform =
+        "translate(" + dx + "px," + dy + "px) scale(" + scale + ")";
+      layer.style.clipPath = "circle(" + diameter * 0.517 + "px at center)";
+      if (layer.dataset.live && (box.bottom < 0 || box.top > innerHeight))
+        return;
+      const turn = motion.matches ? 0 : x * 0.44 + scroll * 0.8 + y * 0.14;
+      if (layer.dataset.turn !== String(turn)) {
+        world.draw(-1, turn);
+        layer.dataset.turn = String(turn);
+      }
+      orb.dataset.live = "true";
+      layer.dataset.live = "true";
+    }
+    function openWorld(push = true) {
+      if (!world) {
+        pending = true;
+        orb.dataset.pending = "true";
+        return;
+      }
+      if (layer.open) return;
+      const startTurn = Number(layer.dataset.turn) || 0;
+      preview(startTurn / 0.44);
+      const from = {
+        transform: layer.style.transform,
+        clipPath: layer.style.clipPath,
+      };
+      if (push) history.pushState({ astraTrip: true }, "", "/explore");
+      layer.style.removeProperty("clip-path");
+      layer.style.removeProperty("transform");
+      layer.showModal();
+      layer.scrollTop = 0;
+      position = 0;
+      elapsed = 0;
+      velocity = 0;
+      yaw = startTurn;
+      target = zoom = 0;
+      closeUp = false;
+      auto = true;
+      setEntered(true);
+      setFlying(true);
+      if (!motion.matches)
+        layer.animate(
+          [
+            from,
+            {
+              transform: "translate(0px,0px) scale(1)",
+              clipPath: "circle(110vmax at center)",
+            },
+          ],
+          { duration: 1250, easing: "cubic-bezier(.25,.65,.38,1)" },
+        );
+      wake();
+    }
+    function restore() {
+      if (location.pathname === "/explore") {
+        openWorld(false);
+        return;
+      }
+      if (!layer.open) return;
+      layer.querySelector(".soundSwitch[aria-pressed=true]")?.click();
+      cancelAnimationFrame(frame);
+      frame = 0;
+      auto = false;
+      layer.close();
+      layer.scrollTop = 0;
+      setEntered(false);
+      setFlying(false);
+      layer.removeAttribute("data-turn");
+      preview();
+      requestAnimationFrame(() =>
+        orb.parentElement.focus({ preventScroll: true }),
+      );
+    }
+    if (layer) {
+      controller({ preview, enter: openWorld });
+      window.addEventListener("popstate", restore);
     }
     import("./scene")
       .then(async ({ createWorld }) => {
         if (closed) return;
         world = await createWorld(canvas.current);
         if (closed) return world.dispose();
-        draw(performance.now());
+        if (layer) {
+          preview();
+          delete orb.dataset.pending;
+          if (pending || location.pathname === "/explore")
+            openWorld(location.pathname !== "/explore");
+        } else draw(performance.now());
         setReady(true);
         setStatus("");
       })
       .catch((error) => {
         console.error(error);
+        if (layer && !closed) {
+          delete orb.dataset.pending;
+          const fallback = () => {
+            history.pushState({ astraTrip: true }, "", "/explore");
+            layer.showModal();
+            setEntered(true);
+            setFlying(false);
+          };
+          controller({ enter: fallback });
+          if (pending) fallback();
+        }
         if (!closed) setStatus("3D unavailable · Use the program menu");
       });
-    window.addEventListener("scroll", wake);
+    scroller.addEventListener("scroll", wake);
     window.addEventListener("resize", wake);
     return () => {
       closed = true;
@@ -225,25 +342,40 @@ export default function Journey() {
       inputs.forEach((type) => window.removeEventListener(type, interrupt));
       cancelAnimationFrame(frame);
       world?.dispose();
-      window.removeEventListener("scroll", wake);
+      scroller.removeEventListener("scroll", wake);
+      window.removeEventListener("popstate", restore);
       window.removeEventListener("resize", wake);
     };
-  }, []);
+  }, [controller]);
   const stop = stops[index];
-  return (
+  const content = (
     <main className="journey" style={{ height: (distance + 1) * 100 + "svh" }}>
       <div className="vista" data-ready={ready || status ? "true" : undefined}>
-        <div aria-hidden="true" className="passage" />
+        {!controller && <div aria-hidden="true" className="passage" />}
         <canvas
           ref={canvas}
-          tabIndex={0}
+          tabIndex={entered ? 0 : -1}
           aria-label="3D world. Drag or use left and right arrows to look around. Enter to zoom, Escape to reset."
         />
-        <Monitor visible={ready && !status && index === 0} />
-        {(index >= 2 || status) && (
+        <Monitor
+          visible={entered && !flying && ready && !status && index === 0}
+        />
+        {entered && (
           <header>
-            <Link href="/#portals" aria-label="Back to ASTRA">
-              ←
+            <Link
+              prefetch={false}
+              className="worldBack"
+              href="/#portals"
+              onClick={
+                controller
+                  ? (e) => {
+                      e.preventDefault();
+                      history.back();
+                    }
+                  : undefined
+              }
+            >
+              Back
             </Link>
             <label className="programPicker">
               <svg
@@ -311,5 +443,21 @@ export default function Journey() {
         </footer>
       </div>
     </main>
+  );
+  return controller ? (
+    <dialog
+      className="worldShell"
+      ref={shell}
+      data-lenis-prevent=""
+      aria-label="Explore ASTRA"
+      onCancel={(e) => {
+        e.preventDefault();
+        history.back();
+      }}
+    >
+      {content}
+    </dialog>
+  ) : (
+    content
   );
 }

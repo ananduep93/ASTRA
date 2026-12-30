@@ -1,28 +1,8 @@
 "use client";
-import { useRef, useEffect } from "react";
+import { useRef, useEffect, useState, useCallback } from "react";
 import "./gateway.css";
-import "./passage.css";
-
-let warming = false;
-function prepare() {
-  if (warming || navigator.connection?.saveData) return;
-  warming = true;
-  const hint = document.createElement("link");
-  hint.rel = "prefetch";
-  hint.href = "/explore";
-  document.head.append(hint);
-  for (const path of [
-    "venues.glb",
-    "island.glb",
-    "conifers.webp",
-    "draco/draco_decoder.js",
-  ]) {
-    fetch("/gate/" + path, { priority: "low" })
-      .then((response) => response.arrayBuffer())
-      .catch(() => {});
-  }
-  import("./scene").catch(() => {});
-}
+import { createPortal } from "react-dom";
+import Journey from "./Journey";
 function enter(event) {
   if (
     event.button ||
@@ -35,54 +15,6 @@ function enter(event) {
     return;
   event.preventDefault();
   const a = event.currentTarget;
-  if (a.pathname === "/explore") {
-    if (document.querySelector(".passage")) return;
-    const orb = a.querySelector(".orb") || a;
-    const box = orb.getBoundingClientRect();
-    const passage = document.createElement("div");
-    passage.className = "passage";
-    document.body.append(passage);
-    const timing = {
-      duration: 1280,
-      easing: "cubic-bezier(.45,0,.35,1)",
-      fill: "both",
-    };
-    if (orb !== a) orb.style.zIndex = "4";
-    const zoom =
-      orb === a
-        ? null
-        : orb.animate(
-            [
-              { transform: getComputedStyle(orb).transform },
-              {
-                transform:
-                  "translate(" +
-                  (innerWidth / 2 - box.left - box.width / 2) +
-                  "px," +
-                  (innerHeight / 2 - box.top - box.height / 2) +
-                  "px) scale(" +
-                  (4 * Math.max(innerWidth, innerHeight)) / box.width +
-                  ")",
-              },
-            ],
-            timing,
-          );
-    const cover = passage.animate(
-      [{ opacity: 0, offset: 0 }, { opacity: 0, offset: 0.28 }, { opacity: 1 }],
-      timing,
-    );
-    window.addEventListener(
-      "pageshow",
-      () => {
-        passage.remove();
-        orb.style.zIndex = "";
-        zoom?.cancel();
-      },
-      { once: true },
-    );
-    cover.onfinish = () => location.assign(a.href);
-    return;
-  }
   const veil = document.createElement("div");
   veil.className = "crossGate";
   const target = a.querySelector(".orb") || a.querySelector("h2") || a;
@@ -112,36 +44,68 @@ function enter(event) {
 }
 export default function Gateway() {
   const root = useRef(null);
+  const [host, setHost] = useState(null);
+  const controller = useRef({});
+  const dragged = useRef(false);
+  const connect = useCallback((api) => {
+    const pending = controller.current.requested;
+    controller.current = api;
+    if (pending) api.enter?.();
+  }, []);
+  function explore(event) {
+    if (
+      event.button ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.altKey ||
+      event.shiftKey
+    )
+      return;
+    event.preventDefault();
+    if (
+      event.detail &&
+      dragged.current &&
+      event.currentTarget.classList.contains("discover")
+    ) {
+      dragged.current = false;
+      return;
+    }
+    const orb = root.current.querySelector(".orb");
+    const bounds = orb.getBoundingClientRect();
+    if (bounds.top < 0 || bounds.bottom > innerHeight)
+      orb.scrollIntoView({ block: "center", behavior: "instant" });
+    if (controller.current.enter) controller.current.enter();
+    else controller.current.requested = true;
+  }
+
   useEffect(() => {
     const el = root.current;
     const still = matchMedia("(prefers-reduced-motion: reduce)");
-    const surface = el.querySelector(".orb canvas");
-    let preview,
-      closed = false;
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry.isIntersecting) return;
-        observer.disconnect();
-        import("./GlobePreview")
-          .then(({ createPreview }) => (closed ? null : createPreview(surface)))
-          .then((result) => {
-            if (closed) result?.dispose();
-            else {
-              preview = result;
-              queue();
-            }
-          })
-          .catch(() => {
-            /* Keep the poster on devices without WebGL. */
-          });
-      },
-      { rootMargin: "400px" },
-    );
-    observer.observe(surface);
+    const mount = requestAnimationFrame(() => setHost(document.body));
+    const surface = el.querySelector(".orb");
     const thread = el.querySelector(".webline path");
     let frame = 0,
       x = 0,
       y = 0;
+    let drag = null,
+      spin = 0;
+    function press(e) {
+      if (!e.isPrimary || e.button) return;
+      dragged.current = false;
+      if (!surface.contains(e.target)) return;
+      drag = { id: e.pointerId, x: e.clientX, start: spin };
+      surface.setPointerCapture(e.pointerId);
+    }
+    function release() {
+      drag = null;
+    }
+    function prevent(event) {
+      event.preventDefault();
+    }
+    el.addEventListener("pointerdown", press);
+    surface.parentElement.addEventListener("dragstart", prevent);
+    surface.addEventListener("lostpointercapture", release);
+
     function draw() {
       frame = 0;
       const rect = el.querySelector("#enlist").getBoundingClientRect();
@@ -154,14 +118,14 @@ export default function Gateway() {
       const u = still.matches ? 0 : x,
         v = still.matches ? 0 : y;
       const bounds = surface.getBoundingClientRect();
-      if (bounds.top < innerHeight && bounds.bottom > 0)
-        preview?.draw(
-          u,
-          v,
-          still.matches
-            ? 0
-            : (bounds.top + bounds.height / 2) / innerHeight - 0.5,
-        );
+
+      controller.current.preview?.(
+        u + spin,
+        v,
+        still.matches
+          ? 0
+          : (bounds.top + bounds.height / 2) / innerHeight - 0.5,
+      );
       el.style.setProperty("--px", u * 26 + "px");
       el.style.setProperty("--py", v * 18 + "px");
       el.style.setProperty("--beam", 50 + u * 45 + "%");
@@ -193,6 +157,14 @@ export default function Gateway() {
       if (!frame) frame = requestAnimationFrame(draw);
     }
     function pointer(e) {
+      if (drag?.id === e.pointerId) {
+        const dx = e.clientX - drag.x;
+        if (Math.abs(dx) > 6) dragged.current = true;
+        spin = Math.max(
+          -2.5,
+          Math.min(2.5, drag.start - (dx * 6) / surface.offsetWidth),
+        );
+      }
       x = (2 * e.clientX) / innerWidth - 1;
       y = (2 * e.clientY) / innerHeight - 1;
       queue();
@@ -202,33 +174,29 @@ export default function Gateway() {
     window.addEventListener("resize", queue);
     el.addEventListener("pointermove", pointer);
     return () => {
-      closed = true;
-      observer.disconnect();
-      preview?.dispose();
+      cancelAnimationFrame(mount);
       cancelAnimationFrame(frame);
       window.removeEventListener("scroll", queue);
       window.removeEventListener("resize", queue);
       el.removeEventListener("pointermove", pointer);
+      el.removeEventListener("pointerdown", press);
+      surface.removeEventListener("lostpointercapture", release);
+      surface.parentElement.removeEventListener("dragstart", prevent);
     };
   }, []);
   return (
     <div ref={root} className="gateway" id="arrival">
+      {host && createPortal(<Journey controller={connect} />, host)}
       <section className="watch">
         <header>
           <strong aria-label="ASTRA 2027" />
           <nav>
-            <a
-              href="/explore"
-              onPointerEnter={prepare}
-              onFocus={prepare}
-              onTouchStart={prepare}
-              onClick={enter}
-            >
+            <a href="/explore" onClick={explore}>
               Explore
             </a>
             <a href="#memories">Gallery</a>
             <a href="/festival" onClick={enter}>
-              Register <span>↗</span>
+              Register
             </a>
           </nav>
         </header>
@@ -265,24 +233,19 @@ export default function Gateway() {
       </section>
       <section id="portals">
         <a
+          draggable={false}
           className="choice discover"
           href="/explore"
-          onPointerEnter={prepare}
-          onFocus={prepare}
-          onTouchStart={prepare}
-          onClick={enter}
+          onClick={explore}
         >
           <div aria-hidden="true" className="orb">
-            <canvas />
             <i />
             <i />
             <i />
           </div>
           <div className="choiceType">
             <small>01　/　THE WORLD</small>
-            <h2>
-              Explore <em>↗</em>
-            </h2>
+            <h2>Explore</h2>
             <p>Travel through 19 venues in 3D.</p>
           </div>
         </a>
@@ -303,9 +266,7 @@ export default function Gateway() {
           </svg>
           <div className="choiceType">
             <small>02　/　THE PROGRAMS</small>
-            <h2>
-              Register <em>↗</em>
-            </h2>
+            <h2>Register</h2>
             <p>Find your event and sign up.</p>
           </div>
         </a>

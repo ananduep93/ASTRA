@@ -3,30 +3,7 @@
   inset: 0;
   z-index: 999999;
   overflow: hidden;
-  background: radial-gradient(
-    ellipse at 42% 30%,
-    #b2cfc3,
-    #56817c 48%,
-    #173539
-  );
-}
-.passage:before {
-  content: "";
-  position: absolute;
-  inset: -40%;
-  background:
-    radial-gradient(ellipse closest-side at 48% 40%, #edf7d955, transparent),
-    radial-gradient(ellipse closest-side at 24% 60%, #26434380, transparent);
-  background-image: url(/gate/cloud-bank.svg);
-  background-size: cover;
-  opacity: 0.58;
-  mix-blend-mode: screen;
-  animation: fallThrough 3s ease-in-out infinite alternate;
-}
-@keyframes fallThrough {
-  to {
-    transform: scale(1.8) translateY(-8%);
-  }
+  background: #010509;
 }
 .vista[data-ready] .passage {
   opacity: 0;

@@ -7,12 +7,10 @@
  * It also cleans up after the old (world) pages when you come back from /register or /programs:
  * their scroll leash, route state and html classes must not hold this page.
  */
-import CinematicIntro from "@/components/Story/CinematicIntro";
 import { useCallback, useEffect, useRef, useState } from "react";
 import gsap from "gsap";
-import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import Image from "next/image";
 import { getLenis } from "@/lib/scrollStore";
 import { indexLeash } from "@/lib/journey";
 import { routeState } from "@/lib/route";
@@ -164,9 +162,6 @@ function Nav() {
       });
     };
     let tone = "";
-    let hidden = false;
-    let lastY = 0;
-    // The bar's colour follows the part under it; it hides while scrolling down fast, back on the way up.
     const off = addScene(
       document.querySelector(".fx"),
       (S) => {
@@ -178,14 +173,6 @@ function Nav() {
           tone = t;
           el.dataset.tone = t;
         }
-        const down = S.y > lastY + 2;
-        const up = S.y < lastY - 2;
-        lastY = S.y;
-        const h = S.y > S.vh * 0.8 && down ? true : up || S.y < 40 ? false : hidden;
-        if (h !== hidden) {
-          hidden = h;
-          el.dataset.hidden = h ? "true" : "false";
-        }
         if (bar.current) bar.current.style.transform = `scaleX(${(S.p || 0).toFixed(4)})`;
       },
       { always: true, onMeasure: measureParts }
@@ -193,26 +180,6 @@ function Nav() {
     return off;
   }, []);
 
-  // Home has the sideways run; the navbar's Programs opens the card grid page (/programs).
-  const pathname = usePathname();
-  const onPrograms = pathname === "/programs";
-  const glideTo = (target) => {
-    const lenis = getLenis();
-    if (lenis) lenis.scrollTo(target, { duration: 1.6, easing: (t) => 1 - Math.pow(1 - t, 4) });
-    else if (typeof target === "number") window.scrollTo({ top: target, behavior: "smooth" });
-    else target.scrollIntoView({ behavior: "smooth" });
-  };
-  const toPrograms = (e) => {
-    e.preventDefault();
-    if (onPrograms) glideTo(0);
-    else goTo("/programs", COPY.nav.programs);
-  };
-  const toHome = (e) => {
-    if (onPrograms) {
-      e.preventDefault();
-      goTo("/festival", "ASTRA 2027");
-    }
-  };
   const toRegister = (e) => {
     e.preventDefault();
     goTo("/register", COPY.nav.register);
@@ -220,21 +187,12 @@ function Nav() {
 
   return (
     <header ref={root} className="fx-nav" data-tone="dark">
-      <a className="fx-nav-brand" href="/" aria-label="ASTRA home">
+      <Link className="fx-nav-brand" href="/" aria-label="ASTRA home">
         <Image src={brand.mark} width={brand.markSize[0]} height={brand.markSize[1]} alt="" unoptimized />
         <span>ASTRA<em>’27</em></span>
-      </a>
+      </Link>
       <nav className="fx-nav-links" aria-label="Main">
-        {/* The link swaps with the page (Anandu, 2026-12-21): on /programs it is Home, on home it is Programs. */}
-        {onPrograms ? (
-          <Link href="/festival" onClick={toHome} className="fx-nav-link">
-            Festival
-          </Link>
-        ) : (
-          <a href="/programs" onClick={toPrograms} className="fx-nav-link">
-            {COPY.nav.programs}
-          </a>
-        )}
+        <Link href="/#enlist" className="fx-nav-link">Back</Link>
         <a href="/register" onClick={toRegister} className="fx-nav-cta">
           <span>{COPY.nav.register}</span>
         </a>
@@ -322,8 +280,6 @@ export default function FreshRoot({ children, gateway = false }) {
 
   return (
     <div className="fx" id="fx-root">
-      {/* The cinematic intro (PR #13 by Vivek): plays over the page on the first home visit. */}
-      {!gateway && <CinematicIntro />}
       <Loader onDone={onLoaded} />
       {!gateway && <Nav />}
       <main className="fx-main" data-revealed={revealed ? "true" : "false"}>
