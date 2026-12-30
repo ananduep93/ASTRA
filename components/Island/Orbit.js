@@ -11,8 +11,8 @@ const normal = new T.Vector3(0, Math.sin(inclination), Math.cos(inclination));
 
 // The festival valley occupies the north pole. The outer terrain curves
 // into the surrounding crust, in the same units as the Blender meshes.
-export function createOrbit(scene, map, viewport, noise) {
-  const terrain = new T.SphereGeometry(radius, 384, 240);
+export function makePlanet(map, noise, segments = 384) {
+  const terrain = new T.SphereGeometry(radius, segments, segments * 0.625);
   const p = terrain.attributes.position,
     uv = terrain.attributes.uv;
   const colors = [];
@@ -52,6 +52,12 @@ export function createOrbit(scene, map, viewport, noise) {
       specular: 0x183433,
     }),
   );
+  terrain.translate(0, radius, 0);
+  planet.position.copy(center);
+  return planet;
+}
+export function createOrbit(scene, map, viewport, noise) {
+  const planet = makePlanet(map, noise);
   scene.add(planet);
   const riftGroup = new T.Group();
   riftGroup.position.copy(center);
@@ -77,7 +83,7 @@ export function createOrbit(scene, map, viewport, noise) {
   );
   const signals = viewport.querySelectorAll("[data-node]");
   const panel = viewport.querySelector(".incursion");
-  return function descend(camera, flight) {
+  return function descend(camera, flight, turn) {
     const t = Math.min(1, flight / 0.66);
     const ease = t * t * (3 - 2 * t);
     const initial =
@@ -89,7 +95,7 @@ export function createOrbit(scene, map, viewport, noise) {
         1);
     const altitude = initial * Math.pow(2450 / initial, ease);
     const angle = (Math.PI / 2 - inclination) * (1 - ease) + 0.018 * ease;
-    const yaw = 0.24 * Math.sin(Math.PI * ease);
+    const yaw = 0.24 * Math.sin(Math.PI * ease) + turn * 0.32 * (1 - ease);
     if (flight < 0.66) {
       camera.position
         .setFromSphericalCoords(radius + altitude, angle, yaw)
@@ -118,4 +124,27 @@ export function createOrbit(scene, map, viewport, noise) {
         button.style.top = ((1 - v.y) * innerHeight) / 2 + "px";
       });
   };
+}
+
+// Tileable value noise for cloud layers and moss.
+export function field(rand) {
+  const values = Float32Array.from({ length: 65536 }, rand);
+  function at(x, y) {
+    return values[(x & 255) + ((y & 255) << 8)];
+  }
+  return (x, y) => {
+    const i = Math.floor(x),
+      j = Math.floor(y),
+      t = x - i,
+      u = y - j;
+    return T.MathUtils.lerp(
+      T.MathUtils.lerp(at(i, j), at(i + 1, j), t),
+      T.MathUtils.lerp(at(i, j + 1), at(i + 1, j + 1), t),
+      u,
+    );
+  };
+}
+export function planetNoise() {
+  let seed = 3047;
+  return field(() => (seed = (seed * 16807) % 2147483647) / 2147483647);
 }

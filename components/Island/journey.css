@@ -148,3 +148,29 @@
 .vista:not(:has(header))::before {
   background: none;
 }
+
+.vista canvas {
+  touch-action: pan-y pinch-zoom;
+  cursor: grab;
+}
+.vista canvas:active {
+  cursor: grabbing;
+}
+.gateHint {
+  display: block;
+  font: 500 clamp(12px, 1.1vw, 16px)/1.55 system-ui;
+  color: #ddfff0;
+  max-width: 60vw;
+}
+.vista footer a {
+  background: #adffcf;
+  color: #03160f;
+  border-radius: 40px;
+  padding: 12px 24px;
+  font: 600 15px system-ui;
+  text-shadow: none;
+  border: 0;
+}
+.vista footer a:hover {
+  background: white;
+}

@@ -2,54 +2,41 @@
   position: fixed;
   inset: 0;
   z-index: 999999;
-  pointer-events: none;
-  display: grid;
-  place-items: center;
-  background: radial-gradient(ellipse at center, #071a1b, #000 70%);
+  overflow: hidden;
+  background: radial-gradient(
+    ellipse at 42% 30%,
+    #b2cfc3,
+    #56817c 48%,
+    #173539
+  );
 }
-.passageGlobe {
-  width: min(65vw, 65vh);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: #010304 url(/gate/planet.png) 50% 12%/130% auto;
-  box-shadow:
-    -7px -5px 40px #63ffdf45,
-    inset -16px -14px 30px #0008;
-}
-.passageGlobe::after,
-.passageGlobe::before {
+.passage:before {
   content: "";
   position: absolute;
-  inset: -18%;
-  border-radius: 50%;
-  border: 1px solid #b3ffe488;
-  transform: rotate(18deg) scaleY(0.38);
+  inset: -40%;
+  background:
+    radial-gradient(ellipse closest-side at 48% 40%, #edf7d955, transparent),
+    radial-gradient(ellipse closest-side at 24% 60%, #26434380, transparent);
+  animation: fallThrough 3s ease-in-out infinite alternate;
 }
-.passageGlobe::before {
-  transform: rotate(-32deg) scaleY(0.28);
-  inset: -24%;
-}
-.passageGlobe {
-  position: relative;
-}
-.vista .passage {
-  transition: opacity 0.68s ease;
+@keyframes fallThrough {
+  to {
+    transform: scale(1.8) translateY(-8%);
+  }
 }
 .vista[data-ready] .passage {
   opacity: 0;
   visibility: hidden;
+  pointer-events: none;
   transition:
-    opacity 0.68s ease,
-    visibility 0s 0.68s;
+    opacity 0.72s ease,
+    visibility 0s 0.72s;
 }
 @media (prefers-reduced-motion: reduce) {
+  .passage:before {
+    animation: none;
+  }
   .vista[data-ready] .passage {
     transition: none;
-  }
-}
-
-@media (max-aspect-ratio: 17/20) {
-  .passageGlobe {
-    width: 79vw;
   }
 }

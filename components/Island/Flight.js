@@ -29,7 +29,7 @@ function path(key, start) {
 const eyePath = path("eye", [0, 2450, 180]);
 const lookPath = path("focus", [0, 100, -50]);
 const focus = new T.Vector3();
-export function fly(camera, progress, ground) {
+export function fly(camera, progress, ground, yaw, zoom) {
   const i = Math.min(Math.floor(progress), stops.length - 1);
   const t = progress - i;
   const eye = camera.position;
@@ -45,6 +45,13 @@ export function fly(camera, progress, ground) {
     eye.y += Math.min(57, leg * 0.22) * arch;
     eye.x += Math.sin(i * 2.1) * Math.min(16, leg * 0.09) * arch;
   }
+  const angle =
+    yaw * Math.min(1, progress * 2) * (progress < 1.5 ? 0.32 : 0.76);
+  const dx = eye.x - focus.x,
+    dz = eye.z - focus.z;
+  eye.x = focus.x + dx * Math.cos(angle) + dz * Math.sin(angle);
+  eye.z = focus.z + dz * Math.cos(angle) - dx * Math.sin(angle);
+  eye.lerp(focus, zoom * 0.25 * Math.min(1, progress));
   const floor = ground(eye.x, eye.z) + 32;
   eye.y = (eye.y + floor + Math.hypot(eye.y - floor, 6)) * 0.5;
   if (camera.aspect < 0.8 && progress > 0)

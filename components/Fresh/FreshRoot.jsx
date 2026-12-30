@@ -220,7 +220,7 @@ function Nav() {
 
   return (
     <header ref={root} className="fx-nav" data-tone="dark">
-      <a className="fx-nav-brand" href={onPrograms ? "/festival" : "#top"} onClick={toHome} aria-label={onPrograms ? "ASTRA 2027 home" : "ASTRA 2027, back to the top"}>
+      <a className="fx-nav-brand" href="/" aria-label="ASTRA home">
         <Image src={brand.mark} width={brand.markSize[0]} height={brand.markSize[1]} alt="" unoptimized />
         <span>ASTRA<em>’27</em></span>
       </a>
@@ -228,7 +228,7 @@ function Nav() {
         {/* The link swaps with the page (Anandu, 2026-12-21): on /programs it is Home, on home it is Programs. */}
         {onPrograms ? (
           <Link href="/festival" onClick={toHome} className="fx-nav-link">
-            Home
+            Festival
           </Link>
         ) : (
           <a href="/programs" onClick={toPrograms} className="fx-nav-link">

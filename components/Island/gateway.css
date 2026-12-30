@@ -402,3 +402,34 @@ html.fx-js .gateway + .fxt {
     }
   }
 }
+
+.orb canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.orb[data-live] {
+  background: none;
+}
+.orb[data-live]:after {
+  box-shadow: inset 5px 5px 15px #78ffe845;
+}
+#portals:has(.orb:hover) .orb i {
+  border-color: #b4ffde77;
+}
+#portals,
+#enlist {
+  background-color: #030808;
+}
+.discover {
+  background: radial-gradient(
+    ellipse 60% 49% at 25% 50%,
+    #0b5047a1,
+    transparent
+  );
+}
+#enlist {
+  background: radial-gradient(ellipse 56% 48% at 72% 48%, #17463f, transparent);
+}

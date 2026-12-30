@@ -25,7 +25,9 @@ export function kingdom(scene, noise, random, roots, texture) {
   land.rotateX(-Math.PI / 2);
   const points = land.attributes.position;
   const colors = [];
-  const color = new T.Color();
+  const color = new T.Color(),
+    granite = new T.Color(0x616665),
+    ice = new T.Color(0xd6e5e8);
   for (let i = 0; i < points.count; i++) {
     const x = points.getX(i),
       z = points.getZ(i),
@@ -34,7 +36,10 @@ export function kingdom(scene, noise, random, roots, texture) {
     points.setY(i, y - smooth(d, 1150, 2560) * ((d * d) / 14500 + 680));
     land.attributes.uv.setXY(i, x / 180, z / 180);
     const snow = y + 65 * noise(x / 60, z / 60);
-    color.setHex(snow > 435 ? 0xe4f2ed : snow > 208 ? 0x586265 : 0x374e35);
+    color
+      .setHex(0x324735)
+      .lerp(granite, smooth(snow, 145, 290))
+      .lerp(ice, smooth(snow, 340, 493));
     color.multiplyScalar(0.61 + 0.65 * noise(x / 120, z / 120));
     colors.push(...color.toArray());
     if (
@@ -51,7 +56,13 @@ export function kingdom(scene, noise, random, roots, texture) {
   land.computeVertexNormals();
   const mountains = new T.Mesh(
     land,
-    new T.MeshLambertMaterial({ vertexColors: true, map: texture }),
+    new T.MeshPhongMaterial({
+      vertexColors: true,
+      map: texture,
+      bumpMap: texture,
+      bumpScale: 1.6,
+      specular: 0x101617,
+    }),
   );
   mountains.receiveShadow = true;
   scene.add(mountains);

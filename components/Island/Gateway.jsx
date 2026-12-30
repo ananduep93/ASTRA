@@ -17,57 +17,48 @@ function enter(event) {
   const a = event.currentTarget;
   if (a.pathname === "/explore") {
     if (document.querySelector(".passage")) return;
-    const orb = a.querySelector(".orb") || a,
-      box = orb.getBoundingClientRect();
-    const passage = document.createElement("div"),
-      globe = document.createElement("div");
+    const orb = a.querySelector(".orb") || a;
+    const box = orb.getBoundingClientRect();
+    const passage = document.createElement("div");
     passage.className = "passage";
-    globe.className = "passageGlobe";
-    passage.append(globe);
     document.body.append(passage);
-    const size = globe.offsetWidth;
-    const dx = box.left + box.width / 2 - innerWidth / 2,
-      dy = box.top + box.height / 2 - innerHeight / 2;
     const timing = {
-      duration: 880,
-      easing: "cubic-bezier(.22,.72,.22,1)",
+      duration: 1000,
+      easing: "cubic-bezier(.45,0,.35,1)",
       fill: "both",
     };
-    passage.animate(
-      [{ backgroundColor: "transparent" }, { backgroundColor: "black" }],
+    const zoom =
+      orb === a
+        ? null
+        : orb.animate(
+            [
+              { transform: getComputedStyle(orb).transform },
+              {
+                transform:
+                  "translate(" +
+                  (innerWidth / 2 - box.left - box.width / 2) +
+                  "px," +
+                  (innerHeight / 2 - box.top - box.height / 2) +
+                  "px) scale(" +
+                  (4 * Math.max(innerWidth, innerHeight)) / box.width +
+                  ")",
+              },
+            ],
+            timing,
+          );
+    const cover = passage.animate(
+      [{ opacity: 0, offset: 0 }, { opacity: 0, offset: 0.28 }, { opacity: 1 }],
       timing,
     );
-    passage.style.backgroundImage = "none";
-    const zoom = globe.animate(
-      [
-        {
-          transform:
-            "translate(" +
-            dx +
-            "px," +
-            dy +
-            "px) scale(" +
-            (orb === a ? 6 : orb.offsetWidth) / size +
-            ") rotate(" +
-            (getComputedStyle(orb).rotate === "none"
-              ? "0deg"
-              : getComputedStyle(orb).rotate) +
-            ")",
-        },
-        { transform: "translate(0,0) scale(1) rotate(0deg)" },
-      ],
-      timing,
-    );
-    if (orb !== a) orb.style.visibility = "hidden";
     window.addEventListener(
       "pageshow",
       () => {
         passage.remove();
-        orb.style.visibility = "";
+        zoom?.cancel();
       },
       { once: true },
     );
-    zoom.onfinish = () => location.assign(a.href);
+    cover.onfinish = () => location.assign(a.href);
     return;
   }
   const veil = document.createElement("div");
@@ -102,6 +93,29 @@ export default function Gateway() {
   useEffect(() => {
     const el = root.current;
     const still = matchMedia("(prefers-reduced-motion: reduce)");
+    const surface = el.querySelector(".orb canvas");
+    let preview,
+      closed = false;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return;
+        observer.disconnect();
+        import("./GlobePreview")
+          .then(({ createPreview }) => (closed ? null : createPreview(surface)))
+          .then((result) => {
+            if (closed) result?.dispose();
+            else {
+              preview = result;
+              queue();
+            }
+          })
+          .catch(() => {
+            /* Keep the poster on devices without WebGL. */
+          });
+      },
+      { rootMargin: "400px" },
+    );
+    observer.observe(surface);
     const thread = el.querySelector(".webline path");
     let frame = 0,
       x = 0,
@@ -117,6 +131,15 @@ export default function Gateway() {
           );
       const u = still.matches ? 0 : x,
         v = still.matches ? 0 : y;
+      const bounds = surface.getBoundingClientRect();
+      if (bounds.top < innerHeight && bounds.bottom > 0)
+        preview?.draw(
+          u,
+          v,
+          still.matches
+            ? 0
+            : (bounds.top + bounds.height / 2) / innerHeight - 0.5,
+        );
       el.style.setProperty("--px", u * 26 + "px");
       el.style.setProperty("--py", v * 18 + "px");
       el.style.setProperty("--beam", 50 + u * 45 + "%");
@@ -157,6 +180,9 @@ export default function Gateway() {
     window.addEventListener("resize", queue);
     el.addEventListener("pointermove", pointer);
     return () => {
+      closed = true;
+      observer.disconnect();
+      preview?.dispose();
       cancelAnimationFrame(frame);
       window.removeEventListener("scroll", queue);
       window.removeEventListener("resize", queue);
@@ -212,6 +238,7 @@ export default function Gateway() {
       <section id="portals">
         <a className="choice discover" href="/explore" onClick={enter}>
           <div aria-hidden="true" className="orb">
+            <canvas />
             <i />
             <i />
             <i />

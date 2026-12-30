@@ -1,6 +1,6 @@
 import { fly } from "./Flight";
 import { kingdom } from "./Kingdom";
-import { createOrbit } from "./Orbit";
+import { createOrbit, field, planetNoise } from "./Orbit";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
@@ -59,6 +59,38 @@ function forest(scene, roots, rand) {
     new T.MeshLambertMaterial({ map, alphaTest: 0.4, side: T.DoubleSide }),
     roots.size * 2,
   );
+  // Irregular boughs give the evergreens depth between the needle silhouettes.
+  const vertices = [],
+    colors = [];
+  for (let i = 0; i < 38; i++) {
+    const u = i / 38,
+      y = 0.15 + 0.8 * u,
+      angle = i * 2.4,
+      length = (0.12 + 0.13 * rand()) * (1 - u) ** 0.72;
+    const x = Math.sin(angle) * length,
+      z = Math.cos(angle) * length;
+    const top = [0, y + 0.11, 0],
+      tip = [x, y - 0.045, z],
+      left = [x * 0.42 + z * 0.36, y, z * 0.42 - x * 0.36],
+      right = [x * 0.42 - z * 0.36, y, z * 0.42 + x * 0.36];
+    vertices.push(...top, ...left, ...tip, ...tip, ...right, ...top);
+    for (const shade of [0.42, 0.82, 1, 1, 0.66, 0.42])
+      colors.push(shade * 0.061, shade * (0.13 + u * 0.08), shade * 0.093);
+  }
+  const branches = new T.BufferGeometry();
+  branches.setAttribute("position", new T.Float32BufferAttribute(vertices, 3));
+  branches.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
+  branches.computeVertexNormals();
+  const boughs = new T.InstancedMesh(
+    branches,
+    new T.MeshLambertMaterial({ side: T.DoubleSide, vertexColors: true }),
+    roots.size,
+  );
+  const stones = new T.InstancedMesh(
+    new T.DodecahedronGeometry(1),
+    new T.MeshLambertMaterial({ color: 0x465249, flatShading: true }),
+    roots.size,
+  );
   const dummy = new T.Object3D();
   let n = 0;
   for (const [x, y, z] of roots.values()) {
@@ -81,6 +113,16 @@ function forest(scene, roots, rand) {
       continue;
     const height = 10 + rand() * 19,
       angle = rand() * Math.PI;
+    dummy.position.set(x, y, z);
+    dummy.rotation.set(0, angle, 0);
+    dummy.scale.setScalar(height);
+    dummy.updateMatrix();
+    boughs.setMatrixAt(n / 2, dummy.matrix);
+    const w = height * 0.098;
+    dummy.scale.set(w * 1.7, w * 0.78, w);
+    dummy.position.x += w;
+    dummy.updateMatrix();
+    stones.setMatrixAt(n / 2, dummy.matrix);
     dummy.position.set(x, y + height * 0.45, z);
     dummy.scale.set(height * 0.58, height, 1);
     const tint = new T.Color().setHSL(
@@ -97,9 +139,12 @@ function forest(scene, roots, rand) {
   }
   tree.count = n;
   tree.castShadow = tree.receiveShadow = true;
-  scene.add(tree);
+  stones.count = boughs.count = n / 2;
+  stones.receiveShadow = boughs.receiveShadow = true;
+  scene.add(tree, stones, boughs);
 }
 const palette = [
+  [/Snow/, 0xa0b5b8],
   [/Waterfall/, 0xbceadd],
   [/Water_/, 0x146e65],
   [/Grass/, 0x506538],
@@ -112,24 +157,6 @@ const palette = [
   [/Beacon|Crystal|Neon|Sky_Glass/, 0x26a682],
   [/Banner/, 0x005438],
 ];
-// Tileable value noise for cloud layers and moss.
-function field(rand) {
-  const values = Float32Array.from({ length: 65536 }, rand);
-  function at(x, y) {
-    return values[(x & 255) + ((y & 255) << 8)];
-  }
-  return (x, y) => {
-    const i = Math.floor(x),
-      j = Math.floor(y),
-      t = x - i,
-      u = y - j;
-    return mix(
-      mix(at(i, j), at(i + 1, j), t),
-      mix(at(i, j + 1), at(i + 1, j + 1), t),
-      u,
-    );
-  };
-}
 function atmosphere(scene, noise) {
   const canvas = document.createElement("canvas");
   canvas.width = 1536;
@@ -161,6 +188,8 @@ function atmosphere(scene, noise) {
   sky.colorSpace = T.SRGBColorSpace;
   sky.mapping = T.EquirectangularReflectionMapping;
   scene.background = sky;
+  scene.environment = sky;
+  scene.environmentIntensity = 0.42;
 }
 
 function dress(scene, model, venues) {
@@ -227,12 +256,17 @@ function dress(scene, model, venues) {
     }
     const color =
       palette.find(([pattern]) => pattern.test(name))?.[1] ?? m.material.color;
-    m.material = new T.MeshLambertMaterial({
+    const rough = /Grass|Stone|Rock|Granite|Snow/.test(name);
+    const Material = rough ? T.MeshPhongMaterial : T.MeshLambertMaterial;
+    m.material = new Material({
       color,
       side: T.DoubleSide,
       emissive: /Beacon|Neon|Glass|Fire/.test(name) ? color : 0,
     });
-    if (/Grass|Stone|Rock|Granite/.test(name)) {
+    if (rough) {
+      m.material.bumpMap = map;
+      m.material.bumpScale = 0.68;
+      m.material.specular.setHex(0x080908);
       const p = m.geometry.attributes.position,
         uv = [];
       for (let i = 0; i < p.count; i++)
@@ -252,11 +286,28 @@ function dress(scene, model, venues) {
   for (const stop of stops.slice(1)) {
     const landmark = venues.getObjectByName(stop.id || "entrance");
     landmark.position.fromArray(stop.base);
+    landmark.userData.stop = stops.indexOf(stop) + 1;
   }
+  venues.updateMatrixWorld();
   venues.traverse((m) => {
     if (!m.isMesh) return;
     m.castShadow = m.receiveShadow = true;
     const mat = m.material;
+    if (/Iron|Brass|Slate/.test(mat.name)) {
+      const point = new T.Vector3(),
+        p = m.geometry.attributes.position,
+        uv = [];
+      for (let i = 0; i < p.count; i++) {
+        point.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld);
+        uv.push(
+          (point.x + 0.57 * point.z) / 12,
+          (point.y + 0.33 * point.z) / 12,
+        );
+      }
+      m.geometry.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
+      mat.map = mat.bumpMap = map;
+      mat.bumpScale = 0.14;
+    }
     if (mat.metalness > 0.45) mat.metalness = 0.32;
   });
   scene.add(venues);
@@ -345,18 +396,19 @@ export async function createWorld(canvas) {
   fill.position.set(350, 140, 490);
   scene.add(fill);
   dress(scene, model, venues);
-  let seed = 3047;
-  const descend = createOrbit(
-    scene,
-    map,
-    canvas.parentElement,
-    field(() => (seed = (seed * 16807) % 2147483647) / 2147483647),
-  );
+  const descend = createOrbit(scene, map, canvas.parentElement, planetNoise());
+  const ray = new T.Raycaster();
   let firstLandFrame = true;
   let w = 0,
     h = 0;
   return {
-    draw(progress) {
+    pick(x, y) {
+      ray.setFromCamera({ x: (x * 2) / w - 1, y: 1 - (y * 2) / h }, camera);
+      let node = ray.intersectObject(venues, true)[0]?.object;
+      while (node && !node.userData.stop) node = node.parent;
+      return node?.userData.stop;
+    },
+    draw(progress, yaw = 0, zoom = 0) {
       if (w !== innerWidth || h !== innerHeight) {
         w = innerWidth;
         h = innerHeight;
@@ -377,8 +429,8 @@ export async function createWorld(canvas) {
         flight < 1
           ? landing + 0.32 * landing * landing * (1 - landing)
           : flight;
-      if (flight >= 0.66) fly(camera, local, ground);
-      descend(camera, flight);
+      if (flight >= 0.66) fly(camera, local, ground, yaw, zoom);
+      descend(camera, flight, yaw);
       scene.fog.density =
         0.000245 * T.MathUtils.smoothstep(flight, 0.43, 0.72) +
         0.00024 * T.MathUtils.smoothstep(local, 0, 1) +

@@ -22,7 +22,7 @@ html.fx-locked body {
 .fx {
   --ink: var(--astra-black);
   --paper: var(--astra-bone);
-  --accent: var(--astra-accent);
+  --accent: #9df6c5;
   --art-b: var(--astra-gold); /* the second colour, inside the program art only: gold */
   --steel: var(--astra-steel);
   --magenta: var(--art-b);
