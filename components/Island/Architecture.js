@@ -12,25 +12,23 @@ export async function surfaces(compact) {
     return texture;
   }
   const result = {};
-  await Promise.all(
-    [
-      "castle_brick_01",
-      "roof_slates_02",
-      "forest_ground_04",
-      "mossy_cobblestone",
-      "rock_pitted_mossy",
-    ].map(async (name, i) => {
-      const [map, normalMap] = await Promise.all([
-        load(name + "_diff", true),
-        compact ? null : load(name + "_nor_gl", false),
-      ]);
-      result[["stone", "slate", "floor", "cobbles", "cliff"][i]] = {
-        map,
-        normalMap,
-      };
-    }),
-  );
-  result.needles = await load("conifers", true);
+  const textures = [
+    "castle_brick_01",
+    "roof_slates_02",
+    "forest_ground_04",
+    "mossy_cobblestone",
+    "rock_pitted_mossy",
+  ].map(async (name, i) => {
+    const [map, normalMap] = await Promise.all([
+      load(name + "_diff", true),
+      compact ? null : load(name + "_nor_gl", false),
+    ]);
+    result[["stone", "slate", "floor", "cobbles", "cliff"][i]] = {
+      map,
+      normalMap,
+    };
+  });
+  [result.needles] = await Promise.all([load("conifers", true), ...textures]);
   return result;
 }
 
@@ -39,7 +37,7 @@ export async function surfaces(compact) {
 export function project(mesh, scale) {
   const g = mesh.geometry,
     p = g.attributes.position,
-    uv = [];
+    uv = new Float32Array(p.count * 2);
   const n = new T.Vector3(),
     a = new T.Vector3();
   const normal = new T.Matrix3().getNormalMatrix(mesh.matrixWorld);
@@ -51,9 +49,10 @@ export function project(mesh, scale) {
       .normalize();
     const top = Math.abs(n.y) > 0.7,
       side = Math.abs(n.x) > Math.abs(n.z);
-    uv.push((top || !side ? a.x : a.z) / scale, (top ? a.z : a.y) / scale);
+    uv[i * 2] = (top || !side ? a.x : a.z) / scale;
+    uv[i * 2 + 1] = (top ? a.z : a.y) / scale;
   }
-  g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
+  g.setAttribute("uv", new T.BufferAttribute(uv, 2));
 }
 
 export function galleries(scene, materials) {

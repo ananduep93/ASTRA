@@ -154,21 +154,35 @@ const palette = [
   [/Beacon|Crystal|Neon|Sky_Glass/, 0x26a682],
   [/Banner/, 0x005438],
 ];
-function atmosphere(scene, noise, stride) {
+async function atmosphere(scene, noise, stride) {
   const canvas = document.createElement("canvas");
   canvas.width = 1536 / stride;
   canvas.height = 768 / stride;
   const ctx = canvas.getContext("2d"),
     pixels = ctx.createImageData(canvas.width, canvas.height);
-  for (let y = 0; y < 768; y += stride)
+  // Spread sky generation across loading frames, in parallel with model I/O.
+  const amplitudes = [1, 2, 4, 8, 16, 32].map((scale) => scale ** 0.65);
+  const sunX = Float64Array.from(
+    { length: canvas.width },
+    (_, i) => ((i * stride - 480) / 115) ** 2,
+  );
+  let slice = performance.now();
+  for (let y = 0; y < 768; y += stride) {
+    if (performance.now() - slice > 8) {
+      if (window.scheduler?.yield) await window.scheduler.yield();
+      else await new Promise((resolve) => setTimeout(resolve, 0));
+      slice = performance.now();
+    }
+    const haze = Math.exp(-Math.abs((384 - y) / 384) * 5);
+    const sunY = ((y - 357) / 58) ** 2;
     for (let x = 0; x < 1536; x += stride) {
-      const altitude = (384 - y) / 384;
       let cloud = 0;
-      for (let scale = 1; scale <= 32; scale *= 2)
+      for (let i = 0; i < amplitudes.length; i++) {
+        const scale = 1 << i;
         cloud +=
-          (noise((x * scale) / 96, (y * scale) / 22) - 0.5) / scale ** 0.65;
-      const haze = Math.exp(-Math.abs(altitude) * 5);
-      const glow = Math.exp(-(((x - 480) / 115) ** 2 + ((y - 357) / 58) ** 2));
+          (noise((x * scale) / 96, (y * scale) / 22) - 0.5) / amplitudes[i];
+      }
+      const glow = Math.exp(-(sunX[x / stride] + sunY));
       const light =
         cloud * (0.4 + haze * 0.5) +
         haze * 0.52 +
@@ -180,6 +194,7 @@ function atmosphere(scene, noise, stride) {
       pixels.data[k + 2] = 62 + light * 146;
       pixels.data[k + 3] = 255;
     }
+  }
   ctx.putImageData(pixels, 0, 0);
   const sky = new T.CanvasTexture(canvas);
   sky.colorSpace = T.SRGBColorSpace;
@@ -189,12 +204,8 @@ function atmosphere(scene, noise, stride) {
   scene.environmentIntensity = 0.42;
 }
 
-function dress(scene, model, venues, materials, profile) {
-  let seed = 2027;
-  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const roots = new Map(),
-    sample = field(rand);
-  atmosphere(scene, sample, profile.compact ? 3 : profile.mobile ? 2 : 1);
+function dress(scene, model, venues, materials, profile, sample, rand) {
+  const roots = new Map();
   model.updateMatrixWorld();
   model.traverse((m) => {
     if (/^(Arch_|Sat_|Celestial_Summit_Beacon)/.test(m.name)) m.visible = false;
@@ -202,10 +213,9 @@ function dress(scene, model, venues, materials, profile) {
     const name = m.material.name;
     if (name === "M_Grass_Plateau") {
       const pos = m.geometry.attributes.position;
+      const v = new T.Vector3();
       for (let i = 0; i < pos.count; i++) {
-        const v = new T.Vector3()
-          .fromBufferAttribute(pos, i)
-          .applyMatrix4(m.matrixWorld);
+        v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld);
         if (
           rand() > 0.29 ||
           Math.abs(v.x) < 32 ||
@@ -358,17 +368,22 @@ export async function createWorld(canvas) {
     .setDecoderPath("/gate/draco/")
     .setDecoderConfig({ type: "js" })
     .setWorkerLimit(3);
+  const scene = new T.Scene();
+  let seed = 2027;
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const sample = field(rand);
   const loader = new GLTFLoader().setDRACOLoader(draco);
   const [{ scene: model }, { scene: venues }, map, materials, relief] =
     await Promise.all([
       loader.loadAsync("/gate/island.glb"),
       loader.loadAsync("/gate/venues.glb"),
-      new T.TextureLoader().loadAsync("/gate/planet.png"),
+      new T.TextureLoader().loadAsync("/gate/planet.webp"),
       surfaces(compact),
       fetch("/gate/relief.bin")
         .then((r) => r.arrayBuffer())
         .then((data) => new Uint8Array(data))
         .catch(() => null),
+      atmosphere(scene, sample, compact ? 3 : mobile ? 2 : 1),
     ]).finally(() => draco.dispose());
 
   const renderer = new T.WebGLRenderer({
@@ -381,9 +396,7 @@ export async function createWorld(canvas) {
   renderer.shadowMap.enabled = !compact;
   renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.needsUpdate = true;
-  const camera = new T.PerspectiveCamera(52, 1, 0.8, 6000),
-    scene = new T.Scene();
-  scene.background = new T.Color(0xa9cebb);
+  const camera = new T.PerspectiveCamera(52, 1, 0.8, 6000);
   scene.fog = new T.FogExp2(0x607a80, 0.00175);
   const sun = new T.DirectionalLight(0xffe3bf, 3.9);
   sun.position.set(-420, 540, -235);
@@ -401,7 +414,7 @@ export async function createWorld(canvas) {
   const fill = new T.DirectionalLight(0x83dbed, 0.72);
   fill.position.set(350, 140, 490);
   scene.add(fill);
-  dress(scene, model, venues, materials, profile);
+  dress(scene, model, venues, materials, profile, sample, rand);
   const basin = new T.Group();
   basin.add(...scene.children.filter((obj) => !obj.isLight));
   scene.add(basin);

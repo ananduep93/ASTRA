@@ -64,7 +64,7 @@
   left: 8vw;
   border-radius: 50%;
   box-shadow: -8px -8px 64px #5effc36b;
-  background: url(/gate/planet.png) 50% 12%/130% auto;
+  background: url(/gate/planet.webp) 50% 12%/130% auto;
   transform: translate(var(--px), var(--py));
   transition: transform 0.5s;
 }
@@ -421,7 +421,7 @@ html.fx-js .gateway + .fxt {
   cursor: grabbing;
 }
 
-/* The portal is aligned to the arch in threshold.webp. */
+/* The portal is aligned to the arch in threshold-hq.webp. */
 .gateway {
   --opening: 0;
   --seal-turn: 0deg;
@@ -460,7 +460,7 @@ html.fx-js .gateway + .fxt {
 }
 .facade,
 .door {
-  background: url(/gate/threshold.webp) center/100% 100% no-repeat;
+  background: url(/gate/threshold-hq.webp) center/100% 100% no-repeat;
 }
 .facade {
   clip-path: polygon(
@@ -515,6 +515,36 @@ html.fx-js .gateway + .fxt {
   inset: 0;
   opacity: var(--opening);
   background: linear-gradient(90deg, #02110c 38%, #09f6b657 50%, #02110c 62%);
+}
+.riftLight::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 30%;
+  height: 30%;
+  width: 2px;
+  background: linear-gradient(
+    transparent,
+    #dbffed 18%,
+    white 44%,
+    #71ffbd 60%,
+    transparent
+  );
+  box-shadow:
+    0 0 9px #50ffae,
+    0 0 32px 4px #00ff8c;
+  opacity: calc(1 - var(--opening) * 5);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .riftLight::before {
+    animation: seamPulse 3s ease-in-out infinite alternate;
+  }
+  @keyframes seamPulse {
+    to {
+      scale: 1.25 0.83;
+      filter: brightness(1.6);
+    }
+  }
 }
 .riftLight {
   background: radial-gradient(
@@ -780,14 +810,14 @@ html:has(.worldShell[open]) .gateway * {
   inset: 0;
   background:
     radial-gradient(ellipse at 50% 44%, transparent, #01110bdb 78%),
-    url(/gate/sanctum.webp) center top / max(100vw, 390svh) auto no-repeat;
+    url(/gate/sanctum-hq.webp) center top / max(100vw, 390svh) auto no-repeat;
   opacity: calc(0.62 - var(--arrival) * 0.62);
   transform: scale(calc(1 + var(--through) * 0.08));
 }
 .throne {
   position: absolute;
   inset: 0;
-  background: url(/gate/sanctum.webp) 50% 76% / cover no-repeat;
+  background: url(/gate/sanctum-hq.webp) 50% 76% / cover no-repeat;
   opacity: var(--arrival);
   transform: scale(calc(0.94 + var(--arrival) * 0.06));
 }

@@ -147,7 +147,7 @@ html.fx-js .fxl {
   z-index: 100;
   color: var(--paper);
   /* Fail-safe: if the page's script never runs, the loader goes by itself. */
-  animation: fxl-bail 0.01s 18s forwards;
+  animation: fxl-bail 0.01s 50s forwards;
 }
 html.fx-js.fx-seen .fxl {
   display: none;
@@ -158,74 +158,39 @@ html.fx-js.fx-seen .fxl {
     pointer-events: none;
   }
 }
-.fxl-cols {
-  position: absolute;
-  inset: 0;
-  display: flex;
+html.fx-loading .fxl { animation: none; }
+.fxl-wing {
+  position:absolute;
+  inset:0 50% 0 0;
+  background:
+    radial-gradient(ellipse at 100% 50%,#144635 0%,#061b16 42%,#010605 82%),
+    #010605;
+  border-right:1px solid #9eebbf35;
+  box-shadow: 0 0 40px #59fbc44d;
 }
-.fxl-col {
-  flex: 1;
-  height: 100%;
-  background: var(--ink);
-  margin-left: -1px; /* no hairline gaps between the columns */
-}
+.fxl-wing + .fxl-wing { inset:0 0 0 50%; background:radial-gradient(ellipse at 0% 50%,#144635 0%,#061b16 42%,#010605 82%); border-right:none; border-left:1px solid #9eebbf35; }
 .fxl-center {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 18px;
+  position:absolute; inset:0;
+  display:grid;place-content:center;justify-items:center;gap:2.5svh;
+  color:#ecfff7;
 }
-.fxl-mask {
-  display: block;
-  overflow: hidden;
-  padding-bottom: 0.08em;
+.fxl-dial {
+  position:relative;
+  width:min(62vw,41svh,380px);
+  aspect-ratio:1;
+  display:grid;place-items:center;
+  background:radial-gradient(circle,#0c392d,#04120e 56%,transparent 57%);
 }
-.fxl-rise {
-  display: block;
-  animation: fxl-rise 1.1s var(--ease-out) both;
-}
-.fxl-mark {
-  width: clamp(72px, 9vw, 118px);
-  height: auto;
-}
-.fxl-name {
-  font-family: var(--font-d);
-  font-weight: 700;
-  font-size: 13px;
-  letter-spacing: 0.32em;
-  text-transform: uppercase;
-  animation-delay: 0.12s;
-}
-.fxl-foot {
-  position: absolute;
-  left: var(--gutter);
-  right: var(--gutter);
-  bottom: clamp(18px, 4vh, 40px);
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-}
-.fxl-tag {
-  font-size: 12px;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-.fxl-count {
-  font-family: var(--font-d);
-  font-weight: 800;
-  font-size: clamp(64px, 14vw, 200px);
-  line-height: 0.8;
-  letter-spacing: -0.05em;
-  font-variant-numeric: tabular-nums;
-  color: var(--accent);
-}
-@keyframes fxl-rise {
-  from {
-    transform: translateY(110%);
-  }
+.fxl-dial svg { position:absolute;width:100%;height:100%;color:#d0b989; }
+.fxl-ring { stroke:#93ffd3; filter:drop-shadow(0 0 4px #23efa8); }
+.fxl-dial .fxl-mark { width:46%; height:auto; }
+.fxl-name { font:600 clamp(12px,1vw,18px) var(--font-d);letter-spacing:.48em;text-indent:.48em; }
+.fxl-count { font:500 14px monospace;letter-spacing:.16em;color:#9ef9cf; }
+@media (prefers-reduced-motion:no-preference){
+  .fxl-orbit { transform-box:fill-box; transform-origin:center; animation:fxl-turn 16s linear infinite; }
+  .fxl-mark { animation:fxl-pulse 1.7s ease-in-out infinite alternate; }
+  @keyframes fxl-turn { to {rotate:360deg} }
+  @keyframes fxl-pulse { from {opacity:.68;scale:.94} to {opacity:1;scale:1.02} }
 }
 
 /* ---------------------------------------------------------------- nav */

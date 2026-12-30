@@ -52,115 +52,102 @@ function Loader({ onDone,gateway }) {
     window.scrollTo(0, 0);
     lockScroll(true);
     const num = el.querySelector(".fxl-count-num");
-    const counter = { v: 0 };
-    let target = 0;
-    let finished = false;
-    const show = () => {
-      num.textContent = String(Math.round(counter.v)).padStart(3, "0");
-    };
+    const ring = el.querySelector(".fxl-ring");
+    const abort = new AbortController();
+    const { signal } = abort;
+    let target = 0, progress = 0, finished = false, timeline;
     const tick = () => {
-      counter.v += (target - counter.v) * 0.12;
-      if (target - counter.v < 0.4) counter.v = target;
-      show();
+      progress += (target - progress) * 0.14;
+      if (target - progress < 0.5) progress = target;
+      num.textContent = String(Math.round(progress)).padStart(3, "0");
+      ring.style.strokeDashoffset = String(100 - progress);
     };
     gsap.ticker.add(tick);
-
-    // Real work: fonts and the hero photo. Each finished task moves the counter on.
-    const img = document.querySelector(".fxh-photo");
-    const tasks = [document.fonts?.ready ?? Promise.resolve(), img?.decode?.().catch(() => {}) ?? Promise.resolve()];
-    const abort=new AbortController();
-    if(gateway){
-      // Warm the first gallery frame and the reel posters, not the video streams.
-      const photos=[...document.querySelectorAll(".fxt-photo img")].slice(0,2);
-      for(const photo of photos){photo.loading="eager";tasks.push(photo.decode().catch(()=>{}));}
-      for(const video of document.querySelectorAll(".fxr video[poster]")){
-        const poster=new window.Image();poster.src=video.poster;tasks.push(poster.decode().catch(()=>{}));
-      }
-      for(const name of ["threshold.webp","sanctum.webp"]){
-        const art=new window.Image();art.src="/gate/"+name;
-        tasks.push(art.decode().catch(()=>{}));
-      }
-      tasks.push(new Promise(resolve=>{
-        if(document.querySelector(".worldShell[data-live]"))resolve();
-        else window.addEventListener("astra:world-ready",resolve,{signal:abort.signal,once:true});
-      }));
-    }
-    let done = 0;
-    tasks.forEach((t) => t.then(() => (target = Math.max(target, 20 + (++done / tasks.length) * 70))));
-    const minWait = new Promise((r) => setTimeout(r, reduced ? 200 : 1500));
-    target = 12;
-
+    const decode = (src, priority = "auto") => {
+      const image = new window.Image();
+      image.fetchPriority = priority;
+      image.src = src;
+      return image.decode();
+    };
+    const art = ["threshold-hq.webp", "sanctum-hq.webp"].map(name => decode("/gate/" + name, "high"));
+    const gallery = Array.from(document.querySelectorAll(".fxt-photo img"), photo => {
+      photo.loading = "eager";
+      return photo.decode();
+    });
+    const posters = Array.from(document.querySelectorAll(".fxr video[poster]"), video => decode(video.poster));
+    const world = new Promise(resolve => {
+      if (document.querySelector(".worldShell[data-live]")) resolve();
+      else window.addEventListener("astra:world-ready", resolve, { signal, once: true });
+    });
+    // Weight the first rendered WebGL frame separately from the gallery.
+    const groups = [
+      [art, 34], [[document.fonts.ready, decode(brand.mark), decode("/gate/cloud-bank.svg")], 10],
+      [[...gallery, ...posters], 20], [[world], 35],
+    ];
+    const tasks = groups.flatMap(([items, weight]) =>
+      items.map(task => task.catch(() => {}).then(() => {
+        if (!finished) target = Math.min(99, target + weight / items.length);
+      }))
+    );
     const finish = () => {
       if (finished) return;
       finished = true;
-      target = 100;
-      try {
-        sessionStorage.setItem(SEEN, "1");
-      } catch {
-        /* ignore */
-      }
-      if (reduced) {
-        gsap.ticker.remove(tick);
-        gsap.to(el, {
-          opacity: 0,
-          duration: 0.4,
-          onComplete: () => {
-            el.style.display = "none";
-            lockScroll(false);
-            onDone(true);
-          },
-        });
-        return;
-      }
-      const tl = gsap.timeline({
-        delay: 0.35,
-        onComplete: () => {
+      clearTimeout(failsafe);
+      progress = target = 100;
+      tick();
+      try { sessionStorage.setItem(SEEN, "1"); } catch { /* private mode */ }
+      timeline = gsap.timeline({
+        delay: reduced ? 0 : 0.28,
+        onComplete() {
           el.style.display = "none";
           gsap.ticker.remove(tick);
-        },
-      });
-      tl.to(el.querySelectorAll(".fxl-rise"), { yPercent: -120, duration: 0.6, ease: "power3.in", stagger: 0.05 }, 0)
-        .to(el.querySelectorAll(".fxl-col"), { yPercent: -100, duration: 1.0, ease: "power4.inOut", stagger: 0.07 }, 0.35)
-        .add(() => {
+          html.classList.remove("fx-loading");
           lockScroll(false);
           onDone(true);
-        }, 0.75);
+        }
+      });
+      if (reduced) timeline.to(el, { opacity: 0, duration: 0.15 });
+      else timeline
+        .to(el.querySelector(".fxl-center"), { scale: 1.14, opacity: 0, duration: 0.45, ease: "power2.in" })
+        .to(el.querySelectorAll(".fxl-wing"), { xPercent: i => i ? 101 : -101, duration: 1, ease: "power3.inOut" }, 0.27);
     };
-    Promise.all([Promise.all(tasks), minWait]).then(finish);
-    const failsafe = setTimeout(finish, 15000);
+    const minWait = new Promise(resolve => setTimeout(resolve, reduced ? 0 : 1450));
+    // Never strand a visitor if a remote request stalls.
+    const failsafe = setTimeout(finish, 45000);
+    Promise.all([...tasks, minWait]).then(finish);
     html.classList.add("fx-loading");
     return () => {
-      finished=true;abort.abort();clearTimeout(failsafe);
+      finished = true;
+      abort.abort();
+      clearTimeout(failsafe);
+      timeline?.kill();
       gsap.ticker.remove(tick);
       html.classList.remove("fx-loading");
       lockScroll(false);
     };
-  }, [onDone,gateway]);
+  }, [onDone, gateway]);
 
+  if (!gateway) return null;
   return (
-    <div ref={root} className="fxl" aria-hidden="true">
-      <div className="fxl-cols">
-        {[0, 1, 2, 3, 4].map((i) => (
-          <span key={i} className="fxl-col" />
-        ))}
-      </div>
-      <div className="fxl-center">
-        <span className="fxl-mask">
-          <Image className="fxl-mark fxl-rise" src={brand.mark} width={brand.markSize[0]} height={brand.markSize[1]} alt="" priority unoptimized />
-        </span>
-        <span className="fxl-mask">
-          <span className="fxl-name fxl-rise">ASTRA 2027</span>
-        </span>
-      </div>
-      <div className="fxl-foot">
-        <span className="fxl-mask">
-          <span className="fxl-rise fxl-tag">{gateway?"Opening the citadel":COPY.loader.tag}</span>
-        </span>
-        <span className="fxl-mask fxl-count">
-          <span className="fxl-rise">
-            <span className="fxl-count-num">000</span>
-          </span>
-        </span>
+    <div ref={root} className="fxl" role="status" aria-label="Loading ASTRA 2027">
+      <div className="fxl-wing" />
+      <div className="fxl-wing" />
+      <div className="fxl-center" aria-hidden="true">
+        <div className="fxl-dial">
+          <svg viewBox="-120 -120 240 240" fill="none" stroke="currentColor">
+            <circle r="112" strokeWidth=".5" opacity=".35" />
+            <circle r="103" strokeWidth="6" strokeDasharray=".65 4.5" opacity=".55" />
+            <circle r="90" strokeWidth=".5" opacity=".6"/>
+            <g className="fxl-orbit">
+              {[0,90,180,270].map(angle => <path key={angle} transform={"rotate("+angle+")"} d="M0 -118L5 -106L0 -94L-5 -106Z" fill="#142f22" />)}
+              <circle r="84" strokeDasharray="42 90" />
+            </g>
+            <circle className="fxl-ring" transform="rotate(-90)" r="97" pathLength="100" strokeDasharray="100" strokeDashoffset="100" strokeWidth="2" />
+          </svg>
+          <Image className="fxl-mark" src={brand.mark} width={brand.markSize[0]} height={brand.markSize[1]} alt="" loading="eager" unoptimized />
+        </div>
+        <span className="fxl-name">ASTRA 2027</span>
+        <span className="fxl-count"><span className="fxl-count-num">000</span>%</span>
       </div>
     </div>
   );
@@ -238,7 +225,7 @@ export default function FreshRoot({ children, gateway = false }) {
     html.dataset.fresh = "";
     routeState.page = "home";
     indexLeash.on = false;
-    getLenis()?.start();
+    if (!html.classList.contains("fx-loading")) getLenis()?.start();
     // Back from /register: the place you left.
     let y = 0;
     try {

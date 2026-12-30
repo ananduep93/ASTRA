@@ -1,7 +1,7 @@
 "use client";
 import { useRef, useEffect, useState, useCallback } from "react";
 import "./gateway.css";
-import { createPortal } from "react-dom";
+import { createPortal, preload } from "react-dom";
 import { getLenis } from "@/lib/scrollStore";
 import Journey from "./Journey";
 function enter(event) {
@@ -44,6 +44,18 @@ function enter(event) {
   curtain.onfinish = () => location.assign(a.href);
 }
 export default function Gateway() {
+  preload("/gate/threshold-hq.webp", { as: "image", fetchPriority: "high" });
+  preload("/gate/sanctum-hq.webp", { as: "image", fetchPriority: "high" });
+  // Start model transfers while the Three.js bundle is still loading.
+  for (const asset of [
+    "island.glb",
+    "venues.glb",
+    "relief.bin",
+    "draco/draco_decoder.js",
+  ]) {
+    preload("/gate/" + asset, { as: "fetch", crossOrigin: "anonymous" });
+  }
+  preload("/gate/conifers.webp", { as: "image" });
   const root = useRef(null);
   const [host, setHost] = useState(null);
   const controller = useRef({});

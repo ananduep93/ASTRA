@@ -15,7 +15,7 @@ export function makePlanet(map, noise, relief, segments = 384) {
   const terrain = new T.SphereGeometry(radius, segments, segments * 0.625);
   const p = terrain.attributes.position,
     uv = terrain.attributes.uv;
-  const colors = [];
+  const colors = new Float32Array(p.count * 3);
   for (let i = 0; i < p.count; i++) {
     const n = trace.fromBufferAttribute(p, i).normalize();
     const distance = Math.acos(Math.min(1, n.y)) * radius;
@@ -36,11 +36,11 @@ export function makePlanet(map, noise, relief, segments = 384) {
     uv.setXY(i, u, Math.max(0.105, v));
     const rock =
       (0.53 + level * 0.0028) * (0.23 + 0.77 * smooth(distance, 2000, 4800));
-    colors.push(rock, rock, rock);
+    colors[3 * i] = colors[3 * i + 1] = colors[3 * i + 2] = rock;
     n.multiplyScalar(radius + height).add(center);
     p.setXYZ(i, n.x, n.y, n.z);
   }
-  terrain.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
+  terrain.setAttribute("color", new T.BufferAttribute(colors, 3));
   terrain.computeVertexNormals();
   map.colorSpace = T.SRGBColorSpace;
   const planet = new T.Mesh(

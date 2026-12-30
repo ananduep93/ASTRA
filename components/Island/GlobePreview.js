@@ -2,7 +2,7 @@ import * as T from "three";
 import { makePlanet, planetNoise } from "./Orbit";
 
 export async function createPreview(canvas) {
-  const map = await new T.TextureLoader().loadAsync("/gate/planet.png");
+  const map = await new T.TextureLoader().loadAsync("/gate/planet.webp");
   if (!canvas.isConnected) {
     map.dispose();
     return;
