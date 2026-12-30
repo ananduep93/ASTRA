@@ -1,0 +1,150 @@
+.vista,
+.vista canvas,
+.vista:before {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.vista:before {
+  content: "";
+  background: linear-gradient(#020906aa, transparent 21% 54%, #010907ed);
+  pointer-events: none;
+  z-index: 1;
+}
+.vista header,
+.vista footer {
+  position: absolute;
+  left: 5%;
+  right: 5%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  z-index: 2;
+  gap: 12px;
+}
+.vista header {
+  top: 4%;
+  right: calc(4% + 62px);
+}
+.vista footer {
+  bottom: 6%;
+  align-items: end;
+}
+.vista h1 {
+  font: normal clamp(28px, 5vw, 84px)/1 Georgia;
+  margin: 0.28em 0;
+  text-wrap: balance;
+}
+.vista header a {
+  font-size: 24px;
+}
+.vista a {
+  color: inherit;
+  text-decoration: none;
+}
+.vista footer a {
+  display: inline-block;
+  color: #bbffd9;
+  padding: 10px 0;
+  border-bottom: 1px solid;
+}
+.vista button,
+.vista select {
+  color: ivory;
+  font: inherit;
+  border: 1px solid #cfebd388;
+  background: #081715bc;
+  border-radius: 40px;
+  padding: 10px 15px;
+  cursor: pointer;
+}
+.vista select {
+  max-width: 52vw;
+}
+.vista option {
+  background: #081715;
+}
+.vista button {
+  height: 48px;
+  width: 48px;
+  font-size: 20px;
+}
+.vista button:disabled {
+  opacity: 0.36;
+}
+.vista nav {
+  display: flex;
+  gap: 8px;
+}
+.vista [role="status"] {
+  position: absolute;
+  top: 45%;
+  width: 100%;
+  text-align: center;
+}
+@media (max-width: 640px) {
+  .vista nav {
+    flex-direction: column;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .vista h1 {
+    animation: land 0.42s ease-out;
+  }
+  @keyframes land {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+  }
+}
+
+.vista {
+  background: radial-gradient(
+    ellipse at 45% 40%,
+    #effff5,
+    #a1c7be 50%,
+    #39655c
+  );
+}
+.vista canvas {
+  background: #010509;
+}
+
+.vista {
+  background-position: center;
+}
+@media (max-aspect-ratio: 1/1) {
+  .vista {
+    background-size: auto 150% !important;
+  }
+}
+
+.programPicker {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  border: 1px solid #ffffff70;
+  background: #081715bc;
+}
+.programPicker:focus-within {
+  outline: 2px solid #bbffd9;
+}
+.programPicker select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+
+.vista footer div {
+  text-shadow: 0 2px 6px #000;
+}
+.vista:not(:has(header))::before {
+  background: none;
+}

@@ -1,0 +1,136 @@
+.vista button.soundSwitch {
+  position: absolute;
+  right: 4%;
+  top: 4%;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 0;
+}
+.soundSwitch i {
+  width: 2px;
+  background: #aec3b9;
+}
+.soundSwitch[aria-pressed="true"] i {
+  background: #79ffc7;
+  box-shadow: 0 0 7px #00efa3;
+}
+.soundSwitch[aria-pressed="false"]:after {
+  content: "";
+  position: absolute;
+  width: 30px;
+  height: 2px;
+  background: white;
+  transform: rotate(-45deg);
+}
+
+.incursion,
+.intel {
+  font:
+    11px/1.5 Consolas,
+    monospace;
+  letter-spacing: 0.13em;
+  color: #b4ffdf;
+}
+.incursion {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  opacity: var(--display, 0);
+}
+.vista .signal {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 36px;
+  width: max-content;
+  border: none;
+  background: linear-gradient(90deg, #030a09bd, #04150df5);
+  color: white;
+  letter-spacing: 0.12em;
+  font: 600 12px monospace;
+  text-transform: uppercase;
+  pointer-events: auto;
+  transform: translate(-16px, -50%);
+  padding: 0 12px 0 8px;
+  white-space: nowrap;
+}
+.signal b {
+  width: 14px;
+  height: 14px;
+  border: 2px solid #afffd4;
+  border-radius: 50%;
+  background: #19ff95;
+  box-shadow:
+    0 0 10px #22ffb1,
+    0 0 24px #00ff9d;
+}
+.signal:hover b,
+.signal:focus-visible b {
+  background: white;
+  transform: scale(1.4);
+}
+.temporal {
+  position: absolute;
+  left: 4%;
+  bottom: 7%;
+  background: linear-gradient(90deg, #041815ea, transparent);
+  border-left: 2px solid #69edbf;
+  padding: 12px 16px;
+}
+.temporal strong {
+  display: flex;
+  gap: 10px;
+  font: clamp(22px, 2.6vw, 44px) monospace;
+  color: #dbfff1;
+  letter-spacing: 0;
+  text-shadow: 0 0 14px #13edac77;
+}
+.temporal small {
+  font-size: 10px;
+  color: #86d1b6;
+  margin-left: 3px;
+}
+.dive {
+  position: absolute;
+  right: 4%;
+  bottom: 7%;
+}
+.intel {
+  margin: auto;
+  width: min(80vw, 380px);
+  background: #051513f7;
+  border: 1px solid #567a6e;
+  padding: 28px;
+}
+.intel::backdrop {
+  background: #0009;
+  backdrop-filter: blur(7px);
+}
+.intel h2 {
+  font: 36px Georgia;
+  margin: 20px 0;
+}
+.intel p {
+  font: 16px/1.6 Arial;
+  letter-spacing: 0;
+  color: white;
+}
+.intel button {
+  float: right;
+}
+@media (max-width: 650px) {
+  .temporal {
+    bottom: 9%;
+  }
+  .dive {
+    bottom: 3%;
+  }
+  .vista .signal {
+    font-size: 10px;
+  }
+}

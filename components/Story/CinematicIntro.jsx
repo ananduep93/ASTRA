@@ -32,7 +32,7 @@ export default function CinematicIntro() {
     const frame = requestAnimationFrame(() => { release = attach(); });
     function attach() {
       const html = document.documentElement;
-      if (html.dataset.astraCinematic !== "pending" || location.pathname !== "/") return;
+      if (html.dataset.astraCinematic !== "pending" || location.pathname !== "/festival") return;
       const root = shell.current;
       const page = document.querySelector("#page-wrapper");
       const nav = document.querySelector(".nav-register");

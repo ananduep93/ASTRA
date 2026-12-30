@@ -210,7 +210,7 @@ function Nav() {
   const toHome = (e) => {
     if (onPrograms) {
       e.preventDefault();
-      goTo("/", "ASTRA 2027");
+      goTo("/festival", "ASTRA 2027");
     }
   };
   const toRegister = (e) => {
@@ -220,14 +220,14 @@ function Nav() {
 
   return (
     <header ref={root} className="fx-nav" data-tone="dark">
-      <a className="fx-nav-brand" href={onPrograms ? "/" : "#top"} onClick={toHome} aria-label={onPrograms ? "ASTRA 2027 home" : "ASTRA 2027, back to the top"}>
+      <a className="fx-nav-brand" href={onPrograms ? "/festival" : "#top"} onClick={toHome} aria-label={onPrograms ? "ASTRA 2027 home" : "ASTRA 2027, back to the top"}>
         <Image src={brand.mark} width={brand.markSize[0]} height={brand.markSize[1]} alt="" unoptimized />
         <span>ASTRA<em>’27</em></span>
       </a>
       <nav className="fx-nav-links" aria-label="Main">
         {/* The link swaps with the page (Anandu, 2026-12-21): on /programs it is Home, on home it is Programs. */}
         {onPrograms ? (
-          <Link href="/" onClick={toHome} className="fx-nav-link">
+          <Link href="/festival" onClick={toHome} className="fx-nav-link">
             Home
           </Link>
         ) : (
@@ -247,7 +247,7 @@ function Nav() {
 }
 
 
-export default function FreshRoot({ children }) {
+export default function FreshRoot({ children, gateway = false }) {
   const [revealed, setRevealed] = useState(false);
   const onLoaded = useCallback(() => setRevealed(true), []);
 
@@ -323,9 +323,9 @@ export default function FreshRoot({ children }) {
   return (
     <div className="fx" id="fx-root">
       {/* The cinematic intro (PR #13 by Vivek): plays over the page on the first home visit. */}
-      <CinematicIntro />
+      {!gateway && <CinematicIntro />}
       <Loader onDone={onLoaded} />
-      <Nav />
+      {!gateway && <Nav />}
       <main className="fx-main" data-revealed={revealed ? "true" : "false"}>
         {children}
       </main>

@@ -1,0 +1,261 @@
+.gateway {
+  --px: 0px;
+  --py: 0px;
+  --beam: 50%;
+  background: #030808;
+  color: #ebfff4;
+  overflow: clip;
+}
+.gateway section {
+  position: relative;
+  isolation: isolate;
+}
+.watch {
+  height: 105svh;
+  min-height: 490px;
+  display: grid;
+  align-items: end;
+  text-align: center;
+}
+.watch header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  position: absolute;
+  inset: 5vh 5vw auto;
+  z-index: 3;
+  font: 600 clamp(9px, 0.84vw, 15px) Arial;
+  letter-spacing: 0.16em;
+}
+.watch header strong {
+  font-size: 1.5em;
+}
+.overseer,
+.charge {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+}
+.overseer {
+  background: url(/gate/overseer.jpg) 50% 12% / cover no-repeat;
+  mask-image: linear-gradient(black 40%, transparent 98%);
+}
+.charge {
+  z-index: -1;
+  background:
+    radial-gradient(ellipse 36% 58% at var(--beam) 28%, #72ffd332, transparent),
+    radial-gradient(ellipse at center, transparent 22%, #020806ee 86%);
+  mix-blend-mode: screen;
+  transition: background 0.4s;
+}
+.mast {
+  margin: 0 auto 16svh;
+  text-shadow: 0 2px 10px black;
+}
+.mast span,
+.choice small {
+  font: 600 clamp(10px, 0.94vw, 16px) Arial;
+  letter-spacing: 0.42em;
+  color: #c3eed9;
+}
+#arrival h1 {
+  font:
+    900 clamp(108px, min(26vw, 35svh), 540px)/1 var(--font-big-shoulders),
+    Impact,
+    sans-serif;
+  letter-spacing: -0.03em;
+  margin: 0.025em 0 0.06em;
+  background: linear-gradient(
+    #d7ede4,
+    #fafdf7 37%,
+    #779d8e 56%,
+    #cfffee 77%,
+    #6f9c86
+  );
+  background-clip: text;
+  color: transparent;
+  text-shadow: none;
+  filter: drop-shadow(0 6px 18px #000);
+}
+.descent {
+  position: absolute;
+  bottom: 9svh;
+  left: 49%;
+  font: 28px serif;
+}
+.choice {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 90svh;
+  padding: 5vw 10%;
+  isolation: isolate;
+  overflow: hidden;
+}
+.discover {
+  justify-content: flex-end;
+  background: radial-gradient(ellipse at 25% 50%, #0b5047a1, transparent 60%);
+}
+.choiceType {
+  position: relative;
+  z-index: 1;
+  text-shadow: 0 3px 14px #000;
+  transition: transform 0.5s;
+}
+#arrival h2 {
+  font:
+    800 clamp(72px, 10vw, 200px)/1.18 var(--font-big-shoulders),
+    Impact,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: -0.035em;
+  margin: 0;
+}
+.choice em {
+  display: inline-block;
+  color: #86f3bc;
+  font: normal 0.54em Arial;
+  vertical-align: middle;
+  transition: transform 0.5s;
+}
+.choice p {
+  font:
+    normal clamp(15px, 1.45vw, 24px) var(--font-instrument-sans),
+    sans-serif;
+  color: #c6d7d1;
+}
+.choice:is(:hover, :focus-visible) em {
+  transform: translate(12%, -12%);
+}
+.choice:is(:hover, :focus-visible) .choiceType {
+  transform: translateY(-6px);
+}
+.orb {
+  position: absolute;
+  width: min(41vw, 68svh);
+  aspect-ratio: 1;
+  left: 8vw;
+  border-radius: 50%;
+  box-shadow: -8px -8px 64px #5effc36b;
+  background: url(/gate/planet.png) 50% 15%/130% auto;
+  transform: translate(var(--px), var(--py));
+  transition: transform 0.5s;
+}
+.orb:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: linear-gradient(138deg, transparent 42%, #020808 84%);
+}
+.orb i {
+  position: absolute;
+  inset: -9%;
+  border: 1px solid #93ffbc88;
+  border-radius: 50%;
+  transform: rotate(-23deg) scaleY(0.55);
+  z-index: 2;
+  transition: transform 0.9s;
+}
+.orb i + i {
+  inset: -14%;
+  transform: rotate(42deg) scaleX(0.53);
+}
+.orb i + i + i {
+  inset: -4%;
+  transform: none;
+  border-style: dashed;
+}
+.choice:hover .orb i {
+  transform: rotate(120deg) scale(0.89);
+}
+#enlist {
+  background: radial-gradient(ellipse at 72% 48%, #234754 0%, transparent 61%);
+}
+.webline {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+.crossGate {
+  position: fixed;
+  inset: 0;
+  z-index: 999999;
+  background: radial-gradient(ellipse, #061e18, #010505);
+}
+html.fx-js .gateway + .fxt {
+  margin-top: 0;
+}
+@media (max-aspect-ratio: 1/1) {
+  .overseer {
+    background-position: 48% top;
+    background-size: auto 78svh;
+    mask-image: linear-gradient(black 38%, transparent 73%);
+  }
+  .mast {
+    margin-bottom: 20svh;
+  }
+  #arrival h1 {
+    font-size: 31vw;
+  }
+  .watch header {
+    letter-spacing: 0.08em;
+  }
+  .choice {
+    justify-content: center;
+    align-items: end;
+    text-align: center;
+    min-height: 84svh;
+    padding-bottom: 9svh;
+  }
+  .orb {
+    width: min(69vw, 40svh);
+    top: 10%;
+    left: 50%;
+    translate: -50% 0;
+  }
+  .webline {
+    width: 162%;
+    left: -54%;
+    height: 59%;
+    top: 2%;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .watch {
+      view-timeline-name: --watch;
+    }
+    .mast {
+      animation: lift linear both;
+      animation-timeline: --watch;
+      animation-range: exit 0% exit 95%;
+    }
+    @keyframes lift {
+      to {
+        transform: translateY(-18vh) scale(1.14);
+      }
+    }
+    .orb {
+      animation: rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% exit 100%;
+    }
+    @keyframes rise {
+      from {
+        rotate: -24deg;
+      }
+      to {
+        rotate: 30deg;
+      }
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gateway * {
+    transition: none !important;
+  }
+}

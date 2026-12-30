@@ -54,7 +54,7 @@ const NAMES = ORDERED.map((p) => p.name);
 function MissionTile({ p }) {
   const [noImage, setNoImage] = useState(false);
   const n = pad(numberOf(p.id));
-  const src = p.poster || p.image;
+  const src = p.card || p.poster;
   return (
     <button
       type="button"
