@@ -803,23 +803,30 @@ html:has(.worldShell[open]) .gateway * {
   overflow: hidden;
 }
 
-/* Only stained glass is visible beyond the opening doors. */
-.hall::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(ellipse at 50% 44%, transparent, #01110bdb 78%),
-    url(/gate/sanctum-hq.webp) center top / max(100vw, 390svh) auto no-repeat;
-  opacity: calc(0.62 - var(--arrival) * 0.62);
-  transform: scale(calc(1 + var(--through) * 0.08));
-}
+/* One continuous view keeps the glass aligned as the gate clears.
+   The shadow recedes down the stairs, exposing the figure last. */
 .throne {
   position: absolute;
   inset: 0;
+  overflow: hidden;
   background: url(/gate/sanctum-hq.webp) 50% 76% / cover no-repeat;
-  opacity: var(--arrival);
-  transform: scale(calc(0.94 + var(--arrival) * 0.06));
+  transform: scale(calc(1 + var(--arrival) * 0.035));
+}
+.throne::before {
+  content: "";
+  position: absolute;
+  inset: -50% 0 0;
+  background:
+    radial-gradient(ellipse 45% 24% at 50% 49%, #b9bd4914, transparent 100%),
+    linear-gradient(
+      #03130fd9 25%,
+      #071b116b 43%,
+      #06190f96 52%,
+      #020e0a 63%,
+      #010504 84%
+    );
+  transform: translateY(calc(var(--arrival) * 32%));
+  opacity: calc(1 - var(--arrival));
 }
 .throne::after {
   content: "";
@@ -983,7 +990,7 @@ html:has(.worldShell[open]) .gateway * {
   .throne {
     height: 62%;
     transform-origin: center top;
-    transform: scale(calc(1.61 - var(--reveal) * 0.61));
+    transform: scale(calc(1.61 + var(--arrival) * 0.05 - var(--reveal) * 0.66));
     mask-image: linear-gradient(black 86%, transparent);
   }
   .hall section {

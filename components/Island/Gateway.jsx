@@ -159,8 +159,8 @@ export default function Gateway() {
       const phase = (start, end) =>
         still.matches ? Number(p >= (start + end) / 2) : ease(start, end);
       const opening = phase(0.015, 0.29);
-      const pass = phase(0.14, 0.49);
-      const arrival = phase(0.38, 0.64);
+      const pass = phase(0.12, 0.55);
+      const arrival = phase(0.34, 0.7);
       const reveal = phase(0.77, 0.93);
       const inside = reveal > 0.52;
       if (el.dataset.inside !== String(inside)) {
@@ -171,7 +171,7 @@ export default function Gateway() {
       stage.style.setProperty("--through", pass);
       stage.style.setProperty("--arrival", arrival);
       stage.style.setProperty("--reveal", reveal);
-      stage.style.setProperty("--fade", phase(0.34, 0.5));
+      stage.style.setProperty("--fade", phase(0.29, 0.55));
       const u = still.matches ? 0 : x,
         v = still.matches ? 0 : y;
 
