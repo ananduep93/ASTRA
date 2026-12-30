@@ -47,6 +47,7 @@ export function createOrbit(scene, map, viewport, noise) {
     new T.MeshPhongMaterial({
       map,
       vertexColors: true,
+      fog: false,
       shininess: 13,
       specular: 0x183433,
     }),
@@ -80,7 +81,12 @@ export function createOrbit(scene, map, viewport, noise) {
     const t = Math.min(1, flight / 0.66);
     const ease = t * t * (3 - 2 * t);
     const initial =
-      radius * (Math.hypot(1, 3.14 / Math.min(1, camera.aspect)) - 1);
+      radius *
+      (Math.hypot(
+        1,
+        (camera.aspect < 0.85 ? 2.56 : 3.14) / Math.min(1, camera.aspect),
+      ) -
+        1);
     const altitude = initial * Math.pow(2450 / initial, ease);
     const angle = (Math.PI / 2 - inclination) * (1 - ease) + 0.018 * ease;
     const yaw = 0.24 * Math.sin(Math.PI * ease);

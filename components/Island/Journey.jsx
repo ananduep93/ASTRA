@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { stops as island } from "./route";
 import "./journey.css";
+import "./passage.css";
 
 const stops = [{ name: "Orbit" }, ...island];
 const last = stops.length - 1;
@@ -23,6 +24,7 @@ function locationAt(units) {
 }
 export default function Journey() {
   const canvas = useRef(null);
+  const [ready, setReady] = useState(false);
   const [index, show] = useState(0);
   const [status, setStatus] = useState("");
   const step = () =>
@@ -99,6 +101,7 @@ export default function Journey() {
         world = await createWorld(canvas.current);
         if (closed) return world.dispose();
         draw(performance.now());
+        setReady(true);
         setStatus("");
       })
       .catch((error) => {
@@ -118,7 +121,10 @@ export default function Journey() {
   const stop = stops[index];
   return (
     <main className="journey" style={{ height: (distance + 1) * 100 + "svh" }}>
-      <div className="vista">
+      <div className="vista" data-ready={ready || status ? "true" : undefined}>
+        <div aria-hidden="true" className="passage">
+          <div className="passageGlobe" />
+        </div>
         <canvas ref={canvas} aria-hidden="true" />
         <Monitor visible={!status && index === 0} />
         {(stop.id || status) && (

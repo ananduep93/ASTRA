@@ -1,6 +1,7 @@
 "use client";
 import { useRef, useEffect } from "react";
 import "./gateway.css";
+import "./passage.css";
 
 function enter(event) {
   if (
@@ -14,9 +15,64 @@ function enter(event) {
     return;
   event.preventDefault();
   const a = event.currentTarget;
+  if (a.pathname === "/explore") {
+    if (document.querySelector(".passage")) return;
+    const orb = a.querySelector(".orb") || a,
+      box = orb.getBoundingClientRect();
+    const passage = document.createElement("div"),
+      globe = document.createElement("div");
+    passage.className = "passage";
+    globe.className = "passageGlobe";
+    passage.append(globe);
+    document.body.append(passage);
+    const size = globe.offsetWidth;
+    const dx = box.left + box.width / 2 - innerWidth / 2,
+      dy = box.top + box.height / 2 - innerHeight / 2;
+    const timing = {
+      duration: 880,
+      easing: "cubic-bezier(.22,.72,.22,1)",
+      fill: "both",
+    };
+    passage.animate(
+      [{ backgroundColor: "transparent" }, { backgroundColor: "black" }],
+      timing,
+    );
+    passage.style.backgroundImage = "none";
+    const zoom = globe.animate(
+      [
+        {
+          transform:
+            "translate(" +
+            dx +
+            "px," +
+            dy +
+            "px) scale(" +
+            (orb === a ? 6 : orb.offsetWidth) / size +
+            ") rotate(" +
+            (getComputedStyle(orb).rotate === "none"
+              ? "0deg"
+              : getComputedStyle(orb).rotate) +
+            ")",
+        },
+        { transform: "translate(0,0) scale(1) rotate(0deg)" },
+      ],
+      timing,
+    );
+    if (orb !== a) orb.style.visibility = "hidden";
+    window.addEventListener(
+      "pageshow",
+      () => {
+        passage.remove();
+        orb.style.visibility = "";
+      },
+      { once: true },
+    );
+    zoom.onfinish = () => location.assign(a.href);
+    return;
+  }
   const veil = document.createElement("div");
   veil.className = "crossGate";
-  const target = a.querySelector(".orb") || a.querySelector("h2");
+  const target = a.querySelector(".orb") || a.querySelector("h2") || a;
   const box = target.getBoundingClientRect();
   const at =
     box.left + box.width / 2 + "px " + (box.top + box.height / 2) + "px";
@@ -46,7 +102,7 @@ export default function Gateway() {
   useEffect(() => {
     const el = root.current;
     const still = matchMedia("(prefers-reduced-motion: reduce)");
-    const thread = el.querySelector("path");
+    const thread = el.querySelector(".webline path");
     let frame = 0,
       x = 0,
       y = 0;
@@ -111,8 +167,16 @@ export default function Gateway() {
     <div ref={root} className="gateway" id="arrival">
       <section className="watch">
         <header>
-          <strong>ASTRA　/　27</strong>
-          <span>DON BOSCO COLLEGE　·　MAMPETTA</span>
+          <strong aria-label="ASTRA 2027" />
+          <nav>
+            <a href="/explore" onClick={enter}>
+              Explore
+            </a>
+            <a href="#memories">Gallery</a>
+            <a href="/festival" onClick={enter}>
+              Register <span>↗</span>
+            </a>
+          </nav>
         </header>
         <div
           className="overseer"
@@ -120,12 +184,30 @@ export default function Gateway() {
           aria-label="Doctor Doom watches over ASTRA"
         />
         <div className="charge" />
-        <div className="mast">
-          <span>INTERCOLLEGIATE FEST</span>
-          <h1>ASTRA</h1>
-          <span>05 FEBRUARY 2027</span>
+        <div className="sparks" aria-hidden="true">
+          {Array.from({ length: 52 }, (_, i) => (
+            <i
+              key={i}
+              style={{
+                left: ((i * 37.3) % 100) + "%",
+                top: ((i * i * 3.61) % 100) + "%",
+                animationDelay: -(i % 17) + "s",
+                animationDuration: 7 + (i % 9) + "s",
+              }}
+            />
+          ))}
         </div>
-        <div className="descent">↓</div>
+        <div className="mast">
+          <div className="kicker">Intercollegiate Fest</div>
+          <h1>ASTRA</h1>
+          <div className="facts">
+            <strong>05 FEB 2027</strong>
+            <span>Don Bosco College, Mampetta</span>
+          </div>
+        </div>
+        <a href="#portals" className="descent">
+          <span>↓</span>Scroll to explore
+        </a>
       </section>
       <section id="portals">
         <a className="choice discover" href="/explore" onClick={enter}>

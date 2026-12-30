@@ -370,7 +370,9 @@ export async function createWorld(canvas) {
       }
 
       const flight = progress + 1;
-      const landing = (flight - 0.66) / 0.34;
+      // Keep the landing spline inside its domain. Extrapolating it in orbit
+      // made valley fog fully opaque at the opening frame.
+      const landing = T.MathUtils.clamp((flight - 0.66) / 0.34, 0, 1);
       const local =
         flight < 1
           ? landing + 0.32 * landing * landing * (1 - landing)
