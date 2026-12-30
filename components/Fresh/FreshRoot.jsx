@@ -32,7 +32,7 @@ function lockScroll(on) {
   document.documentElement.classList.toggle("fx-locked", on);
 }
 
-function Loader({ onDone }) {
+function Loader({ onDone,gateway }) {
   const root = useRef(null);
   useEffect(() => {
     const el = root.current;
@@ -44,7 +44,8 @@ function Loader({ onDone }) {
     } catch {
       /* private mode */
     }
-    if (seen || !el || !LOADER_ON) {
+    if (seen || !el || !LOADER_ON || !gateway) {
+      if(el)el.style.display="none";
       onDone(false);
       return undefined;
     }
@@ -67,6 +68,23 @@ function Loader({ onDone }) {
     // Real work: fonts and the hero photo. Each finished task moves the counter on.
     const img = document.querySelector(".fxh-photo");
     const tasks = [document.fonts?.ready ?? Promise.resolve(), img?.decode?.().catch(() => {}) ?? Promise.resolve()];
+    const abort=new AbortController();
+    if(gateway){
+      // Warm the first gallery frame and the reel posters, not the video streams.
+      const photos=[...document.querySelectorAll(".fxt-photo img")].slice(0,2);
+      for(const photo of photos){photo.loading="eager";tasks.push(photo.decode().catch(()=>{}));}
+      for(const video of document.querySelectorAll(".fxr video[poster]")){
+        const poster=new window.Image();poster.src=video.poster;tasks.push(poster.decode().catch(()=>{}));
+      }
+      for(const name of ["threshold.webp","overseer.jpg","citadel.webp"]){
+        const art=new window.Image();art.src="/gate/"+name;
+        tasks.push(art.decode().catch(()=>{}));
+      }
+      tasks.push(new Promise(resolve=>{
+        if(document.querySelector(".worldShell[data-live]"))resolve();
+        else window.addEventListener("astra:world-ready",resolve,{signal:abort.signal,once:true});
+      }));
+    }
     let done = 0;
     tasks.forEach((t) => t.then(() => (target = Math.max(target, 20 + (++done / tasks.length) * 70))));
     const minWait = new Promise((r) => setTimeout(r, reduced ? 200 : 1500));
@@ -82,6 +100,7 @@ function Loader({ onDone }) {
         /* ignore */
       }
       if (reduced) {
+        gsap.ticker.remove(tick);
         gsap.to(el, {
           opacity: 0,
           duration: 0.4,
@@ -108,15 +127,15 @@ function Loader({ onDone }) {
         }, 0.75);
     };
     Promise.all([Promise.all(tasks), minWait]).then(finish);
-    const failsafe = setTimeout(finish, 5000);
+    const failsafe = setTimeout(finish, 15000);
     html.classList.add("fx-loading");
     return () => {
-      clearTimeout(failsafe);
+      finished=true;abort.abort();clearTimeout(failsafe);
       gsap.ticker.remove(tick);
       html.classList.remove("fx-loading");
       lockScroll(false);
     };
-  }, [onDone]);
+  }, [onDone,gateway]);
 
   return (
     <div ref={root} className="fxl" aria-hidden="true">
@@ -135,7 +154,7 @@ function Loader({ onDone }) {
       </div>
       <div className="fxl-foot">
         <span className="fxl-mask">
-          <span className="fxl-rise fxl-tag">{COPY.loader.tag}</span>
+          <span className="fxl-rise fxl-tag">{gateway?"Opening the citadel":COPY.loader.tag}</span>
         </span>
         <span className="fxl-mask fxl-count">
           <span className="fxl-rise">
@@ -192,6 +211,7 @@ function Nav() {
         <span>ASTRA<em>’27</em></span>
       </Link>
       <nav className="fx-nav-links" aria-label="Main">
+        <Link href="/programs" className="fx-nav-link">Programs</Link>
         <Link href="/#enlist" className="fx-nav-link">Back</Link>
         <a href="/register" onClick={toRegister} className="fx-nav-cta">
           <span>{COPY.nav.register}</span>
@@ -280,7 +300,7 @@ export default function FreshRoot({ children, gateway = false }) {
 
   return (
     <div className="fx" id="fx-root">
-      <Loader onDone={onLoaded} />
+      <Loader onDone={onLoaded} gateway={gateway} />
       {!gateway && <Nav />}
       <main className="fx-main" data-revealed={revealed ? "true" : "false"}>
         {children}

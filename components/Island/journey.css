@@ -233,3 +233,93 @@ html:has(.worldShell[open]) {
   border-radius: 34px;
   padding: 12px 21px;
 }
+
+.venueCount {
+  font: 600 12px monospace;
+  color: #c3ffdc;
+  letter-spacing: 0.16em;
+}
+.vista nav strong {
+  display: none;
+}
+@media (max-width: 820px), (pointer: coarse) {
+  .vista footer {
+    flex-direction: column;
+    align-items: stretch;
+    bottom: max(18px, env(safe-area-inset-bottom));
+    gap: 16px;
+  }
+  .vista footer nav {
+    display: grid;
+    grid-template-columns: 1fr 1.2fr;
+    gap: 10px;
+  }
+  .vista footer nav button {
+    display: flex;
+    width: auto;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5em;
+    font: 600 15px system-ui;
+    height: 54px;
+    touch-action: manipulation;
+  }
+  .vista footer nav strong {
+    display: inline;
+  }
+  .vista footer nav button:last-child {
+    background: #aeffcc;
+    color: #032418;
+  }
+  .vista footer nav button:disabled {
+    opacity: 0.43;
+  }
+  .vista footer a {
+    position: absolute;
+    right: 0;
+    bottom: 74px;
+    background: #091812df;
+    color: #bdffce;
+    border: 1px solid #bdffce;
+    padding: 12px 17px;
+  }
+  .vista h1 {
+    max-width: calc(100% - 108px);
+    font-size: clamp(22px, 6.5vw, 36px);
+  }
+  .vista .gateHint {
+    max-width: none;
+    text-align: center;
+    font-size: 14px;
+  }
+  .vista:before {
+    background: linear-gradient(#02090699, transparent 20% 48%, #010807f5 96%);
+  }
+}
+@media (max-height: 500px) and (pointer: coarse) {
+  .vista footer {
+    gap: 6px;
+    bottom: 8px;
+  }
+  .vista footer nav button {
+    height: 44px;
+  }
+  .vista footer a {
+    bottom: 52px;
+  }
+  .vista h1 {
+    font-size: 23px;
+  }
+}
+
+.vista nav button:disabled {
+  opacity: 0.36;
+  cursor: default;
+}
+@media (max-width: 820px), (pointer: coarse) {
+  .vista footer nav button:last-child:disabled {
+    background: #071f17;
+    color: #aeffcc;
+    opacity: 0.52;
+  }
+}

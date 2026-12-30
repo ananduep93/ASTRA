@@ -5,8 +5,6 @@
 // inside a client component never runs on an in-app page change and React warns about it.
 
 export const SEEN = "astra:fx-seen";
-// 2026-12-21: the loader intro is off (Anandu has a separate intro to add here later). Set this to
-// true to bring the counter loader back.
-export const LOADER_ON = false;
+export const LOADER_ON = true;
 
 export const EARLY = `(function(){try{var d=document.documentElement;d.classList.add("fx-js");if(${LOADER_ON ? "" : "true||"}sessionStorage.getItem("${SEEN}")==="1")d.classList.add("fx-seen")}catch(e){}})()`;

@@ -2,13 +2,13 @@ import * as T from "three";
 import { stops } from "./route";
 
 // CC0 scans from https://polyhaven.com/a/<asset name>.
-export async function surfaces() {
+export async function surfaces(compact) {
   const loader = new T.TextureLoader();
   async function load(name, color) {
     const texture = await loader.loadAsync("/gate/" + name + ".webp");
     if (color) texture.colorSpace = T.SRGBColorSpace;
     texture.wrapS = texture.wrapT = T.RepeatWrapping;
-    texture.anisotropy = 4;
+    texture.anisotropy = compact ? 1 : 4;
     return texture;
   }
   const result = {};
@@ -22,7 +22,7 @@ export async function surfaces() {
     ].map(async (name, i) => {
       const [map, normalMap] = await Promise.all([
         load(name + "_diff", true),
-        load(name + "_nor_gl", false),
+        compact ? null : load(name + "_nor_gl", false),
       ]);
       result[["stone", "slate", "floor", "cobbles", "cliff"][i]] = {
         map,

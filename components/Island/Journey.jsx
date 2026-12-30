@@ -52,7 +52,7 @@ export default function Journey({ controller }) {
       performance.getEntriesByType("navigation")[0]?.type !== "back_forward";
     let elapsed = 0;
     function interrupt() {
-      if (layer && !layer.open) return;
+      if ((layer && !layer.open) || !auto) return;
       auto = false;
       setFlying(false);
     }
@@ -138,6 +138,7 @@ export default function Journey({ controller }) {
     };
     for (const [key, fn] of Object.entries(events))
       surface.addEventListener(key, fn);
+    let lastTravel, lastYaw, lastZoom, lastWidth, lastHeight;
     function draw(now) {
       const dt = frame
         ? Math.max(0, Math.min(0.06, (now - previous) / 1000))
@@ -162,10 +163,10 @@ export default function Journey({ controller }) {
         velocity = 0;
         skipping.current = false;
       } else {
-        const speed = 4.35;
+        const speed = 5.25;
         const limit = skipping.current
           ? Math.max(1.65, Math.abs(gap) * 2.3)
-          : 1.12;
+          : 1.48;
         const decay = Math.exp(-speed * dt);
         const weight = (velocity - speed * gap) * dt;
         const delta = gap + (weight - gap) * decay;
@@ -199,7 +200,21 @@ export default function Journey({ controller }) {
           : v + (t - v) * (1 - Math.exp(-12 * dt));
       yaw = approach(yaw, target);
       zoom = approach(zoom, Number(closeUp));
-      world.draw(travel - 1, yaw, zoom);
+      // Reading intervals and the spring tail can cover many identical frames.
+      if (
+        travel !== lastTravel ||
+        yaw !== lastYaw ||
+        zoom !== lastZoom ||
+        innerWidth !== lastWidth ||
+        innerHeight !== lastHeight
+      ) {
+        world.draw(travel - 1, yaw, zoom);
+        lastTravel = travel;
+        lastYaw = yaw;
+        lastZoom = zoom;
+        lastWidth = innerWidth;
+        lastHeight = innerHeight;
+      }
       if (
         yaw !== target ||
         zoom !== Number(closeUp) ||
@@ -257,6 +272,7 @@ export default function Journey({ controller }) {
       layer.style.removeProperty("clip-path");
       layer.style.removeProperty("transform");
       layer.showModal();
+      lastTravel = undefined;
       layer.scrollTop = 0;
       position = 0;
       elapsed = 0;
@@ -310,7 +326,9 @@ export default function Journey({ controller }) {
         world = await createWorld(canvas.current);
         if (closed) return world.dispose();
         if (layer) {
+          world.draw(1);
           preview();
+          window.dispatchEvent(new Event("astra:world-ready"));
           delete orb.dataset.pending;
           if (pending || location.pathname === "/explore")
             openWorld(location.pathname !== "/explore");
@@ -321,6 +339,7 @@ export default function Journey({ controller }) {
       .catch((error) => {
         console.error(error);
         if (layer && !closed) {
+          window.dispatchEvent(new Event("astra:world-ready"));
           delete orb.dataset.pending;
           const fallback = () => {
             history.pushState({ astraTrip: true }, "", "/explore");
@@ -412,11 +431,14 @@ export default function Journey({ controller }) {
           <div aria-live="polite">
             {index === 2 && !status && (
               <span className="gateHint">
-                Drag to look around · Scroll to enter
+                Drag to look around · Scroll or tap Next
               </span>
             )}
             {stop.id && (
               <>
+                <small className="venueCount">
+                  {String(index - 2).padStart(2, "0")} / {last - 2}
+                </small>
                 <h1 key={index}>{stop.name}</h1>
 
                 <a href={"/register?program=" + stop.id}>Register</a>
@@ -424,7 +446,7 @@ export default function Journey({ controller }) {
             )}
           </div>
           {(index >= 2 || status) && (
-            <nav>
+            <nav aria-label="Venue navigation">
               {[-1, 1].map((d) => (
                 <button
                   key={d}
@@ -435,7 +457,10 @@ export default function Journey({ controller }) {
                     go(index + d);
                   }}
                 >
-                  {d < 0 ? "↑" : "↓"}
+                  <span aria-hidden="true">{d < 0 ? "↑" : "↓"}</span>
+                  <strong>
+                    {d < 0 ? "Previous" : index === 2 ? "Next · Enter" : "Next"}
+                  </strong>
                 </button>
               ))}
             </nav>

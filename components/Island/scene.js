@@ -29,7 +29,7 @@ function ground(x, z) {
   return mix(row(Math.floor(v)), row(Math.floor(v) + 1), v % 1);
 }
 // Solid tapered trunks with folded sprays of needles distributed radially.
-function forest(scene, roots, rand, materials) {
+function forest(scene, roots, rand, materials, profile) {
   const tree = new T.InstancedMesh(
     new T.CylinderGeometry(0.002, 0.019, 1, 6),
     new T.MeshLambertMaterial({ color: 0x504233 }),
@@ -39,8 +39,9 @@ function forest(scene, roots, rand, materials) {
   const vertices = [],
     uv = [],
     colors = [];
-  for (let i = 0; i < 48; i++) {
-    const u = i / 48,
+  const count = profile.compact ? 16 : profile.mobile ? 30 : 48;
+  for (let i = 0; i < count; i++) {
+    const u = i / count,
       y = 0.15 + 0.8 * u,
       angle = i * 2.4,
       length = (0.13 + 0.11 * rand()) * (1 - u) ** 0.72;
@@ -109,6 +110,7 @@ function forest(scene, roots, rand, materials) {
       })
     )
       continue;
+    if (profile.compact && rand() < 0.26) continue;
     const height = 8 + rand() ** 1.22 * 22,
       angle = rand() * Math.PI;
     dummy.position.set(x, y, z);
@@ -135,6 +137,7 @@ function forest(scene, roots, rand, materials) {
   tree.castShadow = tree.receiveShadow = true;
   stones.count = boughs.count = n;
   boughs.castShadow = stones.receiveShadow = boughs.receiveShadow = true;
+  stones.visible = !profile.compact;
   scene.add(tree, stones, boughs);
 }
 const palette = [
@@ -151,14 +154,14 @@ const palette = [
   [/Beacon|Crystal|Neon|Sky_Glass/, 0x26a682],
   [/Banner/, 0x005438],
 ];
-function atmosphere(scene, noise) {
+function atmosphere(scene, noise, stride) {
   const canvas = document.createElement("canvas");
-  canvas.width = 1536;
-  canvas.height = 768;
+  canvas.width = 1536 / stride;
+  canvas.height = 768 / stride;
   const ctx = canvas.getContext("2d"),
-    pixels = ctx.createImageData(1536, 768);
-  for (let y = 0; y < 768; y++)
-    for (let x = 0; x < 1536; x++) {
+    pixels = ctx.createImageData(canvas.width, canvas.height);
+  for (let y = 0; y < 768; y += stride)
+    for (let x = 0; x < 1536; x += stride) {
       const altitude = (384 - y) / 384;
       let cloud = 0;
       for (let scale = 1; scale <= 32; scale *= 2)
@@ -171,7 +174,7 @@ function atmosphere(scene, noise) {
         haze * 0.52 +
         glow * 0.65 +
         (y > 400 ? 0.16 : 0);
-      const k = (y * 1536 + x) * 4;
+      const k = ((y / stride) * canvas.width + x / stride) * 4;
       pixels.data[k] = 25 + light * 170 + glow * 55;
       pixels.data[k + 1] = 60 + light * 180;
       pixels.data[k + 2] = 62 + light * 146;
@@ -182,16 +185,16 @@ function atmosphere(scene, noise) {
   sky.colorSpace = T.SRGBColorSpace;
   sky.mapping = T.EquirectangularReflectionMapping;
   scene.background = sky;
-  scene.environment = sky;
+  if (stride < 3) scene.environment = sky;
   scene.environmentIntensity = 0.42;
 }
 
-function dress(scene, model, venues, materials) {
+function dress(scene, model, venues, materials, profile) {
   let seed = 2027;
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const roots = new Map(),
     sample = field(rand);
-  atmosphere(scene, sample);
+  atmosphere(scene, sample, profile.compact ? 3 : profile.mobile ? 2 : 1);
   model.updateMatrixWorld();
   model.traverse((m) => {
     if (/^(Arch_|Sat_|Celestial_Summit_Beacon)/.test(m.name)) m.visible = false;
@@ -261,8 +264,15 @@ function dress(scene, model, venues, materials) {
     m.receiveShadow = m.castShadow = true;
   });
   scene.add(model);
-  kingdom(scene, sample, rand, roots, materials);
-  forest(scene, roots, rand, materials);
+  kingdom(
+    scene,
+    sample,
+    rand,
+    roots,
+    materials,
+    profile.compact ? 144 : profile.mobile ? 208 : 288,
+  );
+  forest(scene, roots, rand, materials, profile);
   galleries(scene, materials);
 
   for (const stop of stops.slice(1)) {
@@ -336,6 +346,14 @@ function dress(scene, model, venues, materials) {
   scene.add(steps, studs);
 }
 export async function createWorld(canvas) {
+  const mobile = matchMedia("(pointer: coarse)").matches || innerWidth < 800;
+  const compact =
+    mobile &&
+    ((navigator.deviceMemory ?? 8) <= 4 ||
+      (navigator.hardwareConcurrency ?? 4) <= 4 ||
+      navigator.connection?.saveData === true);
+  const profile = { mobile, compact };
+  canvas.dataset.quality = compact ? "light" : mobile ? "mobile" : "full";
   const draco = new DRACOLoader()
     .setDecoderPath("/gate/draco/")
     .setDecoderConfig({ type: "js" })
@@ -346,7 +364,7 @@ export async function createWorld(canvas) {
       loader.loadAsync("/gate/island.glb"),
       loader.loadAsync("/gate/venues.glb"),
       new T.TextureLoader().loadAsync("/gate/planet.png"),
-      surfaces(),
+      surfaces(compact),
       fetch("/gate/relief.bin")
         .then((r) => r.arrayBuffer())
         .then((data) => new Uint8Array(data))
@@ -355,12 +373,12 @@ export async function createWorld(canvas) {
 
   const renderer = new T.WebGLRenderer({
     canvas,
-    antialias: devicePixelRatio < 1.5,
+    antialias: !mobile && devicePixelRatio < 1.5,
     powerPreference: "high-performance",
   });
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.14;
-  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.enabled = !compact;
   renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.needsUpdate = true;
   const camera = new T.PerspectiveCamera(52, 1, 0.8, 6000),
@@ -376,17 +394,24 @@ export async function createWorld(canvas) {
     bottom: -650,
     far: 1650,
   });
-  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.mapSize.setScalar(mobile ? 1024 : 2048);
   sun.shadow.normalBias = 0.55;
   sun.castShadow = true;
   scene.add(sun, new T.HemisphereLight(0xd5fff8, 0x5e7764, 1.62));
   const fill = new T.DirectionalLight(0x83dbed, 0.72);
   fill.position.set(350, 140, 490);
   scene.add(fill);
-  dress(scene, model, venues, materials);
+  dress(scene, model, venues, materials, profile);
   const basin = new T.Group();
   basin.add(...scene.children.filter((obj) => !obj.isLight));
   scene.add(basin);
+  // Local transforms stay constant throughout the flight.
+  basin.traverse((obj) => {
+    if (obj !== basin) {
+      obj.updateMatrix();
+      obj.matrixAutoUpdate = false;
+    }
+  });
   const descend = createOrbit(
     scene,
     map,
@@ -395,6 +420,9 @@ export async function createWorld(canvas) {
     relief,
   );
   const ray = new T.Raycaster();
+  let budget = compact ? 245000 : mobile ? 640000 : 2350000;
+  let late = 0;
+  let lastRender = 0;
   let firstLandFrame = true;
   let w = 0,
     h = 0;
@@ -406,11 +434,20 @@ export async function createWorld(canvas) {
       return node?.userData.stop;
     },
     draw(progress, yaw = 0, zoom = 0) {
+      const now = performance.now();
+      if (mobile && now - lastRender < 180 && now - lastRender > 38) late++;
+      else late = Math.max(0, late - 1);
+      if (late > 10 && budget > 225000) {
+        budget = Math.max(225000, budget * 0.73);
+        w = 0;
+        late = 0;
+      }
+      lastRender = now;
       if (w !== innerWidth || h !== innerHeight) {
         w = innerWidth;
         h = innerHeight;
         renderer.setPixelRatio(
-          Math.min(devicePixelRatio, 1.5, Math.sqrt(2350000 / (w * h))),
+          Math.min(devicePixelRatio, 1.5, Math.sqrt(budget / (w * h))),
         );
         renderer.setSize(w, h, false);
         camera.aspect = w / h;
@@ -439,6 +476,12 @@ export async function createWorld(canvas) {
         renderer.shadowMap.needsUpdate = true;
         firstLandFrame = false;
       }
+      if (mobile && local >= 1) {
+        for (const venue of venues.children)
+          venue.visible =
+            venue.position.distanceToSquared(camera.position) <
+            (compact ? 460 : 810) ** 2;
+      } else for (const venue of venues.children) venue.visible = true;
       renderer.render(scene, camera);
     },
     dispose() {

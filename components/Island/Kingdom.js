@@ -2,7 +2,7 @@ import * as T from "three";
 
 // Extend the festival district into a mountain basin. The valley floor meets
 // the original mesh below its riverbanks. Keep the southern flight path open.
-export function kingdom(scene, noise, random, roots, materials) {
+export function kingdom(scene, noise, random, roots, materials, segments) {
   const smooth = T.MathUtils.smoothstep;
   function height(x, z) {
     const d = Math.hypot(x, z - 60);
@@ -21,7 +21,7 @@ export function kingdom(scene, noise, random, roots, materials) {
       outer * 85 * Math.max(0, -z / 1100)
     );
   }
-  const land = new T.PlaneGeometry(5400, 5400, 288, 288);
+  const land = new T.PlaneGeometry(5400, 5400, segments, segments);
   land.rotateX(-Math.PI / 2);
   const points = land.attributes.position;
   const colors = [];

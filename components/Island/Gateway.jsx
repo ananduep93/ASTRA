@@ -2,6 +2,7 @@
 import { useRef, useEffect, useState, useCallback } from "react";
 import "./gateway.css";
 import { createPortal } from "react-dom";
+import Seal from "./Seal";
 import Journey from "./Journey";
 function enter(event) {
   if (
@@ -17,7 +18,7 @@ function enter(event) {
   const a = event.currentTarget;
   const veil = document.createElement("div");
   veil.className = "crossGate";
-  const target = a.querySelector(".orb") || a.querySelector("h2") || a;
+  const target = a.querySelector(".doomSeal") || a.querySelector("h2") || a;
   const box = target.getBoundingClientRect();
   const at =
     box.left + box.width / 2 + "px " + (box.top + box.height / 2) + "px";
@@ -83,7 +84,7 @@ export default function Gateway() {
     const still = matchMedia("(prefers-reduced-motion: reduce)");
     const mount = requestAnimationFrame(() => setHost(document.body));
     const surface = el.querySelector(".orb");
-    const thread = el.querySelector(".webline path");
+    const watch = el.querySelector(".courtyard");
     let frame = 0,
       x = 0,
       y = 0;
@@ -126,32 +127,18 @@ export default function Gateway() {
           ? 0
           : (bounds.top + bounds.height / 2) / innerHeight - 0.5,
       );
+      el.style.setProperty("--lean", u * 15 + "deg");
+      el.style.setProperty("--tilt", v * -14 + "deg");
       el.style.setProperty("--px", u * 26 + "px");
       el.style.setProperty("--py", v * 18 + "px");
       el.style.setProperty("--beam", 50 + u * 45 + "%");
-      const cx = 831 + Math.cos(p * Math.PI) * 65 + u * 30,
-        cy = 102 + 334 * p + v * 18;
-      thread.setAttribute(
-        "d",
-        "M955 -230 Q" +
-          (cx + 78 + u * 50) +
-          " " +
-          cy * 0.37 +
-          " " +
-          cx +
-          " " +
-          cy,
+      const progress = Math.min(
+        1,
+        Math.max(0, -watch.getBoundingClientRect().top / (innerHeight * 0.6)),
       );
-      el.querySelector(".swing").setAttribute(
-        "transform",
-        "translate(" +
-          cx +
-          " " +
-          cy +
-          ") rotate(" +
-          ((p - 0.5) * 44 + u * 8) +
-          ")",
-      );
+      const open = still.matches ? 0 : progress * progress * (3 - 2 * progress);
+      el.style.setProperty("--opening", open);
+      el.style.setProperty("--seal-turn", p * 120 + "deg");
     }
     function queue() {
       if (!frame) frame = requestAnimationFrame(draw);
@@ -187,50 +174,66 @@ export default function Gateway() {
   return (
     <div ref={root} className="gateway" id="arrival">
       {host && createPortal(<Journey controller={connect} />, host)}
-      <section className="watch">
-        <header>
-          <strong aria-label="ASTRA 2027" />
-          <nav>
-            <a href="/explore" onClick={explore}>
-              Explore
-            </a>
-            <a href="#memories">Gallery</a>
-            <a href="/festival" onClick={enter}>
-              Register
-            </a>
-          </nav>
-        </header>
-        <div
-          className="overseer"
-          role="img"
-          aria-label="Doctor Doom watches over ASTRA"
-        />
-        <div className="charge" />
-        <div className="sparks" aria-hidden="true">
-          {Array.from({ length: 52 }, (_, i) => (
-            <i
-              key={i}
-              style={{
-                left: ((i * 37.3) % 100) + "%",
-                top: ((i * i * 3.61) % 100) + "%",
-                animationDelay: -(i % 17) + "s",
-                animationDuration: 7 + (i % 9) + "s",
-              }}
-            />
-          ))}
-        </div>
-        <div className="mast">
-          <div className="kicker">Intercollegiate Fest</div>
-          <h1>ASTRA</h1>
-          <div className="facts">
-            <strong>05 FEB 2027</strong>
-            <span>Don Bosco College, Mampetta</span>
+      <div className="courtyard">
+        <section className="watch">
+          <div className="fortress">
+            <div className="entry">
+              <div className="horizon" />
+              <div className="door leftDoor" />
+              <div className="door rightDoor" />
+              <div className="riftLight" />
+            </div>
+            <div className="clouds" />
           </div>
-        </div>
-        <a href="#portals" className="descent">
-          <span>↓</span>Scroll to explore
-        </a>
-      </section>
+          <header>
+            <strong aria-label="ASTRA 2027" />
+            <nav>
+              <a href="/explore" onClick={explore}>
+                Explore
+              </a>
+              <a href="#memories">Gallery</a>
+              <a href="/festival" onClick={enter}>
+                Register
+              </a>
+            </nav>
+          </header>
+          <div
+            className="overseer"
+            role="img"
+            aria-label="Doctor Doom watches over ASTRA"
+          />
+          <div className="charge" />
+          <a
+            href="#portals"
+            className="gateTouch"
+            aria-label="Open the citadel gates"
+          />
+          <div className="sparks" aria-hidden="true">
+            {Array.from({ length: 26 }, (_, i) => (
+              <i
+                key={i}
+                style={{
+                  left: ((i * 37.3) % 100) + "%",
+                  top: ((i * i * 3.61) % 100) + "%",
+                  animationDelay: -(i % 17) + "s",
+                  animationDuration: 7 + (i % 9) + "s",
+                }}
+              />
+            ))}
+          </div>
+          <div className="mast">
+            <div className="kicker">Intercollegiate Fest</div>
+            <h1>ASTRA</h1>
+            <div className="facts">
+              <strong>05 FEB 2027</strong>
+              <span>Don Bosco College, Mampetta</span>
+            </div>
+          </div>
+          <a href="#portals" className="descent">
+            <span>↓</span>Enter the citadel
+          </a>
+        </section>
+      </div>
       <section id="portals">
         <a
           draggable={false}
@@ -252,18 +255,7 @@ export default function Gateway() {
       </section>
       <section id="enlist">
         <a className="choice" href="/festival" onClick={enter}>
-          <svg className="webline" viewBox="0 0 1000 640" aria-hidden="true">
-            <path fill="none" stroke="#d3fff3" strokeWidth="2" />
-            <g className="swing">
-              <image
-                href="/reels/perch.webp"
-                width="345"
-                height="348"
-                x="-297"
-                y="-86"
-              />
-            </g>
-          </svg>
+          <Seal />
           <div className="choiceType">
             <small>02　/　THE PROGRAMS</small>
             <h2>Register</h2>

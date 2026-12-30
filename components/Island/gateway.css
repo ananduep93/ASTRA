@@ -471,3 +471,301 @@ html.fx-js .gateway + .fxt {
 #portals .orb:active {
   cursor: grabbing;
 }
+
+/* The portal is aligned to the arch in threshold.webp. */
+.gateway {
+  --opening: 0;
+  --seal-turn: 0deg;
+}
+.watch {
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+  background: #020907;
+  min-height: 550px;
+}
+.fortress {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  z-index: -4;
+  background: #05120e;
+}
+.entry {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: max(100vw, 168svh);
+  aspect-ratio: 1817/866;
+  transform: translateX(-50%) scale(calc(1 + var(--opening) * 0.95));
+  transform-origin: 50% 60%;
+  background: url(/gate/threshold.webp) center/100% 100%;
+  mask-image: linear-gradient(transparent, black 18%);
+}
+.horizon,
+.door,
+.riftLight {
+  position: absolute;
+  inset: 0;
+}
+.horizon {
+  background:
+    radial-gradient(ellipse 14% 36%, #14e8a922, transparent),
+    url(/gate/citadel.webp) 94% 73% / 59% auto no-repeat;
+  clip-path: polygon(
+    38% 86%,
+    39% 49%,
+    41% 41%,
+    44% 36%,
+    50% 30%,
+    56% 36%,
+    59% 41%,
+    61% 49%,
+    62% 86%
+  );
+}
+.door {
+  background: inherit;
+  transition: filter 0.4s;
+}
+.leftDoor {
+  clip-path: polygon(38% 86%, 39% 49%, 41% 41%, 44% 36%, 50.2% 29%, 50.2% 86%);
+  transform-origin: 38% 56%;
+  transform: perspective(1200px) rotateY(calc(88deg * var(--opening)));
+}
+.rightDoor {
+  clip-path: polygon(50% 86%, 50% 29%, 56% 36%, 59% 41%, 61% 49%, 62% 86%);
+  transform-origin: 62% 56%;
+  transform: perspective(1200px) rotateY(calc(-88deg * var(--opening)));
+}
+.riftLight {
+  background: radial-gradient(
+    ellipse 5% 42% at center 60%,
+    #2effaf85,
+    transparent
+  );
+  mix-blend-mode: screen;
+  opacity: calc(0.35 + var(--opening));
+  transition:
+    filter 0.4s,
+    opacity 0.4s;
+}
+.watch:has(.gateTouch:is(:hover, :active, :focus-visible)) .riftLight {
+  opacity: 1;
+  filter: brightness(1.7);
+}
+.watch:has(.gateTouch:is(:hover, :active, :focus-visible)) .door {
+  filter: brightness(1.45);
+}
+.gateTouch {
+  position: absolute;
+  inset: 29% 35% 28%;
+  z-index: 1;
+}
+.clouds {
+  position: absolute;
+  inset: -18%;
+  background: url(/gate/cloud-bank.svg) center/cover;
+  mix-blend-mode: screen;
+  mask-image: linear-gradient(black, transparent 51%, #0009);
+  opacity: 0.15;
+  transform: translate(var(--px), var(--py));
+}
+.watch .overseer {
+  inset: 0;
+  top: 4%;
+  margin: 0 auto;
+  width: min(84vw, 75svh);
+  height: 41%;
+  background-size: cover;
+  background-position: center 20%;
+  mask-image: radial-gradient(
+    ellipse 48% 62% at 50% 44%,
+    black 25%,
+    transparent 91%
+  );
+  mix-blend-mode: screen;
+  filter: contrast(1.4) brightness(1.27);
+  opacity: calc(1 - var(--opening));
+  z-index: -2;
+}
+.watch .charge {
+  background:
+    linear-gradient(#01090599, transparent 20% 47%, #01090799 65%, #030808 99%),
+    radial-gradient(ellipse 35% 60% at var(--beam) 46%, #65ffbb26, transparent);
+}
+.watch .mast {
+  position: absolute;
+  bottom: 14%;
+  margin: 0;
+  text-align: center;
+  pointer-events: none;
+  animation: none;
+  transform: translateY(calc(-14vh * var(--opening)));
+  opacity: calc(1 - var(--opening));
+  filter: drop-shadow(0 4px 20px #010806);
+}
+#arrival .watch h1 {
+  font-size: min(16vw, 23svh);
+  line-height: 0.99;
+  margin: 0.06em 0;
+  letter-spacing: -0.025em;
+}
+.watch .kicker,
+.watch .facts {
+  justify-content: center;
+}
+.watch .kicker:before {
+  display: none;
+}
+.watch .descent {
+  bottom: 4%;
+  left: 50%;
+  translate: -50% 0;
+  white-space: nowrap;
+}
+.doomSeal {
+  color: #aeffda;
+  filter: drop-shadow(0 0 7px #2ae19d99);
+}
+#enlist .doomSeal {
+  position: absolute;
+  width: min(42vw, 66svh);
+  right: 8%;
+  transform: perspective(950px) rotateY(var(--lean, 0deg))
+    rotateX(var(--tilt, 0deg));
+  transition:
+    scale 0.5s,
+    filter 0.5s;
+}
+.doomSeal g {
+  transform-origin: center;
+  transform-box: fill-box;
+}
+.doomSeal .sigils {
+  transform: rotate(var(--seal-turn, 0deg));
+}
+.doomSeal .ward {
+  transform: rotate(calc(-1 * var(--seal-turn, 0deg)));
+}
+#enlist .choice:is(:hover, :focus-visible, :active) .doomSeal {
+  scale: 1.07;
+  filter: drop-shadow(0 0 19px #21ff99);
+}
+.fxr .fxr-strand {
+  stroke: #61fdb5;
+  filter: drop-shadow(0 0 4px #25ff91);
+}
+.fxr-webs .doomSeal {
+  stroke: currentColor;
+  fill: none;
+}
+@media (max-aspect-ratio: 1/1) {
+  .watch .overseer {
+    width: 100vw;
+    top: 10%;
+    height: 33%;
+  }
+  #arrival .watch h1 {
+    font-size: min(32vw, 20svh);
+  }
+  .watch .mast {
+    bottom: 16%;
+  }
+  .gateTouch {
+    inset: 32% 12% 32%;
+  }
+  #enlist .doomSeal {
+    width: min(78vw, 44svh);
+    top: 10%;
+    right: 50%;
+    translate: 50% 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .clouds {
+    animation: cloudDrift 22s ease-in-out infinite alternate;
+  }
+  @keyframes cloudDrift {
+    to {
+      translate: 9% -4%;
+    }
+  }
+  .doomSeal .sigils {
+    animation: wardSpin 56s linear infinite;
+  }
+  @keyframes wardSpin {
+    to {
+      rotate: 360deg;
+    }
+  }
+}
+
+.watch header {
+  border-bottom: none;
+}
+.watch header:after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 1px;
+  background: linear-gradient(90deg, #cfffd54a, transparent 36% 63%, #cfffd54a);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .courtyard {
+    height: max(152svh, 710px);
+  }
+  .gateway .watch {
+    position: sticky;
+    top: 0;
+  }
+  .courtyard .descent {
+    opacity: calc(1 - var(--opening) * 2);
+  }
+}
+html:has(.worldShell[open]) .gateway * {
+  animation-play-state: paused !important;
+}
+@media (min-aspect-ratio: 2/1) {
+  .entry {
+    width: 100%;
+    height: 100%;
+    background-size: 100% 100%;
+  }
+}
+@media (max-width: 380px) {
+  .watch nav {
+    gap: 12px;
+  }
+  .watch .facts {
+    font-size: 11px;
+  }
+  .fx-nav-links {
+    gap: 10px;
+  }
+}
+.fxl-mark {
+  filter: drop-shadow(0 0 22px #0aff9666);
+}
+
+.fx .fxt {
+  background: linear-gradient(#030808, #051811 45%, #030808);
+  border-radius: 0;
+}
+.fx .fxr,
+.fx .fxr-stage {
+  background: radial-gradient(ellipse at 65% 50%, #113b2e, #030808 72%);
+  color: #dfffee;
+  border-radius: 0;
+}
+.fx .fxr-title {
+  color: #c6ffe3;
+}
+.fx .fxr-reel {
+  box-shadow:
+    0 18px 54px #0009,
+    0 0 0 1px #bfffe534;
+}
+.fx .fxr-neon {
+  filter: drop-shadow(0 0 13px #44e7b44a);
+}

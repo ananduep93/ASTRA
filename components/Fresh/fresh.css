@@ -147,7 +147,7 @@ html.fx-js .fxl {
   z-index: 100;
   color: var(--paper);
   /* Fail-safe: if the page's script never runs, the loader goes by itself. */
-  animation: fxl-bail 0.01s 8s forwards;
+  animation: fxl-bail 0.01s 18s forwards;
 }
 html.fx-js.fx-seen .fxl {
   display: none;

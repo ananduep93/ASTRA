@@ -7,9 +7,10 @@
  * each reel has one sound button that covers the whole video; only one plays with sound at a time. Videos load nothing heavy before they come near (preload="none" + poster)
  * and pause off screen. Reduced motion: no autoplay, the browser's own controls.
  * Phones: the reels stand in a row; scrolling pans along it, and so does a sideways swipe (swipe.js).
- * On the way out Spider-Man climbs up at the right edge, webs the three reels and pulls them away
+ * The rotating seal gathers the three reels as the section exits
  * (scroll-linked, so it reverses). The title is drawn as neon lettering (NeonLogo.jsx). Both from PR 14.
  */
+import Seal from "../Island/Seal";
 import { useEffect, useRef } from "react";
 import { reels } from "@/data/memories";
 import { REDUCED_MOTION_QUERY } from "@/lib/motion";
@@ -23,17 +24,17 @@ const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) 
 const easeInOutBack = (v) => (v < 0.5 ? Math.cbrt(v / 4) : 1 - Math.cbrt(2 * (1 - v)) / 2); // easeInOut, read backwards
 const span = (p, a, b) => clamp01((p - a) / (b - a));
 const easeOut = (t) => 1 - Math.pow(1 - t, 4);
-// Extra scroll (in screens) at the end of the section, where the stage stays put until Spider-Man has
+// Extra scroll (in screens) at the end of the section, where the stage stays put until The seal has
 // taken every reel. The section heights in fresh.css (.fxr: 380svh / 440svh) include it.
 const HOLD = 1.2;
 // Phones: the stretch of the scrub (0..1) that pans from the first reel to the last, and the step
 // between two reels (share of the screen's width).
 const PAN = [0.08, 0.92];
 const STEP = 0.65;
-// How slowly he pulls the reels in, once the webs are on: 1 = PR 14's speed, higher = more scroll for
-// the same movement. His climb and the web shots keep their speed. HOLD >= 0.128 + 0.352 * PULL_SLOW.
+// How slowly he pulls the reels in, once the beams connect: 1 = PR 14's speed, higher = more scroll for
+// the same movement. The seal and its rays keep their speed. HOLD >= 0.128 + 0.352 * PULL_SLOW.
 const PULL_SLOW = 3;
-const WEBS_ON = 0.45; // the point of the exit (0..1) where the webs are on and the pull starts
+const SEAL_ON = 0.45; // the point of the exit (0..1) where the webs are on and the pull starts
 const easeSoft = (t) => (1 - Math.cos(Math.PI * t)) / 2; // an even pull, no rush in the middle
 
 /** A small speaker: crossed out while muted, with waves while the reel plays aloud. */
@@ -49,8 +50,7 @@ function Speaker({ on }) {
 export default function ReelStage() {
   const section = useRef(null);
   const cards = useRef(null);
-  const climber = useRef(null);
-  const ledge = useRef(null);
+  const emitter = useRef(null);
   const webs = useRef(null);
   const title = useRef(null);
 
@@ -83,38 +83,24 @@ export default function ReelStage() {
 
     const strands = [...webs.current.querySelectorAll(".fxr-strand")];
     // The whole pull plays while the stage is stuck (HOLD); then the stage scrolls away with him on it.
-    const drawPerch = (S, distance, progress) => {
+    const drawSeal = (S, distance, progress) => {
       const climb = span(distance / height, -0.54, -0.16);
-      const step = Math.sin(climb * Math.PI * 3);
-      const rise = easeInOut(climb) - step * step * 0.035;
-      const settle = easeInOut(span(climb, 0.64, 1));
-      const brace = easeInOut(span(progress, 0.46, 0.8));
-      const unit = Math.min(1.65, S.vw / 426, height / 510);
-      const edgeX = S.vw - 8;
-      const edgeY = height * 0.29;
-      const ledgeIn = easeOut(span(climb, 0.48, 1));
-      ledge.current.setAttribute("transform",
-        `translate(${edgeX + 70 * unit * (1 - ledgeIn)} ${edgeY}) scale(${unit})`
-      );
-      // Mirror the supplied right-facing pose about the planted hand.
-      const pose = new DOMMatrix()
-        .translate(edgeX, edgeY + height * 0.66 * (1 - rise))
-        .scale(unit)
-        .translate(-34 + (1 - settle) * (5 + 4 * step), 0)
-        .rotate((1 - settle) * (-32 + 9 * step) + 10 * brace)
-        .scale(-1, 1)
-        .translate(-34, -77);
-      climber.current.setAttribute("transform", pose.toString());
-      webs.current.style.opacity = span(climb, 0, 0.12);
-      return pose.transformPoint({ x: 86, y: 25 });
+      const unit=Math.min(S.vw*.18,height*.22,185);
+      const x=S.vw-unit*.65, y=height*(.84-.59*easeInOut(climb));
+      emitter.current.setAttribute("transform","translate("+x+" "+y+") scale("+(1+progress*.42)+") rotate("+progress*135+")");
+      const seal=emitter.current.firstElementChild;
+      seal.setAttribute("x",-unit/2);seal.setAttribute("y",-unit/2);
+      seal.setAttribute("width",unit);seal.setAttribute("height",unit);
+      webs.current.style.opacity=span(climb,0,.28);
+      return {x,y};
     };
 
-    const drawExit = (S, progress, wrist) => {
+    const drawExit = (S, progress, origin) => {
       const phone = S.vw < 700;
       const gather = phone ? easeInOut(span(progress, 0, 0.28)) : 0;
-      const pull = easeSoft(span(progress, WEBS_ON, 0.96));
-      const anchorX = wrist.x;
-      const anchorY = wrist.y;
+      const pull = easeSoft(span(progress, SEAL_ON, 0.96));
+      const anchorX = origin.x;
+      const anchorY = origin.y;
       const fade = span(progress, 0.83, 0.96);
       title.current.style.opacity = 1 - span(progress, 0.25, 0.95);
 
@@ -156,13 +142,13 @@ export default function ReelStage() {
       const distance = S.y - S.top - S.h + height + hold;
       const p = clamp01((S.y - S.top) / (S.h - S.vh - hold)); // the reels' own scrub, before the hold
       const q = (distance / height + 0.16) / 0.64;
-      const progress = clamp01(q < WEBS_ON ? q : WEBS_ON + (q - WEBS_ON) / PULL_SLOW);
-      const wrist = distance > -0.54 * height ? drawPerch(S, distance, progress) : null;
+      const progress = clamp01(q < SEAL_ON ? q : SEAL_ON + (q - SEAL_ON) / PULL_SLOW);
+      const origin = distance > -0.54 * height ? drawSeal(S, distance, progress) : null;
       if (progress > 0) {
-        drawExit(S, progress, wrist);
+        drawExit(S, progress, origin);
         return;
       }
-      if (!wrist) webs.current.style.opacity = 0;
+      if (!origin) webs.current.style.opacity = 0;
       for (const strand of strands) strand.style.visibility = "hidden";
       els.forEach((el) => { el.style.opacity = ""; });
       title.current.style.opacity = 1;
@@ -282,19 +268,12 @@ export default function ReelStage() {
               <g>
                 {[0, 60, 120, 180, 240, 300].map((angle) => (
                   <path key={angle} transform={`rotate(${angle})`}
-                    d="M0 0 L0 -51 M0 -35 Q12 -20 30.31 -17.5 M0 -18 Q6 -10 15.59 -9" />
+                    d="M0 -46L8 -28L0 -12L-8 -28ZM0 -46L39.84 -23" />
                 ))}
               </g>
             </g>
           ))}
-          <g ref={ledge} stroke="none" fill="var(--ink)">
-            <path d="M-40 0H0V90L-9 78V28L-40 8Z" />
-            <path d="M-54 -4H0V5H-54Z" />
-            <path fill="var(--accent)" d="M-52 -2H-4V0H-52Z" />
-          </g>
-          {/* Pose from Vivek's PR 14. Marvel artwork, source:
-              https://wallpapers.com/png/spider-man-crouching-web-shooting-pose-h23lplat9natrgd9.html */}
-          <image ref={climber} href="/reels/perch.webp" width="100" height="101" />
+          <g ref={emitter}><Seal /></g>
         </svg>
       </div>
     </section>
