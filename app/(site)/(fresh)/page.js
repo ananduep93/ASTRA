@@ -11,8 +11,9 @@ export default function Home() {
     <FreshRoot gateway>
       <Gateway />
       <PhotoTunnel />
-      <ReelStage />
-      <Finale />
+      <Finale>
+        <ReelStage />
+      </Finale>
     </FreshRoot>
   );
 }

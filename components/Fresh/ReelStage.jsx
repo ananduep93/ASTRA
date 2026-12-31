@@ -2,9 +2,9 @@
 
 /**
  * REELS (2026-12-21 redesign): the three 2026 reels. A sticky stage: the title sits big behind,
- * the middle reel rises and grows from the centre while the two others swing in from the sides,
+ * the reels descend from above the stage in a staggered sequence,
  * then all three hold in a row, playing muted. Browsers only allow sound after a press, so
- * each reel has one sound button that covers the whole video; only one plays with sound at a time. Videos load nothing heavy before they come near (preload="none" + poster)
+ * each reel has one sound button that covers the whole video; only one plays with sound at a time. Videos start muted
  * and pause off screen. Reduced motion: no autoplay, the browser's own controls.
  * Phones: the reels stand in a row; scrolling pans along it, and so does a sideways swipe (swipe.js).
  * The rotating seal gathers the three reels as the section exits
@@ -25,11 +25,11 @@ const easeInOutBack = (v) => (v < 0.5 ? Math.cbrt(v / 4) : 1 - Math.cbrt(2 * (1 
 const span = (p, a, b) => clamp01((p - a) / (b - a));
 const easeOut = (t) => 1 - Math.pow(1 - t, 4);
 // Extra scroll (in screens) at the end of the section, where the stage stays put until The seal has
-// taken every reel. The section heights in fresh.css (.fxr: 380svh / 440svh) include it.
+// taken every reel. The section heights in fresh.css (.fxr: 440svh / 510svh) include it.
 const HOLD = 1.2;
 // Phones: the stretch of the scrub (0..1) that pans from the first reel to the last, and the step
 // between two reels (share of the screen's width).
-const PAN = [0.08, 0.92];
+const PAN = [0.27, 0.92];
 const STEP = 0.65;
 // How slowly he pulls the reels in, once the beams connect: 1 = PR 14's speed, higher = more scroll for
 // the same movement. The seal and its rays keep their speed. HOLD >= 0.128 + 0.352 * PULL_SLOW.
@@ -67,7 +67,7 @@ export default function ReelStage() {
       (entries) => {
         for (const e of entries) {
           const v = e.target.querySelector("video");
-          if (e.isIntersecting) {
+          if (e.isIntersecting && e.intersectionRatio >= .35) {
             v.preload = "auto";
             v.play().catch(() => {});
           } else {
@@ -161,18 +161,19 @@ export default function ReelStage() {
         // to each side. c runs from the first reel (0) to the last (2) over the scroll.
         const step = S.vw * STEP;
         const c = 2 * easeInOut(span(p, ...PAN));
-        const rise = easeOut(span(p, 0, 0.12));
+        const rise = easeSoft(span(p, 0, 0.235));
         els.forEach((el, i) => {
           const pos = i - c;
           const s = 1 - 0.12 * Math.min(1, Math.abs(pos));
           const x = pos * step - (homes[i] || 0);
-          el.style.transform = `translate3d(${x.toFixed(1)}px, ${((1 - rise) * 18).toFixed(2)}vh, 0) scale(${s.toFixed(4)})`;
+          el.style.transform = `translate3d(${x.toFixed(1)}px, ${((rise - 1) * 106).toFixed(2)}vh, 0) scale(${s.toFixed(4)})`;
         });
         title.current.style.transform = `translate3d(${(4 - span(p, 0, 0.9) * 10).toFixed(2)}vw,0,0)`;
         return;
       }
-      const t = easeOut(span(p, 0.0, 0.55));
+
       els.forEach((el, i) => {
+        const t = easeSoft(span(p, i*.045, .31+i*.045));
         const side = i - 1; // -1, 0, 1
         let x;
         let y;
@@ -180,12 +181,12 @@ export default function ReelStage() {
         let s;
         if (side === 0) {
           x = 0;
-          y = (1 - t) * 40;
+          y = (t - 1) * 108;
           r = 0;
-          s = 0.55 + 0.45 * t;
+          s = 0.91 + 0.09 * t;
         } else {
-          x = side * (1 - t) * (phone ? 70 : 60); // vw, from off to the side
-          y = (1 - t) * 30;
+          x = side * (1 - t) * 4;
+          y = (t - 1) * 108;
           r = side * (1 - t) * 18;
           s = 0.8 + 0.2 * t;
         }

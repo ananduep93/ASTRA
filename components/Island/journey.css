@@ -323,3 +323,43 @@ html:has(.worldShell[open]) {
     opacity: 0.52;
   }
 }
+
+.flightCoords {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  bottom: clamp(106px, 19svh, 180px);
+  transform: translateX(-50%);
+  pointer-events: none;
+  opacity: 0;
+  font: 500 clamp(10px, 1vw, 13px)/1.4 monospace;
+  letter-spacing: 0.14em;
+  color: #edfff6;
+  text-shadow:
+    0 1px 4px #00120a,
+    0 0 10px #000;
+  border-inline: 1px solid #a7ffcc9c;
+  padding: 2px 14px;
+  white-space: pre;
+}
+
+.vista footer.journeyEnd {
+  inset: auto 0 0;
+  padding: clamp(28px, 6vh, 76px) 5% max(6vh, env(safe-area-inset-bottom));
+  background: linear-gradient(105deg, #03120efa, #051f18ed 65%, #081612dd);
+  border-top: 1px solid #b4ffd445;
+  box-shadow: 0 -30px 80px #03100db0;
+}
+.vista .journeyEnd a + a { margin-left: 1.75rem; }
+.vista .journeyEnd nav button:only-child { grid-column: 1/-1; }
+@media (prefers-reduced-motion: no-preference) {
+  .vista .journeyEnd { animation: riseEnd .55s ease-out both; }
+  @keyframes riseEnd { from { transform: translateY(100%); } }
+}
+
+.vista footer.journeyEnd a { position: static; }
+.vista footer.journeyEnd h1 { max-width: none; }
+@media (max-width: 420px) {
+  .vista footer.journeyEnd a { padding: 12px; font-size: 14px; }
+  .vista .journeyEnd a + a { margin-left: 10px; }
+}

@@ -234,15 +234,19 @@ html.fx-js .gateway + .fxt {
     sans-serif;
   letter-spacing: -0.045em;
   margin: 0.06em 0 0.105em -0.027em;
-  background: linear-gradient(
-    178deg,
-    #fff 10%,
-    #ccded7 32%,
-    #f5fff9 47%,
-    #8ea7a0 66%,
-    #dcf7e6 81%,
-    #92ae9f
-  );
+  background:
+    linear-gradient(
+      178deg,
+      #fff 10%,
+      #ccded7 32%,
+      #f5fff9 47%,
+      #8ea7a0 66%,
+      #dcf7e6 81%,
+      #92ae9f
+    ),
+    url(/gate/castle_brick_01_diff.webp) center / 1.8em;
+  background-blend-mode: hard-light;
+  -webkit-text-stroke: 0.006em #cce1cd;
   background-clip: text;
   color: transparent;
   text-shadow: none;
@@ -727,9 +731,6 @@ html:has(.worldShell[open]) .gateway * {
     gap: 10px;
   }
 }
-.fxl-mark {
-  filter: drop-shadow(0 0 22px #0aff9666);
-}
 
 .fx .fxt {
   background: linear-gradient(#030808, #051811 45%, #030808);
@@ -756,8 +757,9 @@ html:has(.worldShell[open]) .gateway * {
 /* The courtyard and the throne room share one pinned viewport. */
 .courtyard {
   position: relative;
-  --run: 250svh;
-  height: calc(100svh + var(--run));
+  --run: 324svh;
+  --hold: 130svh;
+  height: calc(100svh + var(--run) + var(--hold));
 }
 .landingMark {
   position: absolute;
@@ -841,7 +843,16 @@ html:has(.worldShell[open]) .gateway * {
   display: flex;
   align-items: center;
   justify-content: space-between;
+}
+.bays .planetBay {
   opacity: var(--reveal);
+}
+.bays .passBay {
+  opacity: var(--pass-in, 0);
+  transform: translate3d(0, calc((1 - var(--pass-in, 0)) * 7svh), 0);
+}
+.bays .planetBay .choiceType {
+  transform: translateY(calc((1 - var(--reveal)) * 6svh));
 }
 .hall section {
   width: 32%;
@@ -1044,6 +1055,7 @@ html:has(.worldShell[open]) .gateway * {
 @media (prefers-reduced-motion: reduce) {
   .courtyard {
     --run: 110svh;
+    --hold: 36svh;
   }
   .passFace,
   .passFace:before {
@@ -1076,5 +1088,88 @@ html:has(.worldShell[open]) .gateway * {
   }
   .hall .choice {
     --size: min(35vw, 24svh);
+  }
+}
+
+.gateway .returnGate {
+  position: fixed;
+  left: 5.5%;
+  top: max(env(safe-area-inset-top), 2.5svh);
+  z-index: 18;
+  opacity: 0;
+  visibility: hidden;
+}
+.gateway[data-past-gate] .returnGate {
+  opacity: 1;
+  visibility: visible;
+}
+.gateway[data-past-gate] .watch header strong {
+  visibility: hidden;
+}
+@media (max-width: 600px) {
+  .gateway .returnGate {
+    left: 3%;
+    top: max(env(safe-area-inset-top), 1.4svh);
+    padding-inline: 10px;
+  }
+}
+
+/* Each leaf carries one half of the same forged ward. */
+.entry .door::before {
+  content: "";
+  position: absolute;
+  top: 43%;
+  left: 50%;
+  width: min(22svh, 48vw);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  mix-blend-mode: screen;
+  background: url(/gate/ward.webp) center/contain no-repeat;
+  mask-image: radial-gradient(closest-side, black 88%, transparent 100%);
+  opacity: calc(1 - var(--opening) * 0.7);
+}
+.entry .riftLight::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 43%;
+  width: min(49svh, 87vw);
+  height: 32%;
+  background:
+    radial-gradient(
+      ellipse 50% 1.8%,
+      #ecffcfb3,
+      #66ffc545 32%,
+      transparent 100%
+    ),
+    radial-gradient(closest-side, #7effb436, transparent);
+  transform: translate(-50%, -50%) scaleX(calc(1 + var(--opening) * 0.75));
+  opacity: calc(1 - var(--opening) * 1.7);
+}
+.watch .fortress::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(
+      116deg,
+      transparent 20%,
+      #f0ffcc0a 26%,
+      transparent 26.5%,
+      #a6ffda12 28%,
+      transparent 41%
+    ),
+    radial-gradient(ellipse at center, transparent 48%, #01090696);
+  transform: translateX(calc(var(--px, 0px) * 0.25));
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) and (pointer: fine) {
+  .watch .mast h1 {
+    background-position:
+      var(--beam, 50%) center,
+      center;
+    background-size:
+      130% 100%,
+      1.8em;
   }
 }

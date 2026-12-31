@@ -72,7 +72,7 @@ export default function Gateway() {
     const lenis = getLenis();
     if (lenis && !matchMedia("(prefers-reduced-motion: reduce)").matches)
       lenis.scrollTo(target, {
-        duration: 2.9,
+        duration: 3.2,
         easing: (t) => t * t * (3 - 2 * t),
       });
     else
@@ -119,6 +119,7 @@ export default function Gateway() {
     const mount = requestAnimationFrame(() => setHost(document.body));
     const surface = el.querySelector(".orb");
     const watch = el.querySelector(".courtyard");
+    const landing = watch.querySelector("#portals");
     const stage = el.querySelector(".watch"),
       hall = el.querySelector(".hall");
     let frame = 0,
@@ -146,11 +147,12 @@ export default function Gateway() {
 
     function draw() {
       frame = 0;
-      const travel = watch.offsetHeight - stage.offsetHeight;
+      const travel = landing.offsetTop;
       const p = Math.max(
         0,
         Math.min(1, -watch.getBoundingClientRect().top / Math.max(1, travel)),
       );
+      el.toggleAttribute("data-past-gate", p > 0.3);
       const ease = (a, b) => {
         const t = Math.min(1, Math.max(0, (p - a) / (b - a)));
         return t * t * (3 - 2 * t);
@@ -160,8 +162,8 @@ export default function Gateway() {
         still.matches ? Number(p >= (start + end) / 2) : ease(start, end);
       const opening = phase(0.015, 0.29);
       const pass = phase(0.12, 0.55);
-      const arrival = phase(0.34, 0.7);
-      const reveal = phase(0.77, 0.93);
+      const arrival = phase(0.32, 0.61);
+      const reveal = phase(0.69, 0.96);
       const inside = reveal > 0.52;
       if (el.dataset.inside !== String(inside)) {
         el.dataset.inside = String(inside);
@@ -171,6 +173,7 @@ export default function Gateway() {
       stage.style.setProperty("--through", pass);
       stage.style.setProperty("--arrival", arrival);
       stage.style.setProperty("--reveal", reveal);
+      stage.style.setProperty("--pass-in", phase(0.745, 0.975));
       stage.style.setProperty("--fade", phase(0.29, 0.55));
       const u = still.matches ? 0 : x,
         v = still.matches ? 0 : y;
@@ -221,6 +224,29 @@ export default function Gateway() {
   return (
     <div ref={root} className="gateway" id="arrival">
       {host && createPortal(<Journey controller={connect} />, host)}
+      <button
+        className="returnGate"
+        type="button"
+        aria-label="Back to the citadel"
+        onClick={() => {
+          fromNav.current = false;
+          const lenis = getLenis();
+          if (lenis)
+            lenis.scrollTo(0, {
+              duration: 1.25,
+              immediate: matchMedia("(prefers-reduced-motion:reduce)").matches,
+            });
+          else
+            window.scrollTo({
+              top: 0,
+              behavior: matchMedia("(prefers-reduced-motion:reduce)").matches
+                ? "instant"
+                : "smooth",
+            });
+        }}
+      >
+        ↑ Back
+      </button>
       <div className="courtyard">
         <span className="landingMark" id="portals" />
         <span className="landingMark" id="enlist" />

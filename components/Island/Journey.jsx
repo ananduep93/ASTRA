@@ -7,7 +7,7 @@ import { stops as island } from "./route";
 import "./journey.css";
 import "./passage.css";
 
-const stops = [{ name: "Orbit" }, ...island];
+const stops = [{ name: "Orbit" }, ...island, { name: "End of journey" }];
 const last = stops.length - 1;
 const distance = unitsAt(last);
 function unitsAt(i) {
@@ -36,7 +36,9 @@ export default function Journey({ controller }) {
     ((shell.current || document.documentElement).scrollHeight - innerHeight) /
     distance;
   const skipping = useRef(false);
+  const directed = useRef(false);
   function go(i) {
+    directed.current = true;
     skipping.current = Math.abs(index - i) > 1;
     scrollHost().scrollTo(0, unitsAt(i) * step());
   }
@@ -51,8 +53,20 @@ export default function Journey({ controller }) {
       offset() < 2 &&
       performance.getEntriesByType("navigation")[0]?.type !== "back_forward";
     let elapsed = 0;
-    function interrupt() {
-      if ((layer && !layer.open) || !auto) return;
+    function interrupt(event) {
+      if (layer && !layer.open) return;
+      if (event && world && !motion.matches) {
+        const reverse =
+          event.type === "wheel" &&
+          event.deltaY * (offset() / step() - position) < 0;
+        if (reverse || directed.current || event.type === "touchstart") {
+          velocity = 0;
+          directed.current = skipping.current = false;
+          previousOffset = position * step();
+          scroller.scrollTo(0, previousOffset);
+        }
+      }
+      if (!auto) return;
       auto = false;
       setFlying(false);
     }
@@ -67,6 +81,7 @@ export default function Journey({ controller }) {
       position = Math.max(0, Math.min(distance, offset() / step())),
       active = -1,
       velocity = 0;
+    let previousOffset = offset();
     const surface = canvas.current;
     let drag = null,
       yaw = 0,
@@ -139,21 +154,44 @@ export default function Journey({ controller }) {
     for (const [key, fn] of Object.entries(events))
       surface.addEventListener(key, fn);
     let lastTravel, lastYaw, lastZoom, lastWidth, lastHeight;
+    let rippleTimer;
     function draw(now) {
+      clearTimeout(rippleTimer);
       const dt = frame
         ? Math.max(0, Math.min(0.06, (now - previous) / 1000))
         : 1 / 60;
       previous = now;
+      if (auto && directed.current) interrupt();
       if (auto) {
         elapsed += dt;
-        const t = motion.matches ? 1 : Math.min(1, elapsed / 8.2);
-        position = 6 * t * (1 + 0.52 * t * (1 - t));
+        const t = motion.matches ? 1 : Math.min(1, elapsed / 12.4);
+        position = 6 * t * (1 + 0.16 * t * (1 - t));
         scroller.scrollTo(0, position * step());
         if (t === 1) interrupt();
       }
-      const goal = auto
-        ? position
-        : Math.max(0, Math.min(distance, offset() / step()));
+      const scale = step();
+      const raw = offset();
+      let goal = auto ? position : Math.max(0, Math.min(distance, raw / scale));
+      // Wheel bursts and native touch momentum must not queue a tour of
+      // unseen stops. Only a deliberate picker or button jump can run ahead.
+      if (!auto && !directed.current && !motion.matches) {
+        const delta = (raw - previousOffset) / scale;
+        if (Math.abs(delta) > 0.002 && delta * (goal - position) < 0) {
+          velocity = 0;
+          goal = position + delta;
+        }
+        const leash = position < 6 ? 0.32 : 0.46;
+        goal = Math.max(
+          0,
+          Math.min(
+            distance,
+            position + Math.max(-leash, Math.min(leash, goal - position)),
+          ),
+        );
+        if (Math.abs(raw - goal * scale) > 1)
+          scroller.scrollTo(0, goal * scale);
+      }
+      previousOffset = offset();
       const gap = goal - position;
       // Critically damped spring. Bound travel on long jumps and never overshoot a stop.
       if (motion.matches || Math.abs(gap) < 0.001) {
@@ -161,12 +199,17 @@ export default function Journey({ controller }) {
           ? unitsAt(Math.round(locationAt(goal)))
           : goal;
         velocity = 0;
-        skipping.current = false;
+        directed.current = skipping.current = false;
       } else {
-        const speed = 5.25;
+        const speed = directed.current ? 5.25 : 7.5;
+        if (velocity * gap < 0) velocity = 0;
         const limit = skipping.current
           ? Math.max(1.65, Math.abs(gap) * 2.3)
-          : 1.48;
+          : directed.current
+            ? 1.22
+            : position < 6
+              ? 0.78
+              : 1.02;
         const decay = Math.exp(-speed * dt);
         const weight = (velocity - speed * gap) * dt;
         const delta = gap + (weight - gap) * decay;
@@ -208,7 +251,7 @@ export default function Journey({ controller }) {
         innerWidth !== lastWidth ||
         innerHeight !== lastHeight
       ) {
-        world.draw(travel - 1, yaw, zoom);
+        world.draw(Math.min(travel, last - 1) - 1, yaw, zoom, lastTravel === -1);
         lastTravel = travel;
         lastYaw = yaw;
         lastZoom = zoom;
@@ -222,9 +265,25 @@ export default function Journey({ controller }) {
         (!motion.matches && position !== goal)
       )
         frame = requestAnimationFrame(draw);
-      else frame = 0;
+      else {
+        frame = 0;
+        const delay = !motion.matches && travel >= 1 && active !== last && world.idleDelay();
+        if (delay) rippleTimer = setTimeout(() => {
+          lastTravel = -1;
+          wake();
+        }, delay);
+      }
     }
+    let fallbackMode = false;
     function wake() {
+      if (fallbackMode) {
+        show(
+          Math.round(
+            locationAt(Math.max(0, Math.min(distance, offset() / step()))),
+          ),
+        );
+        return;
+      }
       if (!frame && world && (!layer || layer.open)) {
         previous = performance.now() - 8;
         frame = requestAnimationFrame(draw);
@@ -282,6 +341,8 @@ export default function Journey({ controller }) {
       lastTravel = undefined;
       layer.scrollTop = 0;
       position = 0;
+      previousOffset = 0;
+      directed.current = skipping.current = false;
       elapsed = 0;
       velocity = 0;
       yaw = startTurn;
@@ -310,6 +371,7 @@ export default function Journey({ controller }) {
       }
       if (!layer.open) return;
       layer.querySelector(".soundSwitch[aria-pressed=true]")?.click();
+      clearTimeout(rippleTimer);
       cancelAnimationFrame(frame);
       frame = 0;
       auto = false;
@@ -332,8 +394,11 @@ export default function Journey({ controller }) {
         if (closed) return;
         world = await createWorld(canvas.current);
         if (closed) return world.dispose();
+        // Prewarm each altitude on direct visits as well as gateway visits.
+        world.draw(-0.37);
+        world.draw(1);
+        world.draw(-1);
         if (layer) {
-          world.draw(1);
           preview();
           window.dispatchEvent(new Event("astra:world-ready"));
           delete orb.dataset.pending;
@@ -344,20 +409,28 @@ export default function Journey({ controller }) {
         setStatus("");
       })
       .catch((error) => {
-        console.error(error);
+        if (closed) return;
+        fallbackMode = true;
+        console.warn("Using program navigation without WebGL", error);
         if (layer && !closed) {
           window.dispatchEvent(new Event("astra:world-ready"));
           delete orb.dataset.pending;
           const fallback = () => {
+            show(2);
             history.pushState({ astraTrip: true }, "", "/explore");
             layer.showModal();
+            layer.scrollTop = unitsAt(2) * step();
             setEntered(true);
             setFlying(false);
           };
           controller({ enter: fallback });
           if (pending) fallback();
         }
-        if (!closed) setStatus("3D unavailable · Use the program menu");
+        if (!layer) {
+          scroller.scrollTo(0, unitsAt(2) * step());
+          show(2);
+        }
+        setStatus("3D unavailable · Use the program menu");
       });
     scroller.addEventListener("scroll", wake);
     window.addEventListener("resize", wake);
@@ -366,6 +439,7 @@ export default function Journey({ controller }) {
       for (const [key, fn] of Object.entries(events))
         surface.removeEventListener(key, fn);
       inputs.forEach((type) => window.removeEventListener(type, interrupt));
+      clearTimeout(rippleTimer);
       cancelAnimationFrame(frame);
       world?.dispose();
       scroller.removeEventListener("scroll", wake);
@@ -383,6 +457,7 @@ export default function Journey({ controller }) {
           tabIndex={entered ? 0 : -1}
           aria-label="3D world. Drag or use left and right arrows to look around. Enter to zoom, Escape to reset."
         />
+        <div className="flightCoords" aria-hidden="true" />
         <Monitor
           visible={entered && !flying && ready && !status && index === 0}
         />
@@ -401,7 +476,7 @@ export default function Journey({ controller }) {
                   : undefined
               }
             >
-              Back
+              <span aria-hidden="true">← </span>Back
             </Link>
             <label className="programPicker">
               <svg
@@ -426,7 +501,7 @@ export default function Journey({ controller }) {
               >
                 {stops.map((s, i) => (
                   <option value={i} key={s.name}>
-                    {i > 2 ? i - 2 + ". " + s.name : s.name}
+                    {i > 2 && i < last ? i - 2 + ". " + s.name : s.name}
                   </option>
                 ))}
               </select>
@@ -434,17 +509,28 @@ export default function Journey({ controller }) {
           </header>
         )}
         {status && <div role="status">{status}</div>}
-        <footer>
+        <footer className={index === last ? "journeyEnd" : undefined}>
           <div aria-live="polite">
             {index === 2 && !status && (
               <span className="gateHint">
                 Drag to look around · Scroll or tap Next
               </span>
             )}
+            {index === last && (
+              <>
+                <small className="venueCount">ASTRA ’27 · {last - 3} venues</small>
+                <h1>End of journey</h1>
+                <Link href="/#portals" onClick={controller ? (e) => {
+                  e.preventDefault();
+                  history.back();
+                } : undefined}>Back to home</Link>
+                <Link href="/festival">Register</Link>
+              </>
+            )}
             {stop.id && (
               <>
                 <small className="venueCount">
-                  {String(index - 2).padStart(2, "0")} / {last - 2}
+                  {String(index - 2).padStart(2, "0")} / {last - 3}
                 </small>
                 <h1 key={index}>{stop.name}</h1>
 
@@ -452,12 +538,12 @@ export default function Journey({ controller }) {
               </>
             )}
           </div>
-          {(index >= 2 || status) && (
+          {(ready || status) && (
             <nav aria-label="Venue navigation">
-              {[-1, 1].map((d) => (
+              {(index === last ? [-1] : [-1, 1]).map((d) => (
                 <button
                   key={d}
-                  aria-label={d < 0 ? "Previous stop" : "Next stop"}
+                  aria-label={d < 0 ? "Previous stop" : index === last - 1 ? "Finish journey" : "Next stop"}
                   disabled={index + d < 0 || index + d > last}
                   onClick={() => {
                     if (status) show(index + d);
@@ -466,7 +552,15 @@ export default function Journey({ controller }) {
                 >
                   <span aria-hidden="true">{d < 0 ? "↑" : "↓"}</span>
                   <strong>
-                    {d < 0 ? "Previous" : index === 2 ? "Next · Enter" : "Next"}
+                    {d < 0
+                      ? "Previous"
+                      : index === 0
+                        ? "Descend"
+                        : index === 1
+                          ? "To gate"
+                          : index === 2
+                            ? "Next · Enter"
+                            : index === last - 1 ? "Finish" : "Next"}
                   </strong>
                 </button>
               ))}

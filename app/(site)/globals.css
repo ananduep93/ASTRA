@@ -3815,3 +3815,21 @@ button.squad-row:focus-visible .squad-name {
     font-size: clamp(3rem, 6vw, 6.5rem);
   }
 }
+
+/* Public festival navigation. */
+body :is(.reg-page .reg-home,.reg-screen-bar .back-btn,.gateway .returnGate,.fx-nav .astra-return,.astra-cinematic .intro-return){
+ display:inline-flex;align-items:center;justify-content:center;gap:6px;
+ min-height:44px;border-radius:99px;padding:0 16px;
+ border:1px solid #d5ffe34a;color:#edfff4;background:#071612eb;
+ font:600 14px/1.2 var(--astra-font-body),sans-serif;
+ letter-spacing:normal;text-transform:none;cursor:pointer;text-decoration:none;
+}
+body :is(.reg-home,.reg-screen-bar .back-btn,.returnGate,.astra-return):is(:hover,:focus-visible){
+ border-color:#a1ecc3;color:#bcffd6;background:#123126;
+}
+.fx-nav .astra-return:after{display:none}
+@media(max-width:460px){
+ body .fx-nav .astra-return{padding:0 10px;font-size:13px}
+}
+
+.astra-cinematic .intro-return{position:absolute;top:max(1rem,env(safe-area-inset-top));left:1rem;z-index:5;pointer-events:auto}

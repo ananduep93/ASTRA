@@ -33,6 +33,11 @@ export default function Providers({ children }) {
         lerp: scrollConfig.lerp,
         wheelMultiplier: scrollConfig.wheelMultiplier,
         touchMultiplier: scrollConfig.touchMultiplier,
+        virtualScroll(event) {
+          if (location.pathname !== "/" || event.event.type !== "wheel") return;
+          const cap = innerHeight * .28;
+          event.deltaY = Math.max(-cap, Math.min(cap, event.deltaY * .76));
+        },
         syncTouch: false, // never take over touch: phones keep their own native scrolling
       });
       setLenis(lenis);

@@ -159,40 +159,33 @@ html.fx-js.fx-seen .fxl {
   }
 }
 html.fx-loading .fxl { animation: none; }
-.fxl-wing {
-  position:absolute;
-  inset:0 50% 0 0;
-  background:
-    radial-gradient(ellipse at 100% 50%,#144635 0%,#061b16 42%,#010605 82%),
-    #010605;
-  border-right:1px solid #9eebbf35;
-  box-shadow: 0 0 40px #59fbc44d;
+html.fx-js .fxl {
+ background: radial-gradient(ellipse 42% 55% at 50% 44%, #0e3427, #04120f 55%, #010605);
+ overflow:hidden;
 }
-.fxl-wing + .fxl-wing { inset:0 0 0 50%; background:radial-gradient(ellipse at 0% 50%,#144635 0%,#061b16 42%,#010605 82%); border-right:none; border-left:1px solid #9eebbf35; }
-.fxl-center {
-  position:absolute; inset:0;
-  display:grid;place-content:center;justify-items:center;gap:2.5svh;
-  color:#ecfff7;
-}
-.fxl-dial {
-  position:relative;
-  width:min(62vw,41svh,380px);
-  aspect-ratio:1;
-  display:grid;place-items:center;
-  background:radial-gradient(circle,#0c392d,#04120e 56%,transparent 57%);
-}
-.fxl-dial svg { position:absolute;width:100%;height:100%;color:#d0b989; }
-.fxl-ring { stroke:#93ffd3; filter:drop-shadow(0 0 4px #23efa8); }
-.fxl-dial .fxl-mark { width:46%; height:auto; }
-.fxl-name { font:600 clamp(12px,1vw,18px) var(--font-d);letter-spacing:.48em;text-indent:.48em; }
-.fxl-count { font:500 14px monospace;letter-spacing:.16em;color:#9ef9cf; }
-@media (prefers-reduced-motion:no-preference){
-  .fxl-orbit { transform-box:fill-box; transform-origin:center; animation:fxl-turn 16s linear infinite; }
-  .fxl-mark { animation:fxl-pulse 1.7s ease-in-out infinite alternate; }
-  @keyframes fxl-turn { to {rotate:360deg} }
-  @keyframes fxl-pulse { from {opacity:.68;scale:.94} to {opacity:1;scale:1.02} }
-}
+.fxl-center {position:absolute; inset:0;display:grid;place-content:center;justify-items:center;gap:5svh;color:#effff7}
 
+.fxl-ward {
+  position:relative;
+  width:min(79vw,52svh,460px);
+  aspect-ratio:1;
+  margin-bottom:-4svh;
+  mix-blend-mode:screen;
+  object-fit:contain;
+}
+.fxl-center:before {
+  position:absolute;
+  content:"";
+  inset:0;
+  background:linear-gradient(90deg,#01050563,transparent 50%,#01050563),url(/gate/citadel.webp) 24% center/cover;
+  opacity:.21;
+}
+.fxl-center .fxl-caption {position:relative}
+.fxl-caption{display:grid;justify-items:center;gap:16px;width:min(60vw,300px)}
+.fxl-name{font:900 clamp(34px,6svh,72px)/1 var(--font-big-shoulders),sans-serif;letter-spacing:.21em;text-indent:.21em}
+.fxl-track{width:100%;height:2px;background:#53665866}
+.fxl-track i{display:block;width:100%;height:100%;background:linear-gradient(90deg,#418065,#baffda,#f1d49f);box-shadow:0 0 10px #42faac;transform:scaleX(0);transform-origin:left}
+.fxl-count{font:500 13px monospace;letter-spacing:.18em;color:#e0d0a6}
 /* ---------------------------------------------------------------- nav */
 .fx-nav {
   position: fixed;
@@ -1514,8 +1507,7 @@ html.fx-js .fxh-word:not([data-fitted]) {
     top: 50%;
     width: 100%;
     text-align: center;
-    transform: translate3d(-50%, -50%, 0);
-    will-change: transform, opacity;
+    transform: translate(-50%, -50%);
   }
   html.fx-js .fxt-photos {
     position: absolute;
@@ -1576,10 +1568,10 @@ html.fx-js .fxh-word:not([data-fitted]) {
     }
   }
 
-  /* reels: slides over the last photo; the reels swing into a row */
+  /* About precedes the reels. Start their scrub only after the text clears. */
   html.fx-js .fxr {
-    height: 380svh; /* the last 120svh hold the stage for the web pull (HOLD in ReelStage.jsx) */
-    margin-top: -100svh;
+    height: 440svh; /* the last 120svh hold the stage for the web pull (HOLD in ReelStage.jsx) */
+    margin-top: 0;
   }
   html.fx-js .fxr-stage {
     position: sticky;
@@ -1607,7 +1599,7 @@ html.fx-js .fxh-word:not([data-fitted]) {
   }
   @media (max-width: 700px) {
     html.fx-js .fxr {
-      height: 440svh;
+      height: 510svh;
     }
     html.fx-js .fxr-reels {
       justify-content: center;
@@ -2758,4 +2750,44 @@ html.fx-js .fxp-warm :is(.fxp-title-line > span, .fxp-intro > *) {
 /* The real words stay for screen readers, and show if the neon cannot draw (no WebGL). */
 .fxr-title:has(.fxr-neon[data-lit]) span {
   color: transparent;
+}
+
+/* The west tower and the hall share the same green stone and brass. */
+.fx .citadel-footer{
+  border-radius:0;color:#ebf6ec;
+  background:#020806;
+  padding-top:0;
+}
+.citadel-footer::before{
+ content:"";position:absolute;inset:0 0 auto;height:min(72vw,85svh);min-height:520px;
+ background:linear-gradient(#020909,transparent 16%,transparent 53%,#020806 99%),
+ linear-gradient(90deg,transparent 25%,#03100ecf 68%),
+ url(/gate/citadel.webp) left center / cover no-repeat;
+ pointer-events:none;
+}
+.citadel-footer>*{position:relative}
+.citadel-footer .fxf-top{
+ min-height:min(75svh,850px);padding:9svh 0 4svh 49%;
+ flex-direction:column;align-items:flex-start;justify-content:center;
+}
+.fx .citadel-footer .fxf-cta{
+ font:900 clamp(64px,8.7vw,176px)/.93 var(--font-big-shoulders),sans-serif;
+ text-transform:uppercase;letter-spacing:-.015em;text-shadow:0 4px 20px #0007;
+}
+.citadel-footer .fxf-cta span:last-child{color:#c8e5bf}
+.citadel-footer .fxf-actions .fx-btn{background:#c9ffda;color:#061811;border:1px solid #d8ffec}
+.citadel-footer .fxf-actions .fx-btn:hover{background:#ffe6b7}
+.citadel-footer .fxf-cols{margin-top:0;border-color:#b9a17477;padding-top:32px}
+.fx .citadel-footer .fxf-cols h3{color:#dcc392}
+.citadel-footer .fxf-word{margin-top:5svh;line-height:.92; font:900 16vw/.99 var(--font-big-shoulders),sans-serif;letter-spacing:.09em;text-indent:.09em}
+.citadel-footer .fxf-l{
+ background:linear-gradient(#c5dccc,#588573 50%,#193c35),url(/gate/castle_brick_01_diff.webp) center / 1.6em;
+ background-blend-mode:hard-light;background-clip:text;color:transparent;
+}
+.citadel-footer .fxf-base{border-top:1px solid #b9a17455;padding:22px 0 8px;color:#b8cbc1}
+@media(max-width:760px){
+ .citadel-footer::before{height:65svh;min-height:420px;background-position:25% center}
+ .citadel-footer .fxf-top{padding:32svh 0 50px;gap:24px;text-align:center;align-items:center}
+ .citadel-footer .fxf-actions{justify-content:center}
+ .citadel-footer .fxf-cols{font-size:14px;overflow-wrap:anywhere}
 }

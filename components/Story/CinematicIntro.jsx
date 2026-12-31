@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { skipEmblemIntro, introStatus } from "@/lib/intro";
 import { endIntro } from "@/lib/siteUi";
@@ -278,6 +279,7 @@ export default function CinematicIntro() {
           <p className="astra-loader-label">Assembling the squad</p>
         </div>
       </div>
+      <Link href="/#enlist" className="intro-return">← Back</Link>
       <button className="astra-cinematic-skip" data-cinematic-skip type="button">Skip intro</button>
     </div>
   );

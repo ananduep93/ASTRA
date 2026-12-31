@@ -3,7 +3,14 @@
   inset: 0;
   z-index: 999999;
   overflow: hidden;
-  background: #010509;
+  background: radial-gradient(ellipse at center, #103024, #010509);
+}
+.passage::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: url(/gate/ward.webp) center/min(68vw, 45svh) auto no-repeat;
+  mix-blend-mode: screen;
 }
 .vista[data-ready] .passage {
   opacity: 0;

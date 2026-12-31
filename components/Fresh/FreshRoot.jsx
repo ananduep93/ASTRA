@@ -52,7 +52,7 @@ function Loader({ onDone,gateway }) {
     window.scrollTo(0, 0);
     lockScroll(true);
     const num = el.querySelector(".fxl-count-num");
-    const ring = el.querySelector(".fxl-ring");
+    const bar = el.querySelector(".fxl-track i");
     const abort = new AbortController();
     const { signal } = abort;
     let target = 0, progress = 0, finished = false, timeline;
@@ -60,7 +60,7 @@ function Loader({ onDone,gateway }) {
       progress += (target - progress) * 0.14;
       if (target - progress < 0.5) progress = target;
       num.textContent = String(Math.round(progress)).padStart(3, "0");
-      ring.style.strokeDashoffset = String(100 - progress);
+      bar.style.transform = "scaleX(" + progress/100 + ")";
     };
     gsap.ticker.add(tick);
     const decode = (src, priority = "auto") => {
@@ -74,6 +74,23 @@ function Loader({ onDone,gateway }) {
       photo.loading = "eager";
       return photo.decode();
     });
+    // Use the same URLs for playback. Keep only compressed bytes in memory,
+    // so slower phones don't have to run three decoders on the loading screen.
+    const emblem = el.querySelector("video");
+    if (!reduced) {
+      emblem.src = "/gate/ward.mp4";
+      emblem.play().catch(()=>{});
+    }
+    const localReels=[];
+    const reels = Array.from(document.querySelectorAll(".fxr video"), async video=>{
+      const response=await fetch(video.src,{signal,priority:"low"});
+      if (!response.ok) return;
+      const data=await response.blob();
+      if (signal.aborted || finished || !video.paused) return;
+      const url=URL.createObjectURL(data);
+      localReels.push(url);
+      video.src=url;
+    });
     const posters = Array.from(document.querySelectorAll(".fxr video[poster]"), video => decode(video.poster));
     const world = new Promise(resolve => {
       if (document.querySelector(".worldShell[data-live]")) resolve();
@@ -81,8 +98,8 @@ function Loader({ onDone,gateway }) {
     });
     // Weight the first rendered WebGL frame separately from the gallery.
     const groups = [
-      [art, 34], [[document.fonts.ready, decode(brand.mark), decode("/gate/cloud-bank.svg")], 10],
-      [[...gallery, ...posters], 20], [[world], 35],
+      [art, 34], [[document.fonts.ready, decode(brand.mark), decode("/gate/cloud-bank.svg"), decode("/gate/citadel.webp"),decode("/gate/ward.webp","high")], 10],
+      [[...gallery, ...posters], 10], [reels,20], [[world], 25],
     ];
     const tasks = groups.flatMap(([items, weight]) =>
       items.map(task => task.catch(() => {}).then(() => {
@@ -99,6 +116,7 @@ function Loader({ onDone,gateway }) {
       timeline = gsap.timeline({
         delay: reduced ? 0 : 0.28,
         onComplete() {
+          emblem.pause();
           el.style.display = "none";
           gsap.ticker.remove(tick);
           html.classList.remove("fx-loading");
@@ -110,17 +128,19 @@ function Loader({ onDone,gateway }) {
       });
       if (reduced) timeline.to(el, { opacity: 0, duration: 0.15 });
       else timeline
-        .to(el.querySelector(".fxl-center"), { scale: 1.14, opacity: 0, duration: 0.45, ease: "power2.in" })
-        .to(el.querySelectorAll(".fxl-wing"), { xPercent: i => i ? 101 : -101, duration: 1, ease: "power3.inOut" }, 0.27);
+        .to(el.querySelector(".fxl-ward"),{scale:2.9,opacity:0,duration:.82,ease:"power3.in"})
+        .to(el.querySelector(".fxl-caption"),{y:25,opacity:0,duration:.38},0)
+        .to(el,{opacity:0,duration:.55},.38);
     };
-    const minWait = new Promise(resolve => setTimeout(resolve, reduced ? 0 : 1450));
+    const minWait = new Promise(resolve => setTimeout(resolve, reduced ? 0 : 2200));
     // Never strand a visitor if a remote request stalls.
-    const failsafe = setTimeout(finish, 45000);
+    const failsafe = setTimeout(finish, 90000);
     Promise.all([...tasks, minWait]).then(finish);
     html.classList.add("fx-loading");
     return () => {
       finished = true;
       abort.abort();
+      localReels.forEach(url=>URL.revokeObjectURL(url));
       clearTimeout(failsafe);
       timeline?.kill();
       gsap.ticker.remove(tick);
@@ -132,24 +152,13 @@ function Loader({ onDone,gateway }) {
   if (!gateway) return null;
   return (
     <div ref={root} className="fxl" role="status" aria-label="Loading ASTRA 2027">
-      <div className="fxl-wing" />
-      <div className="fxl-wing" />
       <div className="fxl-center" aria-hidden="true">
-        <div className="fxl-dial">
-          <svg viewBox="-120 -120 240 240" fill="none" stroke="currentColor">
-            <circle r="112" strokeWidth=".5" opacity=".35" />
-            <circle r="103" strokeWidth="6" strokeDasharray=".65 4.5" opacity=".55" />
-            <circle r="90" strokeWidth=".5" opacity=".6"/>
-            <g className="fxl-orbit">
-              {[0,90,180,270].map(angle => <path key={angle} transform={"rotate("+angle+")"} d="M0 -118L5 -106L0 -94L-5 -106Z" fill="#142f22" />)}
-              <circle r="84" strokeDasharray="42 90" />
-            </g>
-            <circle className="fxl-ring" transform="rotate(-90)" r="97" pathLength="100" strokeDasharray="100" strokeDashoffset="100" strokeWidth="2" />
-          </svg>
-          <Image className="fxl-mark" src={brand.mark} width={brand.markSize[0]} height={brand.markSize[1]} alt="" loading="eager" unoptimized />
+        <video className="fxl-ward" muted playsInline loop poster="/gate/ward.webp" preload="none" />
+        <div className="fxl-caption">
+          <span className="fxl-name">ASTRA</span>
+          <span className="fxl-track"><i /></span>
+          <span className="fxl-count"><span className="fxl-count-num">000</span>%</span>
         </div>
-        <span className="fxl-name">ASTRA 2027</span>
-        <span className="fxl-count"><span className="fxl-count-num">000</span>%</span>
       </div>
     </div>
   );
@@ -200,8 +209,7 @@ function Nav() {
         <span>ASTRA<em>’27</em></span>
       </Link>
       <nav className="fx-nav-links" aria-label="Main">
-        <Link href="/programs" className="fx-nav-link">Programs</Link>
-        <Link href="/#enlist" className="fx-nav-link">Back</Link>
+        <Link href="/#enlist" className="fx-nav-link astra-return"><span aria-hidden="true">←</span> Back</Link>
         <a href="/register" onClick={toRegister} className="fx-nav-cta">
           <span>{COPY.nav.register}</span>
         </a>

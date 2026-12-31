@@ -6,7 +6,7 @@ export function kingdom(scene, noise, random, roots, materials, segments) {
   const smooth = T.MathUtils.smoothstep;
   function height(x, z) {
     const d = Math.hypot(x, z - 60);
-    const outer = smooth(d, 390, 930);
+    const outer = smooth(d + 95 * (noise(x / 210, z / 230) - 0.5), 390, 930);
     const valley = smooth(Math.abs(x + 90 * Math.sin(z * 0.007)), 80, 560);
     const ridge = z > 0 ? valley : 1;
     const warp = noise(x / 400, z / 400) * 130;
@@ -26,7 +26,8 @@ export function kingdom(scene, noise, random, roots, materials, segments) {
   const points = land.attributes.position;
   const colors = [];
   const color = new T.Color(),
-    granite = new T.Color(0xabb1b3),
+    woodland = new T.Color(0x243f34),
+    granite = new T.Color(0x84999a),
     ice = new T.Color(0xd6e5e8);
   for (let i = 0; i < points.count; i++) {
     const x = points.getX(i),
@@ -37,10 +38,12 @@ export function kingdom(scene, noise, random, roots, materials, segments) {
     land.attributes.uv.setXY(i, x / 120, z / 120);
     const snow = y + 65 * noise(x / 60, z / 60);
     color
-      .setHex(0x839373)
+      .setHex(0x5c715c)
       .lerp(granite, smooth(snow, 145, 290))
       .lerp(ice, smooth(snow, 340, 493));
-    color.multiplyScalar(0.61 + 0.65 * noise(x / 120, z / 120));
+    const moss = noise(x / 160, z / 190);
+    color.lerp(woodland, (1 - smooth(snow, 80, 215)) * (0.52 + 0.47 * moss));
+    color.multiplyScalar(0.54 + 0.65 * noise(x / 120, z / 120));
     colors.push(...color.toArray());
     if (
       y > 30 &&
@@ -54,6 +57,33 @@ export function kingdom(scene, noise, random, roots, materials, segments) {
   }
   land.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
   land.computeVertexNormals();
+  // Blend moss into flatter slopes and bake crevice darkening into the
+  // terrain vertices. No depth buffer sampling or extra pass on phones.
+  const albedo = land.attributes.color;
+  const normal = land.attributes.normal;
+  const pitch = segments + 1;
+  for (let j = 1; j < segments; j++)
+    for (let i = 1; i < segments; i++) {
+      const k = j * pitch + i;
+      const dip =
+        0.25 *
+          (points.getY(k - 1) +
+            points.getY(k + 1) +
+            points.getY(k - pitch) +
+            points.getY(k + pitch)) -
+        points.getY(k);
+      const slope = 1 - Math.abs(normal.getY(k));
+      const shade = 1 - 0.36 * smooth(dip, 1, 33);
+      color.fromBufferAttribute(albedo, k);
+      color.lerp(
+        woodland,
+        0.36 *
+          (1 - smooth(slope, 0.09, 0.37)) *
+          (1 - smooth(points.getY(k), 170, 340)),
+      );
+      color.multiplyScalar(shade);
+      albedo.setXYZ(k, color.r, color.g, color.b);
+    }
   const mountains = new T.Mesh(
     land,
     new T.MeshPhongMaterial({

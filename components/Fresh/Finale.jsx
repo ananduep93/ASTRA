@@ -4,7 +4,7 @@
  * ABOUT + FOOTER (2026-12-21 redesign).
  *  - About: the organisers' sentence, word for word, brightening word by word as you scroll
  *    (opacity per word from the scroll; no layout work).
- *  - Footer: an accent-blue sheet slides up; "ASTRA 2027" in huge ink letters rises in letter by
+ *  - Footer: citadel backdrop; "ASTRA 2027" in huge ink letters rises in letter by
  *    letter as it arrives (scroll-linked), with the big Register button and the facts: when, where
  *    (Google Maps), the coordinators, the policies Razorpay needs, and Back to top.
  * Facts come from data/site.js only (TBA while empty).
@@ -29,7 +29,7 @@ const REST = aboutCopy.rest.split(" ");
 const WORD = "ASTRA";
 const YEAR = "2027";
 
-export default function Finale() {
+export default function Finale({ children }) {
   const about = useRef(null);
   const foot = useRef(null);
 
@@ -105,7 +105,8 @@ export default function Finale() {
         </dl>
       </section>
 
-      <footer ref={foot} className="fxf" data-tone="accent" aria-labelledby="fxf-title">
+      {children}
+      <footer ref={foot} className="fxf citadel-footer" data-tone="dark" aria-labelledby="fxf-title">
         <div className="fxf-top">
           <h2 id="fxf-title" className="fxf-cta">
             {COPY.footer.cta.map((l) => (

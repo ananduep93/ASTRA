@@ -76,7 +76,13 @@ export default function PhotoTunnel() {
       const tz = cam;
       const ta = 1 - clamp01((tz - g.persp * 0.35) / (g.persp * 0.45));
       const reveal = clamp01((tz - g.persp * 0.5) / (g.persp * 0.4)); // the photos come up as the title goes
-      title.current.style.transform = `translate3d(-50%,-50%,${Math.min(tz, g.persp * 0.9).toFixed(1)}px)`;
+      // Keep the title off the perspective near plane. A hidden 10x layer
+      // can retain clipped raster tiles when scrolling back from the footer.
+      const scale = 1 + 0.65 * easeInOut(clamp01(tz / (g.persp * 0.8)));
+      title.current.style.visibility = ta > 0 ? "visible" : "hidden";
+      title.current.style.transform = ta === 0 || tz === 0
+        ? "translate(-50%, -50%)"
+        : `translate(-50%, -50%) scale(${scale.toFixed(4)})`;
       title.current.style.opacity = ta.toFixed(3);
       let cap = -1;
       // The first photos all come up together. Each big picture costs the graphics card a moment the first time
