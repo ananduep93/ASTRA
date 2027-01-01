@@ -155,8 +155,22 @@ export default function Journey({ controller }) {
       surface.addEventListener(key, fn);
     let lastTravel, lastYaw, lastZoom, lastWidth, lastHeight;
     let rippleTimer;
+    let idleUntil = 0;
+    let nextFrame = 0;
+    // Keep input and camera time in sync on 90/120/144 Hz panels without
+    // rendering the full valley at the maximum display refresh rate.
+    const period = 1000 / 60;
     function draw(now) {
       clearTimeout(rippleTimer);
+      if (document.hidden) {
+        frame = 0;
+        return;
+      }
+      if (now + 1 < nextFrame) {
+        frame = requestAnimationFrame(draw);
+        return;
+      }
+      nextFrame = Math.max(nextFrame + period, now + period * .5);
       const dt = frame
         ? Math.max(0, Math.min(0.06, (now - previous) / 1000))
         : 1 / 60;
@@ -251,6 +265,7 @@ export default function Journey({ controller }) {
         innerWidth !== lastWidth ||
         innerHeight !== lastHeight
       ) {
+        if (lastTravel !== -1) idleUntil = now + 3500;
         world.draw(Math.min(travel, last - 1) - 1, yaw, zoom, lastTravel === -1);
         lastTravel = travel;
         lastYaw = yaw;
@@ -267,7 +282,7 @@ export default function Journey({ controller }) {
         frame = requestAnimationFrame(draw);
       else {
         frame = 0;
-        const delay = !motion.matches && travel >= 1 && active !== last && world.idleDelay();
+        const delay = now < idleUntil && !motion.matches && travel >= 1 && active !== last && world.idleDelay();
         if (delay) rippleTimer = setTimeout(() => {
           lastTravel = -1;
           wake();
@@ -284,13 +299,14 @@ export default function Journey({ controller }) {
         );
         return;
       }
-      if (!frame && world && (!layer || layer.open)) {
+      if (!document.hidden && !frame && world && (!layer || layer.open)) {
         previous = performance.now() - 8;
         frame = requestAnimationFrame(draw);
       }
     }
     const orb = layer && document.querySelector(".planetBay .orb");
     let pending = false;
+    let previewWidth = 0, previewHeight = 0;
     function preview(x = 0, y = 0, scroll = 0, reveal) {
       if (!layer || layer.open || !world) return;
       const opacity =
@@ -298,13 +314,14 @@ export default function Journey({ controller }) {
       layer.style.opacity = String(opacity);
       if (opacity === 0 && layer.dataset.live) return;
       const box = orb.getBoundingClientRect();
-      const diameter =
-        (innerHeight * Math.min(1, innerWidth / innerHeight)) /
-        ((innerWidth / innerHeight < 0.85 ? 2.56 : 3.14) *
-          Math.tan(((innerWidth < innerHeight ? 68 : 52) * Math.PI) / 360));
+      // Size the projection to the actual dialog, including mobile browser chrome.
+      const width = layer.clientWidth, height = layer.clientHeight;
+      if (!width || !height || !box.width) return;
+      const diameter = Math.min(width,height) /
+        ((width/height < .85 ? 2.56 : 3.14)*Math.tan(((width<height?68:52)*Math.PI)/360));
       const scale = box.width / diameter;
-      const dx = box.left + box.width / 2 - innerWidth / 2,
-        dy = box.top + box.height / 2 - innerHeight / 2;
+      const dx = box.left + box.width / 2 - width / 2,
+        dy = box.top + box.height / 2 - height / 2;
       layer.style.transform =
         "translate(" + dx + "px," + dy + "px) scale(" + scale + ")";
       layer.style.clipPath = "circle(" + diameter * 0.517 + "px at center)";
@@ -313,8 +330,10 @@ export default function Journey({ controller }) {
       const turn = motion.matches
         ? 0
         : Math.round((x * 0.44 + scroll * 0.8 + y * 0.14) * 90) / 90;
-      if (layer.dataset.turn !== String(turn)) {
-        world.draw(-1, turn);
+      if (layer.dataset.turn !== String(turn) || width !== previewWidth || height !== previewHeight) {
+        previewWidth = width;
+        previewHeight = height;
+        world.draw(-1, turn, 0, false, true);
         layer.dataset.turn = String(turn);
       }
       orb.dataset.live = "true";
@@ -395,9 +414,9 @@ export default function Journey({ controller }) {
         world = await createWorld(canvas.current);
         if (closed) return world.dispose();
         // Prewarm each altitude on direct visits as well as gateway visits.
-        world.draw(-0.37);
-        world.draw(1);
-        world.draw(-1);
+        world.draw(-0.37, 0, 0, false, !!layer);
+        world.draw(1, 0, 0, false, !!layer);
+        if (!layer) world.draw(-1);
         if (layer) {
           preview();
           window.dispatchEvent(new Event("astra:world-ready"));
@@ -432,6 +451,14 @@ export default function Journey({ controller }) {
         }
         setStatus("3D unavailable · Use the program menu");
       });
+    function visibility() {
+      if (document.hidden) {
+        clearTimeout(rippleTimer);
+        cancelAnimationFrame(frame);
+        frame = 0;
+      } else wake();
+    }
+    document.addEventListener("visibilitychange", visibility);
     scroller.addEventListener("scroll", wake);
     window.addEventListener("resize", wake);
     return () => {
@@ -442,6 +469,7 @@ export default function Journey({ controller }) {
       clearTimeout(rippleTimer);
       cancelAnimationFrame(frame);
       world?.dispose();
+      document.removeEventListener("visibilitychange", visibility);
       scroller.removeEventListener("scroll", wake);
       window.removeEventListener("popstate", restore);
       window.removeEventListener("resize", wake);

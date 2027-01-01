@@ -55,6 +55,20 @@ export function project(mesh, scale) {
   g.setAttribute("uv", new T.BufferAttribute(uv, 2));
 }
 
+// Reuse the albedo sample for weathering. Mortar and shaded cracks scatter
+// more light than dressed stone, with no extra sampler or texture allocation.
+export function weatherStone(material) {
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <roughnessmap_fragment>",
+      `#include <roughnessmap_fragment>
+      float polish = smoothstep(.045,.36,diffuseColor.g);
+      roughnessFactor = mix(.98,.64,polish);
+      diffuseColor.rgb *= mix(vec3(.77,.82,.74),vec3(1.),polish);`,
+    );
+  };
+}
+
 export function galleries(scene, materials) {
   const groups = new Map();
   const stone = new T.MeshStandardMaterial({
@@ -65,6 +79,8 @@ export function galleries(scene, materials) {
     ...materials.slate,
     color: 0xb3bbbf,
   });
+  weatherStone(stone);
+  weatherStone(ledge);
   const glass = new T.MeshStandardMaterial({
     color: 0x392913,
     emissive: 0xffb65e,
@@ -82,11 +98,14 @@ export function galleries(scene, materials) {
   arch.quadraticCurveTo(1, 4, 0, 4.7);
   arch.quadraticCurveTo(-1, 4, -1, 3);
   arch.closePath();
-  const pane = new T.ExtrudeGeometry(arch, {
-    depth: 0.18,
-    bevelEnabled: false,
-    curveSegments: 6,
-  });
+  // The back and edges sit inside the wall. Only draw the lit pane.
+  const pane = new T.ShapeGeometry(arch, 4);
+  glass.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <emissivemap_fragment>",
+      "#include <emissivemap_fragment>\n totalEmissiveRadiance *= 1. - .86*smoothstep(115.,420.,length(vViewPosition));",
+    );
+  };
   const box = new T.BoxGeometry();
   function put(material, geom, matrix) {
     if (!groups.has(material)) groups.set(material, { geom, matrices: [] });
@@ -130,7 +149,7 @@ export function galleries(scene, materials) {
       part(ledge, -span * 0.47, height + 1, 1.6, 2.1, 0.9, 3);
       for (const u of [-2.65, 0, 2.65]) {
         const h = (height - 5) / 4.7;
-        part(glass, u, 3, 1.52, 0.81, h, 1, pane);
+        part(glass, u, 3, 1.64, 0.81, h, 1, pane);
         part(frame, u, 3 + 2 * h, 1.77, 0.13, 4 * h, 0.14);
         part(frame, u, 3 + 2.75 * h, 1.77, 1.65, 0.14, 0.15);
         part(ledge, u, 2.8, 1.7, 2.3, 0.42, 0.95);

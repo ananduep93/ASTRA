@@ -1,5 +1,5 @@
 import { riverSurface } from "./River";
-import { galleries, surfaces, project } from "./Architecture";
+import { galleries, surfaces, project, weatherStone } from "./Architecture";
 import { fly } from "./Flight";
 import { kingdom } from "./Kingdom";
 import { createOrbit, field, planetNoise } from "./Orbit";
@@ -30,7 +30,7 @@ function ground(x, z) {
   return mix(row(Math.floor(v)), row(Math.floor(v) + 1), v % 1);
 }
 // Solid tapered trunks with folded sprays of needles distributed radially.
-function forest(scene, roots, rand, materials, profile) {
+function forest(scene, roots, rand, materials, profile, noise) {
   const tree = new T.InstancedMesh(
     new T.CylinderGeometry(0.002, 0.019, 1, 6),
     new T.MeshLambertMaterial({ color: 0x504233 }),
@@ -40,7 +40,7 @@ function forest(scene, roots, rand, materials, profile) {
   const vertices = [],
     uv = [],
     colors = [];
-  const count = profile.compact ? 16 : profile.mobile ? 30 : 48;
+  const count = profile.compact ? 12 : profile.mobile ? 22 : 32;
   for (let i = 0; i < count; i++) {
     const u = i / count,
       y = 0.15 + 0.8 * u,
@@ -87,7 +87,7 @@ function forest(scene, roots, rand, materials, profile) {
     roots.size,
   );
   const stones = new T.InstancedMesh(
-    new T.DodecahedronGeometry(1),
+    new T.IcosahedronGeometry(1),
     new T.MeshLambertMaterial({ color: 0x465249, flatShading: true }),
     roots.size,
   );
@@ -135,7 +135,9 @@ function forest(scene, roots, rand, materials, profile) {
       })
     )
       continue;
-    if (profile.compact && rand() < 0.26) continue;
+    // Related patches of dense growth and open ground across all quality levels.
+    const cover = T.MathUtils.smoothstep(noise(x / 62, z / 81), 0.19, 0.72);
+    if (rand() > (profile.compact ? 0.51 : 0.69) + 0.36 * cover) continue;
     const height = 8 + rand() ** 1.22 * 22,
       angle = rand() * Math.PI;
     dummy.position.set(x, y, z);
@@ -143,7 +145,9 @@ function forest(scene, roots, rand, materials, profile) {
     const width = height * (0.74 + rand() * 0.72);
     dummy.scale.set(width, height, width);
     dummy.updateMatrix();
-    shadow(x + height * 0.21, z + height * 0.1, width * 0.62, 0.36);
+    // Ambient contact at the root plus a soft directional penumbra.
+    shadow(x, z, width * 0.46, 0.38);
+    shadow(x + height * 0.35, z + height * 0.19, width * 0.63, 0.31);
     boughs.setMatrixAt(n, dummy.matrix);
     boughs.setColorAt(
       n,
@@ -178,7 +182,7 @@ function forest(scene, roots, rand, materials, profile) {
       const u = 128 + Math.round(pt.x / 5),
         v = 128 + Math.round(pt.z / 5);
       if (u < 0 || v < 0 || u >= 256 || v >= 256) continue;
-      const value = 1 - 0.64 * Math.min(1, shade[v * 256 + u]);
+      const value = 0.34 + 0.66 * Math.exp(-shade[v * 256 + u]);
       color.setXYZ(
         i,
         color.getX(i) * value,
@@ -187,13 +191,13 @@ function forest(scene, roots, rand, materials, profile) {
       );
     }
   });
-  if (!profile.mobile) scene.add(stones);
+
   // One atlas draw for the whole forest. Rotate each sprite towards the
   // camera in view space, including when looking straight down from orbit.
   const quad = new T.PlaneGeometry(1, 1);
   const foliage = new T.MeshBasicMaterial({
     map: materials.needles,
-    alphaTest: 0.42,
+    alphaTest: 0.37,
   });
   const breeze = { value: 0 };
   foliage.onBeforeCompile = (shader) => {
@@ -242,12 +246,26 @@ function forest(scene, roots, rand, materials, profile) {
   canopy.count = total;
   scene.add(canopy);
   // Reuse the original instance buffers for nearby trunks and branches.
-  const details = [tree, boughs];
+  const details = profile.mobile ? [tree, boughs] : [tree, boughs, stones];
+  // The billboard canopy stays in place. Shrink secondary detail into it
+  // before dropping a tree from the nearby instance buffer.
+  const reach = profile.compact ? 92 : profile.mobile ? 142 : 186;
+  const range = (reach + 16) ** 2;
   const source = details.map((mesh) =>
     mesh.instanceMatrix.array.slice(0, n * 16),
   );
   const shades = boughs.instanceColor.array.slice(0, n * 3);
   for (const mesh of details) {
+    mesh.material.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader.replace(
+        "#include <begin_vertex>",
+        `
+        #include <begin_vertex>
+        float lod = 1.-smoothstep(${reach * 0.74},${reach}.0,distance(cameraPosition,instanceMatrix[3].xyz));
+        transformed.xz *= lod;
+      `,
+      );
+    };
     mesh.frustumCulled = false;
     mesh.castShadow = false;
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
@@ -259,23 +277,30 @@ function forest(scene, roots, rand, materials, profile) {
     stones.dispose();
   }
   const last = new T.Vector3(0, -1e5, 0);
-  return (eye, travel) => {
+  const lastDir = new T.Vector3(),
+    direction = new T.Vector3();
+  return (cam, travel) => {
+    const eye = cam.position;
+    cam.getWorldDirection(direction);
     breeze.value = travel * 2.4;
-    if (eye.distanceToSquared(last) < 18 ** 2) return;
+    if (eye.distanceToSquared(last) < 10 ** 2 && lastDir.dot(direction) > 0.997)
+      return;
+    lastDir.copy(direction);
     last.copy(eye);
-    const range = (profile.compact ? 120 : profile.mobile ? 215 : 310) ** 2;
+
     let k = 0;
     for (let i = 0; i < n; i++) {
       const a = i * 16,
         data = source[0];
+      const dx = data[a + 12] - eye.x,
+        dy = data[a + 13] - eye.y,
+        dz = data[a + 14] - eye.z;
       if (
-        (data[a + 12] - eye.x) ** 2 +
-          (data[a + 13] - eye.y) ** 2 +
-          (data[a + 14] - eye.z) ** 2 >
-        range
+        dx * dx + dy * dy + dz * dz > range ||
+        dx * direction.x + dy * direction.y + dz * direction.z < -46
       )
         continue;
-      for (let j = 0; j < 2; j++)
+      for (let j = 0; j < details.length; j++)
         details[j].instanceMatrix.array.set(
           source[j].subarray(a, a + 16),
           16 * k,
@@ -377,15 +402,15 @@ function dress(scene, model, venues, materials, profile, sample, rand) {
       const point = new T.Vector3();
       let changed = false;
       for (let i = 0; i < pos.count; i++) {
-        point.fromBufferAttribute(pos,i).applyMatrix4(m.matrixWorld);
+        point.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld);
         for (const stop of pads) {
-          const [x,y,z] = stop.base;
-          if (point.y < y - 1 || Math.abs(point.x-x) > 39) continue;
-          const d = Math.hypot(point.x-x,point.z-z);
+          const [x, y, z] = stop.base;
+          if (point.y < y - 1 || Math.abs(point.x - x) > 39) continue;
+          const d = Math.hypot(point.x - x, point.z - z);
           if (d >= 39) continue;
-          point.y = mix(y-1,point.y,T.MathUtils.smoothstep(d,28,39));
+          point.y = mix(y - 1, point.y, T.MathUtils.smoothstep(d, 28, 39));
           point.applyMatrix4(inverse);
-          pos.setXYZ(i,point.x,point.y,point.z);
+          pos.setXYZ(i, point.x, point.y, point.z);
           changed = true;
           break;
         }
@@ -430,7 +455,8 @@ function dress(scene, model, venues, materials, profile, sample, rand) {
     const color =
       palette.find(([pattern]) => pattern.test(name))?.[1] ?? m.material.color;
     const rough = /Grass|Stone|Rock|Granite|Snow/.test(name);
-    const Material = rough ? T.MeshPhongMaterial : T.MeshLambertMaterial;
+    const Material =
+      rough && !profile.compact ? T.MeshPhongMaterial : T.MeshLambertMaterial;
     m.material = new Material({
       color,
       side: T.DoubleSide,
@@ -447,7 +473,7 @@ function dress(scene, model, venues, materials, profile, sample, rand) {
       m.material.color.set(
         grass ? 0x7eaa8d : /Snow/.test(name) ? 0xffffff : 0xb2bcb4,
       );
-      m.material.specular.setHex(0x090908);
+      m.material.specular?.setHex(0x090908);
       project(m, grass ? 19 : 48);
       // Bake low-frequency ground variation into vertices, with no extra texture pass.
       if (grass || /Snow|Granite|Cliff/.test(name)) {
@@ -457,7 +483,24 @@ function dress(scene, model, venues, materials, profile, sample, rand) {
         for (let i = 0; i < p.count; i++) {
           point.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld);
           const patch = sample(point.x / 85, point.z / 68);
-          const shade = (grass ? 0.6 : 0.24) + 0.55 * patch;
+          // Bake a local horizon estimate into concave grass banks.
+          let occlusion = 0;
+          if (grass) {
+            for (const [dx, dz] of [
+              [12, 0],
+              [-12, 0],
+              [0, 12],
+              [0, -12],
+            ]) {
+              occlusion += T.MathUtils.clamp(
+                (ground(point.x + dx, point.z + dz) - point.y) / 12,
+                0,
+                1,
+              );
+            }
+          }
+          const shade =
+            ((grass ? 0.6 : 0.24) + 0.55 * patch) * (1 - 0.115 * occlusion);
           rgb[3 * i] = shade * (grass ? 1 : 0.72);
           rgb[3 * i + 1] = shade * (1.12 - 0.18 * patch);
           rgb[3 * i + 2] = shade * 0.9;
@@ -476,9 +519,9 @@ function dress(scene, model, venues, materials, profile, sample, rand) {
     rand,
     roots,
     materials,
-    profile.compact ? 144 : profile.mobile ? 208 : 288,
+    profile.compact ? 112 : profile.mobile ? 176 : 240,
   );
-  const updateForest = forest(scene, roots, rand, materials, profile);
+  const updateForest = forest(scene, roots, rand, materials, profile, sample);
   galleries(scene, materials);
 
   for (const stop of stops.slice(1)) {
@@ -498,6 +541,7 @@ function dress(scene, model, venues, materials, profile, sample, rand) {
       mat.metalness = 0.07;
       mat.roughness = 0.81;
       project(m, roof ? 8 : 10);
+      if (!profile.compact) weatherStone(mat);
     }
     if (mat.name === "Brass") {
       mat.color.setHex(0xb18c55);
@@ -505,7 +549,7 @@ function dress(scene, model, venues, materials, profile, sample, rand) {
     }
     // Window strips narrower than a pixel shimmer during the fly-in.
     if (mat.name === "Lantern") {
-      mat.onBeforeCompile = shader => {
+      mat.onBeforeCompile = (shader) => {
         shader.fragmentShader = shader.fragmentShader.replace(
           "#include <emissivemap_fragment>",
           "#include <emissivemap_fragment>\n totalEmissiveRadiance *= 1.0 - .91*smoothstep(145.,550.,length(vViewPosition));",
@@ -588,7 +632,7 @@ export async function createWorld(canvas) {
     ((navigator.deviceMemory ?? 8) <= 4 ||
       (navigator.hardwareConcurrency ?? 4) <= 4 ||
       navigator.connection?.saveData === true);
-  const river = riverSurface(compact);
+  const river = riverSurface(compact, mobile);
   const profile = { mobile, compact, river };
   canvas.dataset.quality = compact ? "light" : mobile ? "mobile" : "full";
   const draco = new DRACOLoader()
@@ -636,6 +680,7 @@ export async function createWorld(canvas) {
     far: 1650,
   });
   sun.shadow.mapSize.setScalar(mobile ? 1024 : 2048);
+  sun.shadow.radius = 1.65;
   sun.shadow.normalBias = 0.55;
   sun.castShadow = true;
   scene.add(sun, new T.HemisphereLight(0xd5fff8, 0x5e7764, 1.78));
@@ -651,9 +696,40 @@ export async function createWorld(canvas) {
     sample,
     rand,
   );
+  river.prepare(scene, materials.cliff.map);
   const basin = new T.Group();
   basin.add(...scene.children.filter((obj) => !obj.isLight));
   scene.add(basin);
+  // Keep the same textures, geometry and emissive cues on constrained GPUs.
+  // Replace expensive per-pixel PBR lighting once per shared material.
+  if (compact) {
+    const simple = new Map();
+    basin.traverse((mesh) => {
+      const mat = mesh.material;
+      if (!mat?.isMeshStandardMaterial || mat.transparent) return;
+      if (!simple.has(mat)) {
+        simple.set(
+          mat,
+          new T.MeshLambertMaterial({
+            color: mat.color,
+            map: mat.map,
+            vertexColors: mat.vertexColors,
+            emissive: mat.emissive,
+            emissiveIntensity: mat.emissiveIntensity,
+            side: mat.side,
+            alphaTest: mat.alphaTest,
+            polygonOffset: mat.polygonOffset,
+            polygonOffsetFactor: mat.polygonOffsetFactor,
+            polygonOffsetUnits: mat.polygonOffsetUnits,
+          }),
+        );
+        if (mat.name === "Lantern")
+          simple.get(mat).onBeforeCompile = mat.onBeforeCompile;
+      }
+      mesh.material = simple.get(mat);
+    });
+    for (const mat of simple.keys()) mat.dispose();
+  }
   // Local transforms stay constant throughout the flight.
   basin.traverse((obj) => {
     if (obj !== basin) {
@@ -672,11 +748,12 @@ export async function createWorld(canvas) {
   survey.position.set(0, 3500, 0);
   survey.up.set(0, 0, -1);
   survey.lookAt(0, 0, 0);
-  updateForest(survey.position, 0);
+  updateForest(survey, 0);
   scene.fog.density = 0;
   renderer.setRenderTarget(aerial);
   renderer.render(scene, survey);
   renderer.setRenderTarget(null);
+  river.valley.value = aerial.texture;
   const descend = createOrbit(
     scene,
     map,
@@ -688,8 +765,9 @@ export async function createWorld(canvas) {
     aerial.texture,
   );
   const ray = new T.Raycaster();
-  let budget = compact ? 245000 : mobile ? 640000 : 2350000;
-  const floor = compact ? 170000 : 290000;
+  let budget = compact ? 205000 : mobile ? 640000 : 2350000;
+  const floor = compact ? 137000 : mobile ? 255000 : 720000;
+  let previewMode = false;
   let cadence = 16.67;
   let late = 0;
   let lastRender = 0;
@@ -698,7 +776,7 @@ export async function createWorld(canvas) {
     h = 0;
   return {
     idleDelay() {
-      return river.visible(camera) ? (compact ? 110 : mobile ? 64 : 33) : 0;
+      return river.visible(camera) ? (compact ? 150 : mobile ? 96 : 65) : 0;
     },
     pick(x, y) {
       ray.setFromCamera({ x: (x * 2) / w - 1, y: 1 - (y * 2) / h }, camera);
@@ -706,32 +784,48 @@ export async function createWorld(canvas) {
       while (node && !node.userData.stop) node = node.parent;
       return node?.userData.stop;
     },
-    draw(progress, yaw = 0, zoom = 0, idle = false) {
+    draw(progress, yaw = 0, zoom = 0, idle = false, preview = false) {
       const now = performance.now();
       river.time.value = now / 1000;
       const interval = now - lastRender;
       // Learn the display cadence from consecutive frames. Ignore long
       // reading pauses and the initial shader warmup.
-      if (mobile && !idle && interval > 6 && interval < 130) {
+      if (!preview && !idle && interval > 6 && interval < 130) {
         cadence = Math.min(cadence, interval);
         late =
           interval > Math.max(14, cadence * 1.46)
             ? late + 1
             : Math.max(0, late - 1);
-        if (late >= 12 && budget > floor) {
-          budget = Math.max(floor, budget * 0.77);
+        if (
+          late >= 12 &&
+          budget > floor &&
+          w * h * renderer.getPixelRatio() ** 2 > floor
+        ) {
+          budget = Math.max(
+            floor,
+            Math.min(budget, w * h * renderer.getPixelRatio() ** 2) * 0.8,
+          );
           w = 0;
           late = 0;
         }
       } else late = 0;
       lastRender = now;
-      if (w !== innerWidth || h !== innerHeight) {
-        w = innerWidth;
-        h = innerHeight;
-        renderer.setPixelRatio(
-          Math.min(devicePixelRatio, 1.5, Math.sqrt(budget / (w * h))),
+      const width = canvas.clientWidth || innerWidth,
+        height = canvas.clientHeight || innerHeight;
+      if (w !== width || h !== height || previewMode !== preview) {
+        previewMode = preview;
+        // The home globe occupies only part of the screen. Restore full
+        // resolution on the first frame of entry, before the zoom completes.
+        const pixels = preview
+          ? Math.min(budget, mobile ? 240000 : 680000)
+          : budget;
+        w = width;
+        h = height;
+        renderer.setDrawingBufferSize(
+          w,
+          h,
+          Math.min(devicePixelRatio, 1.5, Math.sqrt(pixels / (w * h))),
         );
-        renderer.setSize(w, h, false);
         camera.aspect = w / h;
         camera.fov = w < h ? 68 : 52;
         camera.updateProjectionMatrix();
@@ -758,14 +852,10 @@ export async function createWorld(canvas) {
         renderer.shadowMap.needsUpdate = true;
         firstLandFrame = false;
       }
-      if (mobile && local >= 1) {
-        const range = mix(1950, compact ? 510 : 850, T.MathUtils.smoothstep(local, 1, 2.3));
-        for (const venue of venues.children)
-          venue.visible =
-            venue.position.distanceToSquared(camera.position) <
-            range * range;
-      } else for (const venue of venues.children) venue.visible = true;
-      if (basin.visible) updateForest(camera.position, flight);
+      // Frustum culling preserves the skyline at every distance. Cutting
+      // venues by radius made whole buildings pop out during a turn.
+      if (basin.visible) updateForest(camera, flight);
+      river.reflect(renderer, scene, camera, idle && flight >= 1);
       renderer.render(scene, camera);
     },
     dispose() {
@@ -779,6 +869,7 @@ export async function createWorld(canvas) {
         }
       });
 
+      river.dispose();
       region.dispose();
       aerial.dispose();
       scene.background.dispose();

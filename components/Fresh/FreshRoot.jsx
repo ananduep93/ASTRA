@@ -56,9 +56,19 @@ function Loader({ onDone,gateway }) {
     const abort = new AbortController();
     const { signal } = abort;
     let target = 0, progress = 0, finished = false, timeline;
+    const worlds = el.querySelectorAll(".fxl-planet");
+    const started = performance.now();
     const tick = () => {
-      progress += (target - progress) * 0.14;
-      if (target - progress < 0.5) progress = target;
+      const goal = Math.min(target, (performance.now()-started)/23);
+      progress += (goal - progress) * .12;
+      if (goal - progress < .5) progress = goal;
+      if (!reduced) {
+        const gap = 47 * (1 - progress/100);
+        worlds.forEach((world,i) => {
+          const side = i ? 1 : -1;
+          world.style.transform = `translateX(${side*(50+gap)}%)`;
+        });
+      }
       num.textContent = String(Math.round(progress)).padStart(3, "0");
       bar.style.transform = "scaleX(" + progress/100 + ")";
     };
@@ -70,17 +80,13 @@ function Loader({ onDone,gateway }) {
       return image.decode();
     };
     const art = ["threshold-hq.webp", "sanctum-hq.webp"].map(name => decode("/gate/" + name, "high"));
+    art.push(...["verdant","ember"].map(name => decode("/gate/"+name+".webp","high")));
     const gallery = Array.from(document.querySelectorAll(".fxt-photo img"), photo => {
       photo.loading = "eager";
       return photo.decode();
     });
     // Use the same URLs for playback. Keep only compressed bytes in memory,
     // so slower phones don't have to run three decoders on the loading screen.
-    const emblem = el.querySelector("video");
-    if (!reduced) {
-      emblem.src = "/gate/ward.mp4";
-      emblem.play().catch(()=>{});
-    }
     const localReels=[];
     const reels = Array.from(document.querySelectorAll(".fxr video"), async video=>{
       const response=await fetch(video.src,{signal,priority:"low"});
@@ -96,10 +102,15 @@ function Loader({ onDone,gateway }) {
       if (document.querySelector(".worldShell[data-live]")) resolve();
       else window.addEventListener("astra:world-ready", resolve, { signal, once: true });
     });
+    const palace = new Promise(resolve => {
+      const stage = document.querySelector(".palace");
+      if (!stage || stage.dataset.ready) resolve();
+      else window.addEventListener("astra:palace-ready",resolve,{signal,once:true});
+    });
     // Weight the first rendered WebGL frame separately from the gallery.
     const groups = [
       [art, 34], [[document.fonts.ready, decode(brand.mark), decode("/gate/cloud-bank.svg"), decode("/gate/citadel.webp"),decode("/gate/ward.webp","high")], 10],
-      [[...gallery, ...posters], 10], [reels,20], [[world], 25],
+      [[...gallery, ...posters], 10], [reels,20], [[world, palace], 25],
     ];
     const tasks = groups.flatMap(([items, weight]) =>
       items.map(task => task.catch(() => {}).then(() => {
@@ -114,9 +125,9 @@ function Loader({ onDone,gateway }) {
       tick();
       try { sessionStorage.setItem(SEEN, "1"); } catch { /* private mode */ }
       timeline = gsap.timeline({
-        delay: reduced ? 0 : 0.28,
+        delay: 0,
         onComplete() {
-          emblem.pause();
+
           el.style.display = "none";
           gsap.ticker.remove(tick);
           html.classList.remove("fx-loading");
@@ -128,11 +139,14 @@ function Loader({ onDone,gateway }) {
       });
       if (reduced) timeline.to(el, { opacity: 0, duration: 0.15 });
       else timeline
-        .to(el.querySelector(".fxl-ward"),{scale:2.9,opacity:0,duration:.82,ease:"power3.in"})
-        .to(el.querySelector(".fxl-caption"),{y:25,opacity:0,duration:.38},0)
-        .to(el,{opacity:0,duration:.55},.38);
+        .to(el.querySelector(".fxl-system"),{scale:1.13,duration:.56,ease:"power2.in"},0)
+        .to(el.querySelector(".fxl-rift"),{opacity:1,scaleY:1,duration:.37},0)
+        .to(el.querySelector(".fxl-caption"),{opacity:0,duration:.35},0)
+        .to(el.querySelector(".fxl-wave"),{scale:1,opacity:1,duration:.7,ease:"power3.out"},.3)
+        .to(el.querySelector(".fxl-burst"),{opacity:1,duration:.36},.25)
+        .to(el,{opacity:0,duration:.72,ease:"power2.out"},.62);
     };
-    const minWait = new Promise(resolve => setTimeout(resolve, reduced ? 0 : 2200));
+    const minWait = new Promise(resolve => setTimeout(resolve, reduced ? 0 : 2450));
     // Never strand a visitor if a remote request stalls.
     const failsafe = setTimeout(finish, 90000);
     Promise.all([...tasks, minWait]).then(finish);
@@ -153,7 +167,13 @@ function Loader({ onDone,gateway }) {
   return (
     <div ref={root} className="fxl" role="status" aria-label="Loading ASTRA 2027">
       <div className="fxl-center" aria-hidden="true">
-        <video className="fxl-ward" muted playsInline loop poster="/gate/ward.webp" preload="none" />
+        <div className="fxl-system">
+          <div className="fxl-planet verdant" />
+          <div className="fxl-planet ember" />
+        </div>
+        <div className="fxl-rift" />
+        <div className="fxl-wave" />
+        <div className="fxl-burst" />
         <div className="fxl-caption">
           <span className="fxl-name">ASTRA</span>
           <span className="fxl-track"><i /></span>

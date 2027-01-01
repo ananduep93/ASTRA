@@ -93,35 +93,42 @@ function weather(scene, noise, compact) {
     [10500, 1960, 0.57],
     [6900, 1380, 0.6],
     [4600, 790, 0.5],
-  ].map(([width, y, opacity], i) => {
-    const g = new T.PlaneGeometry(width, width, 36, 36).rotateX(-Math.PI / 2);
-    const p = g.attributes.position;
-    for (let j = 0; j < p.count; j++) {
-      const x = p.getX(j),
-        z = p.getZ(j);
-      p.setY(
-        j,
-        y - (x * x + z * z) / (2 * radius) + noise(x / 330, z / 330) * 190,
+  ]
+    .filter((_, i) => !compact || i !== 1)
+    .map(([width, y, opacity], i) => {
+      const g = new T.PlaneGeometry(
+        width,
+        width,
+        compact ? 20 : 36,
+        compact ? 20 : 36,
+      ).rotateX(-Math.PI / 2);
+      const p = g.attributes.position;
+      for (let j = 0; j < p.count; j++) {
+        const x = p.getX(j),
+          z = p.getZ(j);
+        p.setY(
+          j,
+          y - (x * x + z * z) / (2 * radius) + noise(x / 330, z / 330) * 190,
+        );
+      }
+      const m = new T.Mesh(
+        g,
+        new T.MeshBasicMaterial({
+          map: texture,
+          transparent: true,
+          depthWrite: false,
+          fog: false,
+          toneMapped: false,
+        }),
       );
-    }
-    const m = new T.Mesh(
-      g,
-      new T.MeshBasicMaterial({
-        map: texture,
-        transparent: true,
-        depthWrite: false,
-        fog: false,
-        toneMapped: false,
-      }),
-    );
-    m.rotation.y = i * 1.59 + 0.42;
-    scene.add(m);
-    return { m, opacity, y };
-  });
+      m.rotation.y = i * 1.59 + 0.42;
+      scene.add(m);
+      return { m, opacity, y };
+    });
   // Feathered local wisps frame the shot at successive depths. The lens
   // travels between these planes, leaving a clear line of sight to the valley.
-  const wisps = Array.from({ length: compact ? 6 : 12 }, (_, i) => {
-    const f = (i + 0.5) / (compact ? 6 : 12);
+  const wisps = Array.from({ length: compact ? 4 : 12 }, (_, i) => {
+    const f = (i + 0.5) / (compact ? 4 : 12);
     const sample = flightPath[Math.round(55 + f * 30)];
     const width = 1500 - 850 * f;
     const mesh = new T.Mesh(
@@ -178,7 +185,7 @@ export function createOrbit(
     map,
     noise,
     relief,
-    profile.compact ? 160 : profile.mobile ? 240 : 384,
+    profile.compact ? 100 : profile.mobile ? 192 : 288,
   );
   const clouds = weather(scene, noise, profile.compact);
   // A single projected map from orbit down to the basin. Both levels
@@ -223,7 +230,11 @@ export function createOrbit(
   // Optical depth peaks along the sunlit limb. Use the camera-space
   // surface normal so the highlight follows the curvature during entry.
   const glow = new T.Mesh(
-    new T.SphereGeometry(radius * 1.018, 144, 92),
+    new T.SphereGeometry(
+      radius * 1.018,
+      profile.compact ? 64 : 108,
+      profile.compact ? 40 : 68,
+    ),
     new T.ShaderMaterial({
       uniforms: { power: { value: 1 } },
       transparent: true,
@@ -350,6 +361,7 @@ export function createOrbit(
     camera.updateMatrixWorld();
     scene.backgroundIntensity = smooth(flight, 0.56, 0.79);
     const alpha = 1 - smooth(t, 0.13, 0.37);
+    if (!alpha && panel.style.visibility === "hidden") return;
     panel.style.visibility = alpha > 0.05 ? "visible" : "hidden";
     viewport.style.setProperty("--display", alpha);
     if (alpha > 0.05)

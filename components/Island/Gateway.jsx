@@ -72,7 +72,7 @@ export default function Gateway() {
     const lenis = getLenis();
     if (lenis && !matchMedia("(prefers-reduced-motion: reduce)").matches)
       lenis.scrollTo(target, {
-        duration: 3.2,
+        duration: 9.6,
         easing: (t) => t * t * (3 - 2 * t),
       });
     else
@@ -145,13 +145,46 @@ export default function Gateway() {
     surface.parentElement.addEventListener("dragstart", prevent);
     surface.addEventListener("lostpointercapture", release);
 
-    function draw() {
+    const palace = stage.querySelector(".palace");
+    let disposed = false,
+      citadel;
+    const ready = () => {
+      palace.dataset.ready = "true";
+      window.dispatchEvent(new Event("astra:palace-ready"));
+    };
+    if (!still.matches) {
+      import("./Citadel")
+        .then(({ buildCitadel }) => {
+          if (disposed) return;
+          citadel = buildCitadel(palace);
+          queue();
+          return citadel.ready;
+        })
+        .catch(() => {
+          palace.hidden = true;
+        })
+        .finally(ready);
+    } else ready();
+
+    let lastPose = -1;
+    let nextFrame = 0;
+    function draw(now = performance.now()) {
       frame = 0;
+      if (now + 1 < nextFrame) {
+        queue();
+        return;
+      }
+      nextFrame = Math.max(nextFrame + 1000 / 60, now + 1000 / 120);
       const travel = landing.offsetTop;
       const p = Math.max(
         0,
         Math.min(1, -watch.getBoundingClientRect().top / Math.max(1, travel)),
       );
+      lastPose = p;
+      // Read dimensions and draw before updating inherited CSS properties.
+      // The first pose is warmed under the loader; the canvas is fully
+      // occluded at the two ends of this scroll range.
+      if (citadel) citadel.paint(Math.min(0.82, Math.max(0.04, p)));
       el.toggleAttribute("data-past-gate", p > 0.3);
       const ease = (a, b) => {
         const t = Math.min(1, Math.max(0, (p - a) / (b - a)));
@@ -160,11 +193,14 @@ export default function Gateway() {
       // Walk past the doors before the hall, then leave the stairs unobstructed.
       const phase = (start, end) =>
         still.matches ? Number(p >= (start + end) / 2) : ease(start, end);
-      const opening = phase(0.015, 0.29);
-      const pass = phase(0.12, 0.55);
-      const arrival = phase(0.32, 0.61);
-      const reveal = phase(0.69, 0.96);
+      const opening = phase(0.006, 0.13);
+      const pass = phase(0.042, 0.21);
+      const arrival = phase(0.59, 0.725);
+      const reveal = phase(0.885, 0.975);
       const inside = reveal > 0.52;
+      stage.style.setProperty("--sky", 1 - phase(0.35, 0.43));
+      stage.style.setProperty("--castle", 1 - phase(0.747, 0.815));
+
       if (el.dataset.inside !== String(inside)) {
         el.dataset.inside = String(inside);
         hall.inert = !inside;
@@ -173,8 +209,10 @@ export default function Gateway() {
       stage.style.setProperty("--through", pass);
       stage.style.setProperty("--arrival", arrival);
       stage.style.setProperty("--reveal", reveal);
-      stage.style.setProperty("--pass-in", phase(0.745, 0.975));
-      stage.style.setProperty("--fade", phase(0.29, 0.55));
+      stage.style.setProperty("--pass-in", phase(0.9, 0.99));
+      stage.style.setProperty("--fade", phase(0.11, 0.196));
+      stage.toggleAttribute("data-through", p >= 0.2);
+      stage.toggleAttribute("data-arrived", p >= 0.82);
       const u = still.matches ? 0 : x,
         v = still.matches ? 0 : y;
 
@@ -194,6 +232,8 @@ export default function Gateway() {
       if (!frame) frame = requestAnimationFrame(draw);
     }
     function pointer(e) {
+      // The walk through the palace follows the scroll axis alone.
+      if (!drag && lastPose > .3 && lastPose < .885) return;
       if (drag?.id === e.pointerId) {
         const dx = e.clientX - drag.x;
         if (Math.abs(dx) > 6) dragged.current = true;
@@ -206,14 +246,53 @@ export default function Gateway() {
       y = (2 * e.clientY) / innerHeight - 1;
       queue();
     }
+    const hint = stage.querySelector(".scrollCue");
+    const coarse = matchMedia("(pointer:coarse)");
+    let idle, rest;
+    function prompt() {
+      const rect = watch.getBoundingClientRect();
+      if (
+        rect.top > -innerHeight * 0.55 ||
+        rect.bottom < innerHeight - 4 ||
+        document.hidden ||
+        document.querySelector(".worldShell[open]")
+      )
+        return;
+      const action = coarse.matches ? "Swipe up" : "Scroll";
+      hint.textContent =
+        action +
+        (el.dataset.inside === "true" ? " for photos" : " to continue");
+      hint.dataset.show = "true";
+    }
+    function moved() {
+      clearTimeout(idle);
+      clearTimeout(rest);
+      stage.removeAttribute("data-resting");
+      rest = setTimeout(() => stage.setAttribute("data-resting", ""), 4500);
+      if (hint.dataset.show) delete hint.dataset.show;
+      idle = setTimeout(prompt, 2500);
+      queue();
+    }
+    const sizeObserver = new ResizeObserver(queue);
+    sizeObserver.observe(surface);
+    if (document.querySelector(".worldShell"))
+      sizeObserver.observe(document.querySelector(".worldShell"));
+    window.visualViewport?.addEventListener("resize", queue);
     draw();
-    window.addEventListener("scroll", queue, { passive: true });
+    moved();
+    window.addEventListener("scroll", moved, { passive: true });
     window.addEventListener("resize", queue);
     el.addEventListener("pointermove", pointer);
     return () => {
+      disposed = true;
+      clearTimeout(rest);
+      citadel?.dispose();
+      sizeObserver.disconnect();
+      window.visualViewport?.removeEventListener("resize", queue);
       cancelAnimationFrame(mount);
       cancelAnimationFrame(frame);
-      window.removeEventListener("scroll", queue);
+      clearTimeout(idle);
+      window.removeEventListener("scroll", moved);
       window.removeEventListener("resize", queue);
       el.removeEventListener("pointermove", pointer);
       el.removeEventListener("pointerdown", press);
@@ -252,11 +331,15 @@ export default function Gateway() {
         <span className="landingMark" id="enlist" />
         <section className="watch">
           <div className="hall" inert={true}>
-            <div
-              className="throne"
-              role="img"
-              aria-label="Doctor Doom descending the citadel steps"
-            />
+            <div className="sanctuaryView">
+              <div
+                className="throne"
+                role="img"
+                aria-label="Doctor Doom descending the citadel steps"
+              />
+            </div>
+            <div className="palaceSky" />
+            <canvas className="palace" aria-hidden="true" />
             <div className="bays">
               {" "}
               <section className="planetBay">
@@ -272,9 +355,9 @@ export default function Gateway() {
                     <i />
                   </div>
                   <div className="choiceType">
-                    <small>01　/　THE WORLD</small>
+                    <small>3D JOURNEY</small>
                     <h2>Explore</h2>
-                    <p>Travel through 19 venues in 3D.</p>
+                    <p>Discover all 19 venues</p>
                   </div>
                 </a>
               </section>
@@ -290,14 +373,15 @@ export default function Gateway() {
                     </div>
                   </div>
                   <div className="choiceType">
-                    <small>02　/　THE PROGRAMS</small>
+                    <small>FEST PASS</small>
                     <h2>Register</h2>
-                    <p>Find your event and sign up.</p>
+                    <p>Choose your program</p>
                   </div>
                 </a>
               </section>
             </div>
           </div>
+          <span aria-hidden="true" className="scrollCue" />
           <div className="fortress">
             <div className="entry">
               <div className="facade" />

@@ -757,8 +757,8 @@ html:has(.worldShell[open]) .gateway * {
 /* The courtyard and the throne room share one pinned viewport. */
 .courtyard {
   position: relative;
-  --run: 324svh;
-  --hold: 130svh;
+  --run: 1040svh;
+  --hold: 245svh;
   height: calc(100svh + var(--run) + var(--hold));
 }
 .landingMark {
@@ -1172,4 +1172,322 @@ html:has(.worldShell[open]) .gateway * {
       130% 100%,
       1.8em;
   }
+}
+
+.palaceSky,
+.palace {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.palaceSky {
+  background:
+    linear-gradient(180deg, #021b13aa, #22715735 54%, #05150fff 91%),
+    url(/gate/citadel.webp) right center / 166% 100% no-repeat;
+  opacity: var(--sky, 1);
+}
+.palace {
+  opacity: var(--castle, 1);
+}
+.watch .hall .choiceType {
+  width: min(100%, 365px);
+  padding: 1.55rem 0.5rem 1.3rem;
+  border: 1px solid #aaf4c556;
+  border-radius: 6px;
+  color: #e8fff1;
+  background: linear-gradient(120deg, #083b2ad9, #010d0ce8);
+  box-shadow:
+    inset 0 1px #caffcc38,
+    0 10px 48px #00140d91;
+}
+.watch .hall .passBay .choiceType {
+  border-color: #eccc855e;
+  color: #fff4d8;
+  background: linear-gradient(120deg, #3b301cd9, #0b100ae8);
+}
+.watch .hall .choice:is(:hover, :focus-visible) .choiceType {
+  border-color: currentColor;
+  box-shadow: 0 0 40px #a5ffcf30;
+}
+#arrival .hall h2 {
+  font-size: min(5.2vw, 9svh);
+  margin: 0.05em 0 0.12em;
+}
+.watch .hall .choice {
+  gap: 3svh;
+}
+@media (max-aspect-ratio: 1/1) {
+  .watch .hall .choiceType {
+    width: 92%;
+    padding: 1rem 0.2rem;
+  }
+  #arrival .hall h2 {
+    font-size: min(10vw, 6.4svh);
+  }
+  .watch .hall .choice p {
+    display: block;
+    font-size: clamp(10px, 2.8vw, 15px);
+  }
+  .palaceSky {
+    background-size: cover;
+    background-position: 75% center;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .palaceSky,
+  .palace {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .throne {
+    opacity: calc(1 - var(--sky, 1));
+  }
+  .palaceSky {
+    background-size:
+      100% 100%,
+      100% 100%,
+      205% 100%;
+    background-position:
+      center,
+      center,
+      right center;
+    background-image:
+      radial-gradient(ellipse 50% 55% at 48% 27%, #76e7b073, transparent 86%),
+      linear-gradient(180deg, #05130e45, #29514247 55%, #05150f 95%),
+      url(/gate/citadel.webp);
+  }
+  .palace {
+    mask-image: linear-gradient(
+      to top,
+      rgba(0, 0, 0, calc(1 - var(--sky, 1) * 0.36)),
+      black 19%
+    );
+
+  }
+  .hall:has(.palace[hidden]) .palaceSky {
+    background-size: cover;
+    background-position: 20% center;
+  }
+}
+
+.sanctuaryView {
+  position: absolute;
+  inset: 0;
+  transform-origin: center 88%;
+  overflow: visible;
+}
+.hall::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse 75% 75%, transparent 54%, #00120c80);
+  opacity: var(--castle, 1);
+}
+
+/* The live globe is projected into the circle from the journey canvas. */
+.hall .orb i,
+.hall .orb i + i,
+.hall .orb i + i + i {
+  inset: -6%;
+  border: 1px solid #9af6c758;
+  transform: none;
+}
+.hall .orb i + i {
+  inset: -10%;
+  border: 1px dashed #b7fcd341;
+}
+.hall .orb i + i + i {
+  inset: -11%;
+  border: 2px solid transparent;
+  border-top-color: #cefddd;
+  border-bottom-color: #cefddd;
+  transform: rotate(-34deg);
+}
+.hall .choice:is(:hover, :focus-visible) .orb i + i + i {
+  transform: rotate(24deg);
+}
+.hall .orb {
+  box-shadow: 0 0 48px #45da9463;
+}
+.watch .hall .choiceType {
+  border: 0;
+  border-radius: 0;
+  background: linear-gradient(90deg, transparent, #02170ea3, transparent);
+  border-block: 1px solid;
+  border-image: linear-gradient(90deg, transparent, currentColor, transparent) 1;
+  box-shadow: none;
+}
+.watch .hall .passBay .choiceType {
+  background: linear-gradient(90deg, transparent, #25180499, transparent);
+}
+.watch .hall .choice small {
+  font-size: clamp(10px, 0.95vw, 15px);
+  letter-spacing: 0.22em;
+}
+@media (max-aspect-ratio: 1/1) {
+  .bays {
+    background: none;
+    inset: 50% 5% 2%;
+    flex-direction: column;
+    justify-content: center;
+    gap: 1.6svh;
+  }
+  .hall .bays section {
+    width: min(100%, 510px);
+    height: 44%;
+    margin: 0;
+  }
+  .watch .hall .choice {
+    --size: min(27vw, 15svh);
+    display: grid;
+    grid-template-columns: 42% 58%;
+    justify-items: center;
+    column-gap: 0;
+    background: linear-gradient(113deg, #0a291fd4, #041410e6);
+    border: 1px solid #a4ffc445;
+    border-radius: 1.15rem;
+    box-shadow:
+      inset 0 1px #c5ffe71a,
+      0 14px 40px #0005;
+  }
+  .watch .hall .passBay .choice {
+    background: linear-gradient(110deg, #282414eb, #100f0be8);
+    border-color: #ebcc8059;
+  }
+  .watch .hall .choice:is(:active, :focus-visible, :hover) {
+    border-color: currentColor;
+  }
+  .watch .hall .choice .choiceType {
+    padding: 0 6px 0 4px;
+    width: 100%;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    text-align: left;
+  }
+  .watch .hall .choice small {
+    display: block;
+    font-size: clamp(9px, 1.32svh, 13px);
+    letter-spacing: 0.18em;
+  }
+  #arrival .hall h2 {
+    font-size: min(12vw, 6.3svh);
+    line-height: 1.05;
+    margin: 0.09em 0;
+  }
+  .watch .hall .choice p {
+    font-size: clamp(11px, min(3.2vw, 1.7svh), 16px);
+    margin: 0;
+  }
+  .hall .passFace {
+    height: 100%;
+  }
+  .bays .planetBay .choiceType {
+    transform: none;
+  }
+}
+
+/* Keep the chamber behind the moving leaves wide enough to cover the aperture. */
+@media (max-aspect-ratio: 1/1) {
+  .sanctuaryView .throne {
+    left: -55%;
+    right: -55%;
+  }
+}
+
+.scrollCue {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  bottom: max(3svh, env(safe-area-inset-bottom));
+  transform: translate(-50%, 5px);
+  color: #effff5;
+  background: #03130fd9;
+  box-shadow: 0 0 0 1px #b2f4d040;
+  border-radius: 30px;
+  font:
+    500 12px/1 var(--font-instrument-sans),
+    sans-serif;
+  letter-spacing: 0.05em;
+  padding: 9px 16px;
+  pointer-events: none;
+  white-space: nowrap;
+  opacity: 0;
+  transition:
+    opacity 0.12s,
+    transform 0.24s;
+}
+.scrollCue[data-show] {
+  opacity: 1;
+  transform: translate(-50%, 0);
+  transition-duration: 0.38s;
+}
+.scrollCue:before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border: solid #98f8be;
+  border-width: 0 1.5px 1.5px 0;
+  rotate: 45deg;
+  margin: 0 10px 3px 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .scrollCue[data-show]:before {
+    animation: scrollHint 1.6s ease-in-out infinite;
+  }
+  @keyframes scrollHint {
+    50% {
+      translate: 0 3px;
+    }
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  .hall .bays {
+    bottom: 6svh;
+  }
+  .gateway[data-inside="true"] .scrollCue {
+    bottom: 1.5svh;
+  }
+}
+.sanctuaryView:before {
+  content: "";
+  position: absolute;
+  inset: -70% -40%;
+  background: radial-gradient(
+    ellipse 30% 48% at 50% 48%,
+    #6b561c,
+    #161e0f 49%,
+    #050b08 95%
+  );
+}
+.sanctuaryView .throne {
+  mask-image: linear-gradient(
+    transparent,
+    black 13%,
+    black 87%,
+    transparent 100%
+  );
+}
+
+/* Keep finished full-screen layers out of the compositor. */
+.watch[data-through] :is(.fortress,.charge,.mast,.gateTouch,.descent),
+.watch[data-arrived] :is(.palace,.palaceSky) { visibility:hidden; }
+.watch[data-through] .fortress * { animation-play-state:paused }
+@media (pointer:coarse) {
+  .watch .sparks i:nth-child(even){display:none}
+}
+
+/* Leave the navigation cue active while ambient layers are at rest. */
+.watch[data-resting] .riftLight::before,
+.watch[data-resting] :is(.sparks i, .fortress *, .fortress, .charge, .orb i),
+.watch[data-resting] :is(.fortress, .entry, .facade, .orb)::before,
+.watch[data-resting] :is(.fortress, .entry, .facade, .orb)::after {
+  animation-play-state: paused;
 }
