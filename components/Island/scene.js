@@ -29,6 +29,44 @@ function ground(x, z) {
     );
   return mix(row(Math.floor(v)), row(Math.floor(v) + 1), v % 1);
 }
+// Join Theme Dance's last step to the east avenue. Keep the same route
+// clear of saplings and use the surveyed avenue height at the junction.
+const walk = new T.CatmullRomCurve3(
+  [
+    [150, 55, 284],
+    [152, 55, 291],
+    [168, 55.2, 295],
+    [192, 56.2, 278],
+    [208, 57.1, 240],
+  ].map((p) => new T.Vector3(...p)),
+).getPoints(32);
+function linkDance(scene, materials) {
+  const slabs = new T.InstancedMesh(
+    new T.BoxGeometry(),
+    new T.MeshLambertMaterial({ map: materials.cobbles.map }),
+    walk.length - 1,
+  );
+  const dummy = new T.Object3D();
+  for (let i = 1; i < walk.length; i++) {
+    const a = walk[i - 1],
+      b = walk[i];
+    dummy.position.lerpVectors(a, b, 0.5);
+    const { x, z } = dummy.position;
+    const top = Math.max(dummy.position.y, ground(x, z) + 0.52);
+    dummy.position.y = top - 3;
+    dummy.rotation.y = Math.atan2(b.x - a.x, b.z - a.z);
+    dummy.scale.set(7.4, 6, a.distanceTo(b) + 1.65);
+    dummy.updateMatrix();
+    slabs.setMatrixAt(i - 1, dummy.matrix);
+    slabs.setColorAt(
+      i - 1,
+      new T.Color(0xaaa283).multiplyScalar(0.86 + 0.09 * Math.sin(i * 4)),
+    );
+  }
+  slabs.receiveShadow = true;
+  scene.add(slabs);
+}
+
 // Solid tapered trunks with folded sprays of needles distributed radially.
 function forest(scene, roots, rand, materials, profile, noise) {
   const tree = new T.InstancedMesh(
@@ -83,6 +121,7 @@ function forest(scene, roots, rand, materials, profile, noise) {
       vertexColors: true,
       map: materials.needles,
       alphaTest: 0.3,
+      alphaToCoverage: !profile.compact,
     }),
     roots.size,
   );
@@ -92,32 +131,44 @@ function forest(scene, roots, rand, materials, profile, noise) {
     roots.size,
   );
   const dummy = new T.Object3D();
-  const shade = new Float32Array(256 * 256);
+  const pt = new T.Vector3();
+  const res = profile.compact ? 512 : 1024;
+  const shade = new Float32Array(res * res);
   // Bake a low-frequency contact shadow field once. No extra render pass.
   function shadow(x, z, size, strength) {
-    const u = 128 + x / 5,
-      v = 128 + z / 5,
-      r = size / 5;
+    const u = res * (0.5 + x / 1280),
+      v = res * (0.5 + z / 1280),
+      r = (size * res) / 1280;
     for (
       let j = Math.max(0, Math.ceil(v - r));
-      j <= Math.min(255, v + r);
+      j <= Math.min(res - 1, v + r);
       j++
     ) {
       for (
         let i = Math.max(0, Math.ceil(u - r));
-        i <= Math.min(255, u + r);
+        i <= Math.min(res - 1, u + r);
         i++
       ) {
         const falloff = Math.max(
           0,
           1 - ((i - u) ** 2 + (j - v) ** 2) / (r * r),
         );
-        shade[j * 256 + i] += strength * falloff * falloff;
+        shade[j * res + i] += strength * falloff * falloff;
       }
     }
   }
   let n = 0;
   for (const [x, y, z] of roots.values()) {
+    const radius = Math.hypot(x, z - 60);
+    if (
+      (radius > 58 && radius < 78) ||
+      (x > 138 &&
+        x < 220 &&
+        z > 225 &&
+        z < 308 &&
+        walk.some((p) => (p.x - x) ** 2 + (p.z - z) ** 2 < 65))
+    )
+      continue;
     // Leave a clearing and keep the full approach to every landmark visible.
     if (
       stops.slice(1).some(({ base: [bx, , bz], eye: [ex, , ez] }) => {
@@ -146,6 +197,8 @@ function forest(scene, roots, rand, materials, profile, noise) {
     dummy.scale.set(width, height, width);
     dummy.updateMatrix();
     // Ambient contact at the root plus a soft directional penumbra.
+    shadow(x, z, Math.max(3, width * 0.21), 1.45);
+    shadow(x + height * 0.098, z, 3, 0.68);
     shadow(x, z, width * 0.46, 0.38);
     shadow(x + height * 0.35, z + height * 0.19, width * 0.63, 0.31);
     boughs.setMatrixAt(n, dummy.matrix);
@@ -173,23 +226,46 @@ function forest(scene, roots, rand, materials, profile, noise) {
     base: [x, , z],
   } of stops.slice(1))
     shadow(x, z, 43, 0.67);
-  const pt = new T.Vector3();
+  // Keep small contacts between terrain vertices. The field spans the same
+  // square as the survey and costs one filtered single-channel sample.
+  for (const p of walk) shadow(p.x, p.z, 7, 0.6);
+  for (const {
+    base: [x, , z],
+  } of stops.slice(1)) {
+    for (let i = 0; i < 40; i++) {
+      const a = (i * Math.PI) / 20;
+      shadow(x + 21 * Math.cos(a), z + 21 * Math.sin(a), 7.8, 0.65);
+    }
+    for (let j = 22; j <= 36; j += 4) shadow(x, z + j, 7, 0.76);
+  }
+  const contacts = new Uint8Array(shade.length);
+  for (let i = 0; i < shade.length; i++)
+    contacts[i] = shade[i]
+      ? Math.round(255 * (0.19 + 0.81 * Math.exp(-shade[i])))
+      : 255;
+  const fieldMap = new T.DataTexture(contacts, res, res, T.RedFormat);
+  fieldMap.magFilter = T.LinearFilter;
+  fieldMap.minFilter = T.LinearMipmapLinearFilter;
+  fieldMap.generateMipmaps = true;
+  fieldMap.needsUpdate = true;
+  profile.contacts = fieldMap;
   scene.traverse((mesh) => {
     if (!mesh.userData.groundCover) return;
-    const { color, position } = mesh.geometry.attributes;
-    for (let i = 0; i < position.count; i++) {
-      pt.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld);
-      const u = 128 + Math.round(pt.x / 5),
-        v = 128 + Math.round(pt.z / 5);
-      if (u < 0 || v < 0 || u >= 256 || v >= 256) continue;
-      const value = 0.34 + 0.66 * Math.exp(-shade[v * 256 + u]);
-      color.setXYZ(
-        i,
-        color.getX(i) * value,
-        color.getY(i) * value,
-        color.getZ(i) * value,
-      );
-    }
+    mesh.material.onBeforeCompile = (shader) => {
+      shader.uniforms.contactField = { value: fieldMap };
+      shader.vertexShader =
+        "varying vec2 groundUV;\n" +
+        shader.vertexShader.replace(
+          "#include <begin_vertex>",
+          "#include <begin_vertex>\n groundUV=.5+(modelMatrix*vec4(position,1.)).xz/1280.;",
+        );
+      shader.fragmentShader =
+        "uniform sampler2D contactField; varying vec2 groundUV;\n" +
+        shader.fragmentShader.replace(
+          "#include <map_fragment>",
+          "#include <map_fragment>\n diffuseColor.rgb*=texture2D(contactField,groundUV).r;",
+        );
+    };
   });
 
   // One atlas draw for the whole forest. Rotate each sprite towards the
@@ -197,11 +273,16 @@ function forest(scene, roots, rand, materials, profile, noise) {
   const quad = new T.PlaneGeometry(1, 1);
   const foliage = new T.MeshBasicMaterial({
     map: materials.needles,
-    alphaTest: 0.37,
+    alphaTest: 0.36,
+    alphaToCoverage: !profile.compact,
   });
   const breeze = { value: 0 };
   foliage.onBeforeCompile = (shader) => {
     shader.uniforms.breeze = breeze;
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <map_fragment>",
+      "#include <map_fragment>\n diffuseColor.rgb *= mix(vec3(.44,.49,.48),vec3(1.24,1.15,.95),smoothstep(.05,.94,vMapUv.y));",
+    );
     shader.vertexShader = "uniform float breeze;\n" + shader.vertexShader;
     shader.vertexShader = shader.vertexShader
       .replace(
@@ -521,6 +602,7 @@ function dress(scene, model, venues, materials, profile, sample, rand) {
     materials,
     profile.compact ? 112 : profile.mobile ? 176 : 240,
   );
+  linkDance(scene, materials);
   const updateForest = forest(scene, roots, rand, materials, profile, sample);
   galleries(scene, materials);
 
@@ -545,7 +627,7 @@ function dress(scene, model, venues, materials, profile, sample, rand) {
     }
     if (mat.name === "Brass") {
       mat.color.setHex(0xb18c55);
-      mat.roughness = 0.36;
+      mat.roughness = 0.54;
     }
     // Window strips narrower than a pixel shimmer during the fly-in.
     if (mat.name === "Lantern") {
@@ -644,23 +726,57 @@ export async function createWorld(canvas) {
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const sample = field(rand);
   const loader = new GLTFLoader().setDRACOLoader(draco);
-  const [{ scene: model }, { scene: venues }, map, materials, relief, region] =
-    await Promise.all([
-      loader.loadAsync("/gate/island.glb"),
-      loader.loadAsync("/gate/venues.glb"),
-      new T.TextureLoader().loadAsync("/gate/planet.webp"),
-      surfaces(compact),
-      fetch("/gate/relief.bin")
-        .then((r) => r.arrayBuffer())
-        .then((data) => new Uint8Array(data))
-        .catch(() => null),
-      new T.TextureLoader().loadAsync("/gate/region.webp"),
-      atmosphere(scene, sample, compact ? 3 : mobile ? 2 : 1),
-    ]).finally(() => draco.dispose());
+  const [
+    { scene: model },
+    { scene: venues },
+    map,
+    materials,
+    relief,
+    region,
+    occlusion,
+  ] = await Promise.all([
+    loader.loadAsync("/gate/island.glb"),
+    loader.loadAsync("/gate/venues.glb"),
+    new T.TextureLoader().loadAsync("/gate/planet.webp"),
+    surfaces(compact),
+    fetch("/gate/relief.bin")
+      .then((r) => r.arrayBuffer())
+      .then((data) => new Uint8Array(data))
+      .catch(() => null),
+    new T.TextureLoader().loadAsync("/gate/region.webp"),
+    fetch("/gate/venue-ao.bin")
+      .then((r) => (r.ok ? r.arrayBuffer() : null))
+      .then((data) => new Uint8Array(data))
+      .catch(() => null),
+    atmosphere(scene, sample, compact ? 3 : mobile ? 2 : 1),
+  ]).finally(() => draco.dispose());
 
+  // Same primitive order as scripts/bake-venue-ao.mjs. Ignore stale bakes
+  // if a new export has a different number of vertices.
+  const pieces = [];
+  let count = 0;
+  venues.traverse((mesh) => {
+    if (!mesh.isMesh) return;
+    pieces.push(mesh);
+    count += mesh.geometry.attributes.position.count;
+  });
+  if (occlusion?.length === count) {
+    let offset = 0;
+    for (const mesh of pieces) {
+      const n = mesh.geometry.attributes.position.count;
+      const colors = new Uint8Array(n * 3);
+      for (let i = 0; i < n; i++)
+        colors.fill(occlusion[offset++], 3 * i, 3 * i + 3);
+      mesh.geometry.setAttribute(
+        "color",
+        new T.BufferAttribute(colors, 3, true),
+      );
+      mesh.material.vertexColors = true;
+    }
+  }
   const renderer = new T.WebGLRenderer({
     canvas,
-    antialias: !mobile,
+    antialias: !compact,
     powerPreference: "high-performance",
   });
   renderer.toneMapping = T.ACESFilmicToneMapping;
@@ -870,6 +986,7 @@ export async function createWorld(canvas) {
       });
 
       river.dispose();
+      profile.contacts?.dispose();
       region.dispose();
       aerial.dispose();
       scene.background.dispose();

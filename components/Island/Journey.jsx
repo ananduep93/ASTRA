@@ -507,6 +507,7 @@ export default function Journey({ controller }) {
               <span aria-hidden="true">← </span>Back
             </Link>
             <label className="programPicker">
+              <span aria-hidden="true">Jump to</span>
               <svg
                 aria-hidden="true"
                 width="24"

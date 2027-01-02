@@ -363,3 +363,29 @@ html:has(.worldShell[open]) {
   .vista footer.journeyEnd a { padding: 12px; font-size: 14px; }
   .vista .journeyEnd a + a { margin-left: 10px; }
 }
+
+.vista .programPicker {
+  display:flex; gap:9px; padding:0 16px; width:auto; border-radius:30px;
+  color:#ffedc5; background:linear-gradient(#1c322b,#071412); border:1px solid #c1a976;
+  font:600 14px/1.1 system-ui; color-scheme:dark;
+}
+.programPicker svg {width:19px}
+.programPicker select {cursor:pointer}
+.programPicker option {color:#faf4dc;background:#0d211c}
+.programPicker option:checked {background:#b4f1cc;color:#091714}
+.vista :is(button,a) {box-sizing:border-box; min-width:44px;min-height:44px}
+.vista header .worldBack, .vista footer a {display:inline-flex;align-items:center;justify-content:center}
+.vista .programPicker {box-sizing:border-box}
+@media(min-width:821px) and (pointer:fine){
+  .vista footer nav button {width:auto;display:flex;align-items:center;gap:8px}
+  .vista footer nav strong {display:inline;font:600 14px system-ui}
+}
+@media(max-width:365px){
+  .vista .programPicker,.vista header .worldBack {padding-inline:10px;gap:4px;font-size:13px}
+}
+.vista button:disabled {opacity:.46;cursor:not-allowed}
+@media(hover:hover){
+  .vista :is(a,button:enabled,.programPicker):hover {background:#254737;color:white;border-color:#cffada}
+  .vista footer nav button:last-child:enabled:hover {background:#d6ffe6;color:#062215}
+}
+.vista :is(:focus-visible,.programPicker:focus-within) {outline:3px solid #ffda8c;outline-offset:3px}

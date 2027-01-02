@@ -89,7 +89,7 @@ export default function Gateway() {
   ]) {
     preload("/gate/" + asset, { as: "fetch", crossOrigin: "anonymous" });
   }
-  preload("/gate/conifers.webp", { as: "image" });
+  preload("/gate/conifers.webp", { as: "image", crossOrigin: "anonymous" });
   const root = useRef(null);
   const [host, setHost] = useState(null);
   const controller = useRef({});
@@ -215,6 +215,7 @@ export default function Gateway() {
         Math.min(1, -watch.getBoundingClientRect().top / Math.max(1, travel)),
       );
       lastPose = p;
+      stage.style.setProperty("--travel", p);
       // Read dimensions and draw before updating inherited CSS properties.
       // The first pose is warmed under the loader; the canvas is fully
       // occluded at the two ends of this scroll range.

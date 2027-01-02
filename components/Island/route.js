@@ -3,7 +3,7 @@ import programs from "@/data/programs";
 // The ID is shared by the Blender object and Design A registration.
 const venues = [
   ["scavenger-hunt", 0, 46, 391, 14, 18, 22, 74],
-  ["logo-design", -145, 56, 350, 14, 26, 23, 69],
+  ["logo-design", -72, 49, 356, 14, -35, 26, 73],
   ["face-painting", -150, 59, 250, 15, -22, 19, 70],
   ["photography", -330, 61, 260, 16, -20, 22, 75],
   ["mini-militia", -355, 106, 55, 11, -37, 33, 68],

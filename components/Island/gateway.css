@@ -558,16 +558,21 @@ html.fx-js .gateway + .fxt {
   );
   mix-blend-mode: screen;
   opacity: calc(0.48 - var(--opening) * 0.42);
-  transition:
-    filter 0.4s,
-    opacity 0.4s;
+  transition: filter 0.4s;
 }
-.watch:has(.gateTouch:is(:hover, :active, :focus-visible)) .riftLight {
-  opacity: 1;
-  filter: brightness(1.7);
-}
-.watch:has(.gateTouch:is(:hover, :active, :focus-visible)) .door {
-  filter: brightness(1.45);
+/* A pan starts with :active on touchscreens. Keep the light tied to
+   scroll progress instead of flashing the entire door for each swipe. */
+@media (hover: hover) and (pointer: fine) {
+  .watch:has(.gateTouch:hover) .riftLight {
+    opacity: 1;
+    filter: brightness(1.7);
+  }
+  .watch:has(.gateTouch:hover) .door {
+    filter: brightness(1.28);
+  }
+  .watch .door {
+    transition: filter .24s ease;
+  }
 }
 .gateTouch {
   position: absolute;
@@ -757,8 +762,8 @@ html:has(.worldShell[open]) .gateway * {
 /* The courtyard and the throne room share one pinned viewport. */
 .courtyard {
   position: relative;
-  --run: 1040svh;
-  --hold: 245svh;
+  --run: 760svh;
+  --hold: 145svh;
   height: calc(100svh + var(--run) + var(--hold));
 }
 .landingMark {
@@ -1525,3 +1530,10 @@ html:has(.worldShell[open]) .gateway * {
 .screenMode:not([aria-pressed="true"]) path:last-child {
   display: none;
 }
+
+.watch header::after {
+  content:""; position:absolute; inset:auto 0 0; height:2px;
+  transform-origin:left; transform:scaleX(var(--travel,0));
+  background:linear-gradient(90deg,#91e8bd,#f1d69a); pointer-events:none;
+}
+.gateway .watch header a {display:inline-flex;align-items:center;min-height:44px}

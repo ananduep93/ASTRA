@@ -10,10 +10,10 @@ export function buildCitadel(canvas) {
   const renderer = new T.WebGLRenderer({
     canvas,
     alpha: true,
-    antialias: !compact,
+    antialias: true,
   });
   const scene = new T.Scene();
-  const camera = new T.PerspectiveCamera(58, 1, 0.65, 270);
+  const camera = new T.PerspectiveCamera(58, 1, 1, 240);
   scene.fog = new T.FogExp2(0x1a4b3c, 0.007);
   const manager = new T.LoadingManager();
   const ready = new Promise((resolve) => {
@@ -37,8 +37,15 @@ export function buildCitadel(canvas) {
   const paving = surface("mossy_cobblestone", 0xa1b7a9);
   const brass = new T.MeshPhongMaterial({
     color: 0x987244,
-    specular: 0xfedf9b,
-    shininess: 20,
+    specular: 0x927748,
+    shininess: 10,
+  });
+  // Broad highlights keep the narrow arch and overhead fittings from
+  // flashing as they cross pixel boundaries on non-MSAA phones.
+  const satin = new T.MeshPhongMaterial({
+    color: 0xa47e4e,
+    specular: 0x514631,
+    shininess: 6,
   });
   const dark = new T.MeshLambertMaterial({ color: 0x101b19 });
   const light = new T.MeshBasicMaterial({ color: 0xffd276 });
@@ -50,19 +57,41 @@ export function buildCitadel(canvas) {
     drum = new T.CylinderGeometry(1, 1, 1, compact ? 8 : 10);
   const cone = new T.ConeGeometry(1, 1, 10);
   // Keep courses at the same world scale on a turret and on the tall keep.
+  paving.defines = { AISLE: 1 };
+  paving.transparent = true;
   for (const mat of [stone, roof, paving]) {
     mat.onBeforeCompile = (shader) => {
-      shader.vertexShader = shader.vertexShader.replace(
-        "#include <uv_vertex>",
-        `
+      shader.fragmentShader =
+        "varying vec3 masonry;\n" +
+        shader.fragmentShader.replace(
+          "#include <map_fragment>",
+          `
+        #include <map_fragment>
+        float threshold = smoothstep(48.,68.,-masonry.z);
+        float warm = exp(-.24*abs(abs(masonry.x)-6.)) * (.55+.45*cos((masonry.z+6.)*.524));
+        diffuseColor.rgb *= mix(vec3(.94,1.,.99),vec3(1.54,1.07,.65),threshold);
+        diffuseColor.rgb += diffuseColor.rgb * warm * vec3(.93,.41,.09);
+        #ifdef AISLE
+          diffuseColor.a *= 1.-smoothstep(62.2,68.,-masonry.z);
+          float trim = 1.-smoothstep(.035,.095+fwidth(masonry.x),abs(abs(masonry.x)-3.2));
+          diffuseColor.rgb += vec3(.19,.123,.038)*trim*threshold;
+        #endif
+        `,
+        );
+      shader.vertexShader =
+        "varying vec3 masonry;\n" +
+        shader.vertexShader.replace(
+          "#include <uv_vertex>",
+          `
         #include <uv_vertex>
         vec3 stonePos=(instanceMatrix*vec4(position,1.)).xyz;
         vec3 face=abs(mat3(instanceMatrix)*normal);
+        masonry = stonePos;
         vec2 planar = face.y > max(face.x,face.z) ? stonePos.xz :
           vec2(face.x > face.z ? stonePos.z : stonePos.x,stonePos.y);
         vMapUv = planar * .21;
       `,
-      );
+        );
     };
   }
   const matrix = new T.Object3D(),
@@ -109,23 +138,23 @@ export function buildCitadel(canvas) {
         const y = h * (0.22 + k * 0.26),
           height = Math.min(5, h * 0.14);
         if (y < foot) continue;
-        const wx = x + Math.sin(b) * r * 0.96,
-          wz = z + Math.cos(b) * r * 0.96;
+        const wx = x + Math.sin(b) * r * 0.98,
+          wz = z + Math.cos(b) * r * 0.98;
         box(dark, wx, y, wz, r * 0.34, height + 0.45, 0.12, 0, b);
         for (const s of [-1, 1]) {
           const dx = Math.cos(b) * r * 0.072 * s,
             dz = -Math.sin(b) * r * 0.072 * s;
           box(
             light,
-            wx + dx,
+            wx + dx + Math.sin(b) * 0.07,
             y,
-            wz + dz,
+            wz + dz + Math.cos(b) * 0.07,
             r * 0.085,
             height,
             0.16,
             0,
             b,
-            0.12 + 0.83 * Math.cos(x + k * 7 + i) ** 4,
+            0.16 + 0.65 * Math.cos(x + k * 7 + i) ** 4,
           );
         }
       }
@@ -184,40 +213,44 @@ export function buildCitadel(canvas) {
     for (const s of [-1, 1]) {
       pillar(stone, s * 5.16, 0, z + 1, 0.47, 7.6);
       for (const y of [0.15, 0.58, 6.6, 7])
-        pillar(brass, s * 5.16, y, z + 1, 0.56, 0.14);
-      for (const offset of [0, 0.35]) {
-        let px = s * (5 + offset),
-          py = 7;
-        for (let i = 1; i <= 12; i++) {
-          const t = i / 12,
-            x = s * (5 + offset) * (1 - t * t),
-            y = 7 + (6 + offset) * t;
-          box(
-            offset ? dark : brass,
-            (x + px) / 2,
-            (y + py) / 2,
-            z + 1.05,
-            Math.hypot(x - px, y - py) + 0.06,
-            0.145,
-            0.2,
-            Math.atan2(y - py, x - px),
-          );
-          px = x;
-          py = y;
-        }
-      }
+        pillar(satin, s * 5.16, y, z + 1, 0.56, 0.14);
     }
+    for (const [shape, mat] of mouldings)
+      place(shape, mat, 0, 0, z + 1.02, 1, 1, 1);
   }
+  // Trace each pointed arch as one continuous band. Separate boxes
+  // overlapped along the front face at every join and at the crown.
+  function band(offset, thickness) {
+    const r = 5 + offset,
+      h = 13 + offset;
+    const path = new T.Shape();
+    path.moveTo(-r, 7);
+    path.quadraticCurveTo(-r, 10, 0, h);
+    path.quadraticCurveTo(r, 10, r, 7);
+    path.lineTo(r + thickness, 7);
+    path.quadraticCurveTo(r + thickness, 10 + thickness, 0, h + thickness);
+    path.quadraticCurveTo(-r - thickness, 10 + thickness, -r - thickness, 7);
+    path.closePath();
+    return new T.ExtrudeGeometry(path, {
+      depth: 0.13,
+      bevelEnabled: false,
+      curveSegments: 18,
+    });
+  }
+  const mouldings = [
+    [band(0, 0.19), satin],
+    [band(0.34, 0.17), dark],
+  ];
   vault(0);
   box(stone, 0, 23, -5, 16, 12, 10);
   for (let i = -5; i <= 5; i++) {
     const h = 8 - Math.abs(i) * 0.9;
     box(dark, i * 1.14, 18 + h / 2, 0.08, 0.95, h + 0.6, 0.24);
     box(glass, i * 1.14, 18 + h / 2, 0.23, 0.55, h, 0.1, 0, 0, 0.76);
-    box(brass, i * 1.14, 18 + h / 2, 0.31, 0.07, h, 0.08);
+    box(brass, i * 1.14, 18 + h / 2, 0.36, 0.09, h, 0.08);
     spire(i * 1.14, 29, 0, 0.59, 8 - Math.abs(i) * 0.65);
     for (let j = 1; j < 6; j++)
-      box(dark, i * 1.14, 18 + (h * j) / 6, 0.33, 0.6, 0.13, 0.08);
+      box(dark, i * 1.14, 18 + (h * j) / 6, 0.46, 0.6, 0.13, 0.08);
   }
   // Three communicating spaces. The side chapels are open to the atrium
   // below their galleries, with thresholds, a dais and a lit apse in each.
@@ -227,7 +260,7 @@ export function buildCitadel(canvas) {
   const stairTop = 6,
     innerZ = -62;
   const sideArch = arch.clone().rotateY(Math.PI / 2);
-  const medallion = new T.TorusGeometry(1, 0.018, 4, 32).rotateX(-Math.PI / 2);
+  const medallion = new T.TorusGeometry(1, 0.025, 6, 48).rotateX(-Math.PI / 2);
   const rail = new T.BoxGeometry(0.29, 0.24, 15.3).rotateX(Math.atan(6 / 14));
   const floors = new Map();
   function shaft(x, z, base, h, r) {
@@ -250,8 +283,8 @@ export function buildCitadel(canvas) {
     pillar(dark, x, base + 0.014, z, r * 1.8, 0.025);
   }
   function rose(x, y, z, r, turn = 0) {
-    place(ring, brass, x, y, z, r, r, r, 0, turn);
-    place(ring, brass, x, y, z, r * 0.9, r * 0.9, r * 0.9, 0, turn);
+    place(ring, satin, x, y, z, r, r, r, 0, turn);
+    place(ring, satin, x, y, z, r * 0.9, r * 0.9, r * 0.9, 0, turn);
     for (let i = 0; i < 8; i++) {
       const a = (Math.PI * i) / 4;
       place(
@@ -299,7 +332,7 @@ export function buildCitadel(canvas) {
   }
   // Floor and roof of the atrium. The stairs start 24 units past the gate.
   box(paving, 0, -0.55, -12, 44, 1.08, 24);
-  box(stone, 0, 25, -31, 46, 1, 64);
+  box(stone, 0, 25, -31.6, 46, 1, 61.2);
   box(stone, 0, 20, -0.6, 44, 7, 1);
   box(stone, 0, 1, -50, 44, 9.4, 24);
   box(paving, 0, 5.74, -50, 44, 0.5, 24);
@@ -432,7 +465,7 @@ export function buildCitadel(canvas) {
     place(inlayPlane, inlay, 0, upper ? 6 : 0, upper ? -50 : -12, 1, 1, 1);
     pillar(brass, 0, 15, z, 0.06, 10);
     for (const r of [2, 3.7]) {
-      place(medallion, brass, 0, 15, z, r, 4, r);
+      place(medallion, satin, 0, 15, z, r, 4, r);
       for (let i = 0; i < 16; i++) {
         const a = (Math.PI * i) / 8;
         pillar(light, r * Math.cos(a), 15, z + r * Math.sin(a), 0.09, 0.62);
@@ -448,14 +481,16 @@ export function buildCitadel(canvas) {
   const oak = new T.MeshBasicMaterial({ color: 0x674f2c });
   for (const s of [-1, 1]) {
     const a = -s * Math.atan(0.4);
-    box(vaultPanels, s * 5, 22.55, -31, 10.85, 0.45, 62, a);
+    box(vaultPanels, s * 5, 22.55, -31, 10.85, 0.45, 61, a);
     for (let j = 0; j < 5; j++)
-      box(oak, s * (j * 2 + 0.55), 23.96 - j * 0.8, -31, 0.055, 0.08, 62);
+      box(oak, s * (j * 2 + 0.55), 23.96 - j * 0.8, -31, 0.055, 0.08, 61);
     for (let j = 0; j < 11; j++) {
       const z = -1 - 6 * j;
       box(stone, s * 5, 22.1, z, 10.85, 0.46, 0.59, a);
       box(oak, s * 5, 21.82, z, 10.85, 0.08, 0.61, a);
-      box(brass, s * 5.45, 21.88, z + 2.8, 10.5, 0.08, 0.07, a, 0.47 * s);
+      // Cross-braces span the gaps between ribs, never the outer facade.
+      if (j > 0)
+        box(satin, s * 5.45, 21.88, z + 2.8, 10.5, 0.12, 0.1, a, 0.47 * s);
     }
     // Permanent lantern piers belong to the interior, never to the skyline.
     for (const z of [-5, -16, -39, -51]) {
@@ -563,6 +598,30 @@ export function buildCitadel(canvas) {
     depthWrite: false,
   });
   const plane = new T.PlaneGeometry();
+  // Shared flame silhouettes, animated only when the camera renders.
+  const draft = { value: 0 };
+  const fire = new T.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: T.AdditiveBlending,
+    uniforms: { draft },
+    vertexShader: `
+      varying vec2 st; varying float seed;
+      void main(){
+        st=uv; seed=instanceMatrix[3].z+instanceMatrix[3].x;
+        gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
+      }`,
+    fragmentShader: `
+      varying vec2 st; varying float seed; uniform float draft;
+      void main(){
+        float h=st.y;
+        float x=st.x-.5+h*.11*sin(8.*h+draft+seed);
+        float w=.32*(1.-h)*smoothstep(0.,.16,h);
+        float edge=abs(x)+.042*sin(h*14.+seed+draft);
+        float alpha=(1.-smoothstep(w*.44,w+.07,edge))*smoothstep(0.,.1,h)*(1.-smoothstep(.72,1.,h));
+        gl_FragColor=vec4(mix(vec3(1.,.31,.04),vec3(1.,.98,.62),1.-smoothstep(.04,.4,abs(x)+h*.42)),alpha);
+      }`,
+  });
   const reflection = new T.PlaneGeometry().rotateX(-Math.PI / 2);
   for (const s of [-1, 1]) {
     for (let i = 0; i <= 9; i++) {
@@ -570,8 +629,7 @@ export function buildCitadel(canvas) {
         z = i > 0 ? i * 10 : 7.5 * i + 1.5;
       pillar(stone, x, 0, z, 0.32, 2.65);
       pillar(brass, x, 2.6, z, 0.53, 0.32);
-      place(cone, light, x, 3.37, z, 0.19, 1.04, 0.19, -0.13 * s);
-      place(cone, light, x + 0.13 * s, 3.25, z, 0.13, 0.72, 0.14, 0.12 * s);
+      place(plane, fire, x, 3.53, z, 0.96, 1.38, 1);
       place(plane, glow, x, 3.35, z + 0.38, 6, 6, 1);
       place(reflection, glow, x * 0.82, 0.04, z + 0.8, 2.1, 1, 6);
     }
@@ -583,7 +641,7 @@ export function buildCitadel(canvas) {
         y = z < -24 ? 6 : 0;
       pillar(stone, x, y, z, 0.45, 2.5);
       pillar(brass, x, y + 2.5, z, 0.67, 0.3);
-      place(cone, light, x, y + 3.26, z, 0.27, 1.27, 0.27, -s * 0.11);
+      place(plane, fire, x, y + 3.54, z, 1.36, 1.68, 1);
       place(plane, glow, x, y + 3.26, z + 0.38, 6, 6, 1);
       place(reflection, glow, x, y + 0.04, z + 1, 2.3, 1, 6);
     }
@@ -674,6 +732,7 @@ export function buildCitadel(canvas) {
       camera.fov = w < h ? 76 : 58;
       camera.updateProjectionMatrix();
     }
+    draft.value = p * 78;
     progress = p;
     // Sample one reversible path. The camera stays on the central aisle.
     const z = path.getPoint(smooth(p, 0.065, 0.858), eye).z;

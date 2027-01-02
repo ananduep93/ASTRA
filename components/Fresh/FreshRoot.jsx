@@ -55,7 +55,7 @@ function Loader({ onDone,gateway }) {
     const bar = el.querySelector(".fxl-track i");
     const abort = new AbortController();
     const { signal } = abort;
-    let target = 0, progress = 0, finished = false, timeline;
+    let target = 0, progress = 0, finished = false, timeline, hold;
     const worlds = el.querySelectorAll(".fxl-planet");
     const started = performance.now();
     const tick = () => {
@@ -71,6 +71,12 @@ function Loader({ onDone,gateway }) {
       }
       num.textContent = String(Math.round(progress)).padStart(3, "0");
       bar.style.transform = "scaleX(" + progress/100 + ")";
+      if (progress === 100 && !finished) {
+        finished = true;
+        gsap.ticker.remove(tick);
+        // Let a fully painted 100% survive the burst, even on slow displays.
+        hold = setTimeout(finish, 520);
+      }
     };
     gsap.ticker.add(tick);
     const decode = (src, priority = "auto") => {
@@ -118,11 +124,7 @@ function Loader({ onDone,gateway }) {
       }))
     );
     const finish = () => {
-      if (finished) return;
-      finished = true;
-      clearTimeout(failsafe);
-      progress = target = 100;
-      tick();
+      if (signal.aborted) return;
       try { sessionStorage.setItem(SEEN, "1"); } catch { /* private mode */ }
       timeline = gsap.timeline({
         delay: 0,
@@ -147,15 +149,22 @@ function Loader({ onDone,gateway }) {
         .to(el,{opacity:0,duration:.72,ease:"power2.out"},.62);
     };
     const minWait = new Promise(resolve => setTimeout(resolve, reduced ? 0 : 2450));
-    // Never strand a visitor if a remote request stalls.
-    const failsafe = setTimeout(finish, 90000);
-    Promise.all([...tasks, minWait]).then(finish);
+    // Never force the hero open while a world is still preparing.
+    const retry = el.querySelector(".fxl-retry");
+    const failsafe = setTimeout(() => { retry.hidden = false; }, 90000);
+    Promise.all([...tasks, minWait]).then(() => {
+      if (signal.aborted) return;
+      clearTimeout(failsafe);
+      retry.hidden = true;
+      target = 100;
+    });
     html.classList.add("fx-loading");
     return () => {
       finished = true;
       abort.abort();
       localReels.forEach(url=>URL.revokeObjectURL(url));
       clearTimeout(failsafe);
+      clearTimeout(hold);
       timeline?.kill();
       gsap.ticker.remove(tick);
       html.classList.remove("fx-loading");
@@ -166,6 +175,7 @@ function Loader({ onDone,gateway }) {
   if (!gateway) return null;
   return (
     <div ref={root} className="fxl" role="status" aria-label="Loading ASTRA 2027">
+      <button hidden type="button" className="fxl-retry" onClick={() => location.reload()}>Loading slowly? Retry</button>
       <div className="fxl-center" aria-hidden="true">
         <div className="fxl-system">
           <div className="fxl-planet verdant" />

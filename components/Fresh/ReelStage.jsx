@@ -11,7 +11,7 @@
  * (scroll-linked, so it reverses). The title is drawn as neon lettering (NeonLogo.jsx). Both from PR 14.
  */
 import Seal from "../Island/Seal";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { reels } from "@/data/memories";
 import { REDUCED_MOTION_QUERY } from "@/lib/motion";
 import { addScene, readY, scrollYFor, viewSize } from "./engine";
@@ -47,6 +47,30 @@ function Speaker({ on }) {
   );
 }
 
+function Playback({ reel }) {
+  const [playing, setPlaying] = useState(false);
+  function toggle(e) {
+    const video = e.currentTarget.previousElementSibling;
+    if (video.paused) {
+      delete video.dataset.paused;
+      video.play().catch(() => {});
+    } else {
+      video.dataset.paused = "true";
+      video.pause();
+    }
+  }
+  return <>
+    <video src={reel.src} poster={reel.poster} muted loop playsInline preload="none"
+      aria-label={reel.label} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} />
+    <button type="button" className="fxr-pause" onClick={toggle}
+      aria-label={(playing ? "Pause " : "Play ") + reel.label}>
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="currentColor">
+        <path d={playing ? "M3 2h4v14H3zM11 2h4v14h-4z" : "M4 2v14l12-7z"}/>
+      </svg>
+    </button>
+  </>;
+}
+
 export default function ReelStage() {
   const section = useRef(null);
   const cards = useRef(null);
@@ -69,7 +93,7 @@ export default function ReelStage() {
           const v = e.target.querySelector("video");
           if (e.isIntersecting && e.intersectionRatio >= .35) {
             v.preload = "auto";
-            v.play().catch(() => {});
+            if (!v.dataset.paused) v.play().catch(() => {});
           } else {
             v.pause();
             v.muted = true;
@@ -168,7 +192,6 @@ export default function ReelStage() {
           const x = pos * step - (homes[i] || 0);
           el.style.transform = `translate3d(${x.toFixed(1)}px, ${((rise - 1) * 106).toFixed(2)}vh, 0) scale(${s.toFixed(4)})`;
         });
-        title.current.style.transform = `translate3d(${(4 - span(p, 0, 0.9) * 10).toFixed(2)}vw,0,0)`;
         return;
       }
 
@@ -192,8 +215,6 @@ export default function ReelStage() {
         }
         el.style.transform = `translate3d(${x.toFixed(2)}vw, ${y.toFixed(2)}vh, 0) rotate(${r.toFixed(2)}deg) scale(${s.toFixed(4)})`;
       });
-      const tt = span(p, 0.0, 0.7);
-      title.current.style.transform = `translate3d(${(6 - tt * 8).toFixed(2)}vw,0,0)`;
     };
     // Cache untransformed card centres so the web tips stay attached at every size.
     const homes = [];
@@ -238,7 +259,7 @@ export default function ReelStage() {
     }
     v.muted = !on;
     reel.dataset.sound = on ? "true" : "false";
-    if (on) v.play().catch(() => {});
+    if (on && !v.dataset.paused) v.play().catch(() => {});
   };
 
   return (
@@ -253,7 +274,7 @@ export default function ReelStage() {
         <ul ref={cards} className="fxr-reels">
           {reels.map((r) => (
             <li key={r.src} className="fxr-reel" data-sound="false">
-              <video src={r.src} poster={r.poster} muted loop playsInline preload="none" aria-label={r.label} />
+              <Playback reel={r} />
               <button type="button" className="fxr-sound" onClick={toggleSound}>
                 <span className="fxr-sound-on"><Speaker />{COPY.reels.sound}</span>
                 <span className="fxr-sound-off"><Speaker on />{COPY.reels.mute}</span>
