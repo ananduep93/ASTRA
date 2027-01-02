@@ -381,6 +381,7 @@ html.fx-cursor .fx-cursor-dot[data-big="true"]::before {
 .fxh-stage {
   position: relative;
   height: 100svh;
+  height: 100dvh;
   min-height: 520px;
   overflow: hidden;
   transform-origin: 50% 30%;
@@ -1333,6 +1334,7 @@ html.fx-js .fxh-word:not([data-fitted]) {
   /* programs: slides over the hero's last screen, then the sideways run */
   html.fx-js .fxp {
     margin-top: -100svh;
+    margin-top: -100dvh;
   }
   /* First on the page (no hero above it since the cinematic intro, 2026-12-21): nothing to slide over. */
   html.fx-js .fx-main > .fxp:first-child {
@@ -1342,6 +1344,7 @@ html.fx-js .fxh-word:not([data-fitted]) {
     position: sticky;
     top: 0;
     height: 100svh;
+    height: 100dvh;
     overflow: hidden;
   }
   html.fx-js .fxp-track {
@@ -1490,11 +1493,13 @@ html.fx-js .fxh-word:not([data-fitted]) {
   html.fx-js .fxt {
     height: 600svh;
     margin-top: -100svh;
+    margin-top: -100dvh;
   }
   html.fx-js .fxt-stage {
     position: sticky;
     top: 0;
     height: 100svh;
+    height: 100dvh;
     padding: 0;
     overflow: hidden;
     perspective: 900px;
@@ -1578,6 +1583,7 @@ html.fx-js .fxh-word:not([data-fitted]) {
     position: sticky;
     top: 0;
     height: 100svh;
+    height: 100dvh;
     padding: 0 var(--gutter);
     display: grid;
     place-items: center;
@@ -2120,6 +2126,7 @@ html.fx-js .fxh-word:not([data-fitted]) {
   display: grid;
   place-items: center;
   height: 100svh;
+  height: 100dvh;
   min-height: 460px;
   padding: 4.6rem 1rem 4.3rem;
   overflow: hidden;

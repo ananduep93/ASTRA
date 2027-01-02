@@ -43,6 +43,40 @@ function enter(event) {
   window.addEventListener("pageshow", () => veil.remove(), { once: true });
   curtain.onfinish = () => location.assign(a.href);
 }
+function ScreenMode() {
+  const button = useRef(null);
+  useEffect(() => {
+    const el = button.current;
+    if (!document.fullscreenEnabled || !document.documentElement.requestFullscreen) return;
+    const sync = () => {
+      const active = !!document.fullscreenElement;
+      el.hidden = false;
+      el.setAttribute("aria-label", active ? "Exit fullscreen" : "Enter fullscreen");
+      el.setAttribute("aria-pressed", String(active));
+    };
+    sync();
+    document.addEventListener("fullscreenchange", sync);
+    return () => document.removeEventListener("fullscreenchange", sync);
+  }, []);
+  async function toggle() {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen({ navigationUI: "hide" });
+    } catch {
+      // Embedded browsers can deny fullscreen even after a user gesture.
+      if (button.current && !document.fullscreenElement) button.current.hidden = true;
+    }
+  }
+  return (
+    <button hidden ref={button} type="button" className="screenMode" onClick={toggle} aria-label="Enter fullscreen">
+      <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+        <path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6" />
+        <path d="M9 3v6H3m18 0h-6V3m0 18v-6h6M3 15h6v6" />
+      </svg>
+    </button>
+  );
+}
+
 export default function Gateway() {
   preload("/gate/threshold-hq.webp", { as: "image", fetchPriority: "high" });
   preload("/gate/sanctum-hq.webp", { as: "image", fetchPriority: "high" });
@@ -275,6 +309,7 @@ export default function Gateway() {
     }
     const sizeObserver = new ResizeObserver(queue);
     sizeObserver.observe(surface);
+    sizeObserver.observe(stage);
     if (document.querySelector(".worldShell"))
       sizeObserver.observe(document.querySelector(".worldShell"));
     window.visualViewport?.addEventListener("resize", queue);
@@ -381,6 +416,7 @@ export default function Gateway() {
               </section>
             </div>
           </div>
+          <ScreenMode />
           <span aria-hidden="true" className="scrollCue" />
           <div className="fortress">
             <div className="entry">

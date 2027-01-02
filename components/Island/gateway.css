@@ -770,7 +770,10 @@ html:has(.worldShell[open]) .gateway * {
 .gateway .watch {
   position: sticky;
   top: 0;
-  height: 100svh;
+  /* The scroll track stays in svh so toolbar changes never advance the
+     camera. Only the visible stage follows the browser controls. */
+  height: 100vh;
+  height: 100dvh;
   min-height: 0;
   --arrival: 0;
   --through: 0;
@@ -1453,7 +1456,7 @@ html:has(.worldShell[open]) .gateway * {
     bottom: 6svh;
   }
   .gateway[data-inside="true"] .scrollCue {
-    bottom: 1.5svh;
+    bottom: max(1.5svh, env(safe-area-inset-bottom));
   }
 }
 .sanctuaryView:before {
@@ -1490,4 +1493,35 @@ html:has(.worldShell[open]) .gateway * {
 .watch[data-resting] :is(.fortress, .entry, .facade, .orb)::before,
 .watch[data-resting] :is(.fortress, .entry, .facade, .orb)::after {
   animation-play-state: paused;
+}
+
+.screenMode {
+  display: none;
+}
+@media (any-pointer: coarse) {
+  .watch .screenMode:not([hidden]) {
+    display: grid;
+    place-items: center;
+    position: absolute;
+    z-index: 4;
+    bottom: max(8px, env(safe-area-inset-bottom));
+    right: max(10px, env(safe-area-inset-right));
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border-radius: 50%;
+    border: 1px solid #b2f4d040;
+    background: #03130fc9;
+    color: #effff5;
+    touch-action: manipulation;
+  }
+  .gateway[data-inside="true"] .screenMode {
+    top: max(64px, calc(env(safe-area-inset-top) + 48px));
+    bottom: auto;
+  }
+}
+
+.screenMode[aria-pressed="true"] path:first-child,
+.screenMode:not([aria-pressed="true"]) path:last-child {
+  display: none;
 }
